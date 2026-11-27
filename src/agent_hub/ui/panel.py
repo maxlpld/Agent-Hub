@@ -712,22 +712,35 @@ class ChatPanel(QFrame):
 
     def eventFilter(self, obj, event):
         et = event.type()
-        if et in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease) and not event.isAutoRepeat():
-            key_name = QKeySequence(event.key()).toString()
-            if key_name and key_name == str(self.core.conf.get('voice_shortcut', 'F11')) and \
-                    self.isVisible() and self.isAncestorOf(QApplication.focusWidget() or self):
-                if et == QEvent.Type.KeyPress and not self._ptt:
-                    self._ptt = True
-                    self.voice.start()
-                elif et == QEvent.Type.KeyRelease and self._ptt:
-                    self._ptt = False
-                    self.voice.stop()
-                return True
+        if et in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease) and not event.isAutoRepeat() and \
+                event.key() == self._ptt_key() and self.isVisible() and \
+                self.isAncestorOf(QApplication.focusWidget() or self):
+            if et == QEvent.Type.KeyPress and not self._ptt:
+                self._ptt = True
+                self.voice.start()
+            elif et == QEvent.Type.KeyRelease and self._ptt:
+                self._ptt = False
+                self.voice.stop()
+            return True
         if obj in (self.input, self.view) and et == QEvent.Type.FocusIn:
             self.focused.emit(self.chat_id)
             if self.run.state == 'done':
                 self.run.unread = False
         return super().eventFilter(obj, event)
+
+    def _ptt_key(self):
+        """The push-to-talk key (Settings › Voice), F11 by default."""
+        text = str(self.core.conf.get('voice_shortcut', 'F11') or 'F11')
+        if getattr(self, '_ptt_cache', ('', None))[0] != text:
+            key = Qt.Key.Key_F11
+            try:
+                seq = QKeySequence(text)
+                if seq.count():
+                    key = seq[0].key()
+            except Exception:
+                pass
+            self._ptt_cache = (text, key)
+        return self._ptt_cache[1]
 
     def focusInEvent(self, event):
         self.focused.emit(self.chat_id)

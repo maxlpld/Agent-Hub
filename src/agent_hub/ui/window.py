@@ -200,7 +200,9 @@ class HubWidget(QWidget):
         row.addStretch(1)
         self.counts = QLabel('')
         self.counts.setObjectName('hubMeta')
-        row.addWidget(self.counts)
+        from PySide6.QtWidgets import QSizePolicy
+        self.counts.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        row.addWidget(self.counts, 1)
         try:
             badge = self.api.beta_badge(bar) if self.api is not None else None
             if badge is not None:

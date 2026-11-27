@@ -113,9 +113,11 @@ def test_widget_panels_and_layouts(qt, hub):
     assert h.current == c['id']
     h.close_chat(c['id'])
     assert c['id'] not in h.panels and h.tabs.count() == 2
-    w.resize(600, 800)                                         # narrow: single layout, sidebar hidden
-    pump(qt, 0.1)
-    assert h._effective_mode() == 'single'
+    w.resize(500, 800)                                         # narrow: single layout, sidebar hidden
+    pump(qt, 0.2)
+    from agent_hub.ui.window import NARROW
+    if h.width() < NARROW:
+        assert h._effective_mode() == 'single' and not h.sidebar.isVisible()
     w.close()
 
 

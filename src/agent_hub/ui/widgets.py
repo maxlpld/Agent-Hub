@@ -185,6 +185,7 @@ class Composer(QFrame):
                                                     'no files, commands or agents run (Ctrl+Shift+B)', checkable=True)
         self.voice_label = QLabel('')
         self.voice_label.setObjectName('hubHint')
+        self.voice_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.model = QComboBox()
         self.model.setToolTip('Model for this chat (Ctrl+Shift+M). Auto chooses by task size, routing profile and '
                               'free capacity.')
@@ -192,6 +193,7 @@ class Composer(QFrame):
         self.model.setMinimumContentsLength(10)
         self.route = QLabel('')
         self.route.setObjectName('hubMeta')
+        self.route.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.budget = QLabel('')
         self.budget.setObjectName('hubMeta')
         self.stop = icon_button('stop', 'Stop (Ctrl+.)')
@@ -328,6 +330,7 @@ class MonitorStrip(QFrame):
         core.localStats.connect(self._stats)
         core.stateChanged.connect(lambda *_: self.refresh())
         core.settingsChanged.connect(self.refresh)
+        core.backendsChanged.connect(self.refresh)
         self.hide()
         self._loaded = False
         self.refresh()
@@ -338,12 +341,15 @@ class MonitorStrip(QFrame):
     def refresh(self):
         enabled = bool(self.core.conf.get('monitor', True))
         want = enabled and (self._local_active() or self._loaded)
-        if enabled and self.sampler is None:
+        has_local = any(b.get('group') == 'local' for b in self.core.backends)
+        if enabled and has_local and self.sampler is None:
             self.sampler = _Sampler(int(self.core.conf.get('monitor_interval_ms', 1000)),
                                     (self.core.ai_conf or {}).get('judge_url') or 'http://127.0.0.1:11434', self)
             self.sampler.sampled.connect(self._sample)
+            from PySide6.QtWidgets import QApplication
+            QApplication.instance().aboutToQuit.connect(self.stop)
             self.sampler.start()
-        elif not enabled and self.sampler is not None:
+        elif (not enabled or not has_local) and self.sampler is not None:
             self.stop()
         self.setVisible(want)
 

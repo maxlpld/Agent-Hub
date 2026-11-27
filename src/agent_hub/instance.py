@@ -43,8 +43,12 @@ class InstanceGuard(QObject):
         return True
 
     def owner_pid(self) -> int:
-        ok, pid, _host, _app = self.lock.getLockInfo()
-        return int(pid) if ok else 0
+        try:
+            info = self.lock.getLockInfo()
+            ok, pid = info[0], info[1]
+            return int(pid) if ok else 0
+        except Exception:
+            return 0
 
     def _incoming(self):
         while self.server.hasPendingConnections():

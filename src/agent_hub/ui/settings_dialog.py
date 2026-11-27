@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QRadioButton,
                                QScrollArea, QSpinBox, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
@@ -154,8 +154,10 @@ class SettingsDialog(QDialog):
             scroll.setWidget(page)
             self.stack.addWidget(scroll)
             self.nav.addItem(name)
-            self.page_text[name] = ' '.join(w.text() for w in page.findChildren((QLabel, QCheckBox, QRadioButton,
-                                                                                  QPushButton))).lower()
+            words = []
+            for kind in (QLabel, QCheckBox, QRadioButton, QPushButton):
+                words += [w.text() for w in page.findChildren(kind)]
+            self.page_text[name] = ' '.join(words).lower()
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(0)
         split.addWidget(self.nav)
@@ -973,8 +975,7 @@ class SettingsDialog(QDialog):
         v.addWidget(self.diag, 1)
         row = QHBoxLayout()
         copy = QPushButton('Copy diagnostics')
-        copy.clicked.connect(lambda: __import__('PySide6.QtWidgets', fromlist=['QApplication']).QApplication
-                             .clipboard().setText(self.diag.toPlainText()))
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.diag.toPlainText()))
         row.addWidget(copy)
         row.addStretch(1)
         v.addLayout(row)
