@@ -156,7 +156,9 @@ class SettingsDialog(QDialog):
             self.nav.addItem(name)
             words = []
             for kind in (QLabel, QCheckBox, QRadioButton, QPushButton):
-                words += [w.text() for w in page.findChildren(kind)]
+                words += [w.text() + ' ' + w.toolTip() for w in page.findChildren(kind)]
+            for combo in page.findChildren(QComboBox):
+                words += [combo.itemText(i) for i in range(combo.count())]
             self.page_text[name] = ' '.join(words).lower()
         self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
         self.nav.setCurrentRow(0)
@@ -655,7 +657,7 @@ class SettingsDialog(QDialog):
                 self.voice_conn.addItem(c['label'], c['id'])
         self.voice_conn.setCurrentIndex(max(0, self.voice_conn.findData(self.conf['voice_cloud_connection'])))
         form.addRow('Cloud connection', self.voice_conn)
-        self.voice_consent = QCheckBox('I agree that recordings are sent to this connection for transcription')
+        self.voice_consent = QCheckBox('I consent to sending recordings to this connection for transcription')
         self.voice_consent.setChecked(self.conf['voice_cloud_consent'])
         form.addRow('', self.voice_consent)
         v.addLayout(form)
