@@ -10,7 +10,7 @@ no readable sensor, unsupported OS). Sources, all unprivileged:
 * Apple Silicon / Intel: unified or integrated memory — GPU metrics are not readable without elevated
   privileges, so they are reported as unavailable.
 * Ollama: ``/api/ps`` (loaded models, memory in VRAM). Tokens/s and time to first token come from Ollama's own
-  counters of the last reply (see ``backends.ollama.chat``), not from this sampler.
+  counters of the last reply (see ``agents.ollama.chat``), not from this sampler.
 
 Nothing is sent anywhere; the sampler runs off the GUI thread at ~1 Hz only while the strip is visible.
 """
@@ -149,7 +149,7 @@ def sample(ollama_base: str | None = 'http://127.0.0.1:11434') -> dict:
     elif sys.platform == 'darwin':
         s['gpu_note'] = 'Apple GPU metrics need elevated privileges — not shown'
     if ollama_base:
-        from .backends import ollama
+        from .agents import ollama
         models = ollama.loaded(ollama_base, timeout=0.8)
         if models:
             s['loaded'] = [{'name': m.get('name', ''), 'size': m.get('size'), 'size_vram': m.get('size_vram')}

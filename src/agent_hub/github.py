@@ -76,7 +76,7 @@ def install_hint() -> str:
 
 def sign_in_script(folder: Path, sign_out: bool = False) -> Path:
     """A small visible script for a terminal: browser sign-in (or sign-out) with gh."""
-    from .backends import platform_util as pu
+    from .agents import platform_util as pu
     exe = gh_path() or 'gh'
     if sign_out:
         argv = [exe, 'auth', 'logout', '--hostname', 'github.com']

@@ -17,7 +17,7 @@ def isolated(tmp_path, monkeypatch):
         monkeypatch.setenv(name, str(tmp_path / name.lower()))
     from agent_hub import host
     host.set_host(host.Host())
-    from agent_hub.backends.security import CredentialStore
+    from agent_hub.agents.security import CredentialStore
     CredentialStore._volatile = {}
     yield
     host.set_host(host.Host())

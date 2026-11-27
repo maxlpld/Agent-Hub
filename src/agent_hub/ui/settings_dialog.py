@@ -531,8 +531,8 @@ class SettingsDialog(QDialog):
 
     def _suggest_local(self):
         def work(log, progress):
-            from ..backends import ollama
-            from ..backends import platform_util as pu
+            from ..agents import ollama
+            from ..agents import platform_util as pu
             hw = pu.hardware()
             names = [m.get('name', '') for m in ollama.installed()]
             return hw, ollama.suggest(hw, names), bool(ollama.running()), bool(ollama.executable()), names
@@ -568,7 +568,7 @@ class SettingsDialog(QDialog):
         tag = best['tag']
 
         def pull(log, progress):
-            from ..backends import ollama
+            from ..agents import ollama
             if not ollama.running() and not ollama.start():
                 raise RuntimeError('Ollama is installed but does not start')
             ollama.pull(tag, log, progress)
@@ -739,7 +739,7 @@ class SettingsDialog(QDialog):
 
     def _gh_terminal(self, sign_out):
         from .. import github
-        from ..backends import platform_util as pu
+        from ..agents import platform_util as pu
         script = github.sign_in_script(Path(self.core.root) / 'launchers', sign_out=sign_out)
         manual = pu.open_terminal(script)
         if manual:

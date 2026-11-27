@@ -24,9 +24,9 @@ def test_engine_never_imports_a_host():
     code = ('import sys; sys.path.insert(0, %r)\n'
             'import agent_hub, agent_hub.store, agent_hub.policy, agent_hub.scheduler, agent_hub.context, '
             'agent_hub.brainstorm, agent_hub.usage, agent_hub.monitor, agent_hub.settings_store, agent_hub.migrate, '
-            'agent_hub.github, agent_hub.launcher, agent_hub.host, agent_hub.backends.providers, '
-            'agent_hub.backends.ollama, agent_hub.backends.security, agent_hub.backends.platform_util, '
-            'agent_hub.backends.cli_events, agent_hub.backends.rpc_events, agent_hub.voice.speech\n'
+            'agent_hub.github, agent_hub.launcher, agent_hub.host, agent_hub.agents.providers, '
+            'agent_hub.agents.ollama, agent_hub.agents.security, agent_hub.agents.platform_util, '
+            'agent_hub.agents.cli_events, agent_hub.agents.rpc_events, agent_hub.voice.speech\n'
             'agent_hub.scheduler.detect_backends({}, ollama_timeout=0.1)\n'
             "print('spm_studio' in sys.modules)" % str(SRC))
     out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60)
@@ -145,7 +145,7 @@ def test_usage_reported_vs_estimated(tmp_path):
 
 
 def test_parsers_report_usage():
-    from agent_hub.backends.cli_events import CliEvents
+    from agent_hub.agents.cli_events import CliEvents
     out = CliEvents('claude-code').interpret({'type': 'result', 'subtype': 'success', 'result': 'x',
                                               'usage': {'input_tokens': 5, 'output_tokens': 7,
                                                         'cache_read_input_tokens': 2}, 'total_cost_usd': 0.003})
@@ -204,7 +204,7 @@ def test_monitor_sample_never_invents():
 
 
 def test_ollama_suggest_fits_memory():
-    from agent_hub.backends import ollama
+    from agent_hub.agents import ollama
     gb = 1024 ** 3
     assert ollama.suggest({'gpu_memory_bytes': 12 * gb, 'ram_bytes': 32 * gb})['tag'] == 'qwen3.5:9b'
     assert ollama.suggest({'gpu_memory_bytes': 0, 'ram_bytes': 12 * gb})['runs_on'].startswith('CPU')

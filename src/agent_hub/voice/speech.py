@@ -252,7 +252,7 @@ def transcribe_cloud(pcm: bytes, base: str, api_key: str, language: str = '', mo
     import json
     import uuid
     from urllib.request import Request, urlopen
-    from ..backends.providers import endpoint
+    from ..agents.providers import endpoint
     url = endpoint('openai', base) + '/audio/transcriptions'
     boundary = uuid.uuid4().hex
     fields = {'model': model, **({'language': language} if language else {})}

@@ -46,7 +46,7 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
         pass
     # --- Claude Code / Codex (their own sign-in)
     try:
-        from .backends.cli_events import detect
+        from .agents.cli_events import detect
         for key, group in (('claude-code', 'anthropic'), ('codex', 'openai')):
             exe = (conf.get('agent_executable') if conf.get('backend') == key else '') or detect(key)
             if exe:
@@ -56,7 +56,7 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
         pass
     # --- local models (Ollama), chat only
     try:
-        from .backends import ollama
+        from .agents import ollama
         base = conf.get('judge_url') or ollama.OLLAMA_URL
         if ollama.running(base, timeout=ollama_timeout):
             for m in ollama.installed(base):
@@ -84,7 +84,7 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
                         'account': c.get('label', ''), 'note': 'runs on this computer' if local else 'billed per token'})
         # a host's single legacy connection (e.g. SPM Studio's "Direct API" provider + model)
         if conf.get('provider') and conf.get('model') and conf.get('provider') != 'ollama':
-            from .backends.security import CredentialStore
+            from .agents.security import CredentialStore
             if CredentialStore().get(conf['provider']):
                 provider = conf['provider']
                 out.append({'key': f"api:{provider}/{conf['model']}", 'kind': 'api',
@@ -116,7 +116,7 @@ def task_size(text: str, conf=None) -> tuple[str, str]:
     try:
         conf = conf or {}
         if conf.get('judge') == 'local' and conf.get('judge_model'):
-            from .backends import ollama
+            from .agents import ollama
             d = ollama.classify(text, conf['judge_model'], conf.get('judge_url') or ollama.OLLAMA_URL, timeout=8)
             return ('large' if d['tier'] == 'Smart' else 'small'), f"local Judge: {d['tier']} ({d['reason']})"
     except Exception:

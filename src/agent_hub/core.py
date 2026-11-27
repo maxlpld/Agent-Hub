@@ -88,8 +88,8 @@ class ApprovalServer(QObject):
 
 # ====================================================================== backends
 def _pi_class():
-    from .backends.pi_rpc import PiRpcBackend
-    from .backends import platform_util as pu
+    from .agents.pi_rpc import PiRpcBackend
+    from .agents import platform_util as pu
 
     class HubPiBackend(PiRpcBackend):
         """Pi RPC with the approval gate (confirm dialogs go to the hub) and per-reply usage/model capture."""
@@ -175,9 +175,9 @@ def _pi_class():
 
 
 def _cli_class():
-    from .backends.cli_agents import CliAgentBackend
-    from .backends.cli_events import CliEvents
-    from .backends import platform_util as pu
+    from .agents.cli_agents import CliAgentBackend
+    from .agents.cli_events import CliEvents
+    from .agents import platform_util as pu
 
     class HubCliBackend(CliAgentBackend):
         """Claude Code / Codex turns with the hub's access rules (approval tool, folders, full access) and the
@@ -274,17 +274,17 @@ class _DirectWorker(QThread):
         b = self.backend
         try:
             if b['kind'] == 'ollama' or b.get('wire') == 'ollama':
-                from .backends import ollama
+                from .agents import ollama
                 result = ollama.chat(b['model'], self.messages, b.get('base') or ollama.OLLAMA_URL,
                                      on_text=self.chunk.emit, cancelled=lambda: self.cancelled)
                 result['usage'] = {'input_tokens': result['stats']['prompt_tokens'],
                                    'output_tokens': result['stats']['output_tokens'], 'source': 'reported by Ollama'}
             else:
-                from .backends.providers import request_chat_full
+                from .agents.providers import request_chat_full
                 from . import settings_store as ss
+                from .agents.security import CredentialStore
                 conn = b.get('connection') or {'provider': b['provider'], 'id': ''}
-                key = ss.api_key(conn) if conn.get('id') else __import__(
-                    'agent_hub.backends.security', fromlist=['CredentialStore']).CredentialStore().get(b['provider'])
+                key = ss.api_key(conn) if conn.get('id') else CredentialStore().get(b['provider'])
                 wire = b.get('wire') or ('openai' if b['provider'] not in ('anthropic', 'gemini') else b['provider'])
                 provider = wire if wire in ('anthropic', 'gemini') else (
                     b['provider'] if b['provider'] in ('openai', 'openrouter') else 'custom')
@@ -295,7 +295,7 @@ class _DirectWorker(QThread):
                 self.answer.emit(result)
         except Exception as exc:
             if not self.cancelled:
-                from .backends.security import redact
+                from .agents.security import redact
                 self.failed.emit(redact(str(exc))[:600])
 
 

@@ -1,7 +1,7 @@
 """Standalone AI connections (Qt-free): direct API accounts and local endpoints, without Pi.
 
 ``ai.json`` next to the hub data holds only non-secret fields. API keys go to the OS keyring through
-``backends.security.CredentialStore`` under ``<provider>#<connection id>`` (never in this file, logs or
+``agents.security.CredentialStore`` under ``<provider>#<connection id>`` (never in this file, logs or
 exports).
 
 Connection: ``{'id', 'provider', 'label', 'model', 'base', 'models': [...]}``. Providers:
@@ -77,7 +77,7 @@ def add_connection(provider: str, label: str = '', model: str = '', base: str = 
     base = (base or PROVIDERS[provider]['base']).strip()
     if not base:
         raise ValueError('This provider needs an endpoint address')
-    from .backends.providers import endpoint
+    from .agents.providers import endpoint
     endpoint('openai' if provider not in ('ollama',) else 'ollama', base)        # validates the URL
     conn = {'id': uuid.uuid4().hex[:8], 'provider': provider, 'label': (label or PROVIDERS[provider]['label'])[:60],
             'model': model.strip(), 'base': base, 'models': []}
@@ -85,7 +85,7 @@ def add_connection(provider: str, label: str = '', model: str = '', base: str = 
     conf['connections'].append(conn)
     save_ai(conf)
     if api_key:
-        from .backends.security import CredentialStore
+        from .agents.security import CredentialStore
         CredentialStore().put(secret_name(conn), api_key.strip())
     return conn
 
@@ -107,13 +107,13 @@ def remove_connection(conn_id: str):
     gone = [c for c in conf['connections'] if c['id'] == conn_id]
     conf['connections'] = [c for c in conf['connections'] if c['id'] != conn_id]
     save_ai(conf)
-    from .backends.security import CredentialStore
+    from .agents.security import CredentialStore
     for c in gone:
         CredentialStore().clear(secret_name(c))
 
 
 def api_key(connection: dict) -> str:
-    from .backends.security import CredentialStore
+    from .agents.security import CredentialStore
     store = CredentialStore()
     return store.get(secret_name(connection)) or (store.get(connection['provider'])
                                                    if PROVIDERS.get(connection['provider'], {}).get('kind') == 'api'
@@ -127,7 +127,7 @@ def wire(provider: str) -> str:
 def list_models(connection: dict, timeout: float = 8) -> list[str]:
     """Model ids the endpoint reports (GET /models or /api/tags). Raises with a readable message."""
     from urllib.request import Request, urlopen
-    from .backends.providers import endpoint
+    from .agents.providers import endpoint
     provider = connection['provider']
     w = wire(provider)
     base = endpoint('ollama' if w == 'ollama' else 'openai', connection.get('base') or PROVIDERS[provider]['base'])
