@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-hub"
+version = "0.2.0"
+description = "Agent Hub — independent AI assistant engine and desktop app (projects, parallel agents, approvals, brainstorming, voice)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "maxlpld" }]
+dependencies = ["PySide6>=6.6"]
+
+[project.optional-dependencies]
+voice = ["vosk>=0.3.45", "numpy>=1.24"]
+keyring = ["keyring>=24"]
+monitor = ["psutil>=5.9"]
+all = ["vosk>=0.3.45", "numpy>=1.24", "keyring>=24", "psutil>=5.9"]
+test = ["pytest>=7"]
+
+[project.scripts]
+agent-hub = "agent_hub.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agent_hub = ["pi_gate/*.ts", "resources/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
