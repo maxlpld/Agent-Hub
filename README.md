@@ -28,7 +28,7 @@ See [docs/INSTALL.md](docs/INSTALL.md). Short version (Linux / macOS):
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "agent-hub[all] @ file://$PWD/agent_hub-0.2.0-py3-none-any.whl"
+~/.local/share/agent-hub-venv/bin/pip install "agent-hub[all] @ file://$PWD/agent_hub-0.2.1-py3-none-any.whl"
 ~/.local/share/agent-hub-venv/bin/agent-hub
 ```
 

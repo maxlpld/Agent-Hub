@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (update) — icons
+## 0.2.1 — icons
 
 - Every icon is now the SPM Studio line-icon set (24 px SVG, 1.75 stroke, round caps), coloured from the theme;
   new icons (brainstorm, dock, full access, layouts, archive, help, regenerate, final prompt, usage, warning) are
