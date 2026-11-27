@@ -218,3 +218,25 @@ def test_voice_languages_and_wav():
     wav = speech.pcm_to_wav(b'\x00\x00' * 1600)
     assert wav[:4] == b'RIFF' and wav[8:12] == b'WAVE'
     assert not speech.model_available('de')
+
+
+# ------------------------------------------------------------------ icons: SPM Studio line set, never emoji
+def test_no_emoji_in_the_interface_and_icons_exist():
+    import ast
+    import re
+    from agent_hub.ui.svg_icons import ICONS
+    banned = re.compile('[\U0001F000-\U0001FFFF☀-➿⬀-⯿■-◿＋⌘⏩-⏺]')
+    offenders, unknown = [], []
+    for path in (SRC / 'agent_hub').rglob('*.py'):
+        tree = ast.parse(path.read_text(encoding='utf8'))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and banned.search(node.value):
+                offenders.append(f'{path.name}:{node.lineno}: {node.value[:40]!r}')
+        text = path.read_text(encoding='utf8')
+        for name in re.findall(r"(?<![a-z_])(?:icon_button|set_icon|icon)\((?:[a-z_.]+, )?'([a-z][a-z0-9-]*)'", text):
+            if name not in ICONS and not name.startswith('layout-'):
+                unknown.append(f'{path.name}: {name}')
+    assert not offenders, offenders
+    assert not unknown, unknown
+    for mode in ('single', 'columns', 'grid'):
+        assert 'layout-' + mode in ICONS

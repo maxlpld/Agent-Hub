@@ -650,7 +650,7 @@ class ChatRun(QObject):
 
     def _error(self, message: str):
         self.error_text = str(message)[:800]
-        self.info.emit('⚠ ' + self.error_text)
+        self.info.emit('Error: ' + self.error_text)
 
     def _stopped(self):
         if self.busy:
@@ -658,7 +658,7 @@ class ChatRun(QObject):
 
     def _fail(self, reason: str):
         self.error_text = reason
-        self.core.store.add_message(self.chat_id, 'note', '⚠ ' + reason)
+        self.core.store.add_message(self.chat_id, 'note', 'Error: ' + reason)
         self.set_state('error')
         self.finished.emit()
         self.core.released()
@@ -692,7 +692,7 @@ class ChatRun(QObject):
             self.core.store.add_message(self.chat_id, 'assistant', ctx.strip_tags(text) or text, **meta,
                                         **({'kind': kind} if kind else {}))
         elif self.error_text:
-            self.core.store.add_message(self.chat_id, 'note', '⚠ ' + self.error_text)
+            self.core.store.add_message(self.chat_id, 'note', 'Error: ' + self.error_text)
         try:
             self.core.ledger.record(chat=self.chat_id, project=(chat or {}).get('project', ''), backend=key,
                                     group=meta['group'], account=meta['account'],
@@ -975,7 +975,7 @@ class HubCore(QObject):
         """A new, linked chat that runs the approved prompt (never started without the user's approval)."""
         source = self.store.get_chat(brainstorm_id) or {}
         chat = self.store.new_chat(project=source.get('project', ''), backend=backend,
-                                   title='▶ ' + (source.get('title') or 'Execution')[:100])
+                                   title='Execution: ' + (source.get('title') or 'brainstorming')[:100])
         self.store.set_meta(chat['id'], links={'brainstorm': brainstorm_id})
         links = dict(source.get('links') or {})
         links['executions'] = list(links.get('executions', [])) + [chat['id']]

@@ -12,22 +12,25 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QPlainTex
 
 from . import theme
 
-# ------------------------------------------------------------------ icons (plain glyphs; themable colour)
-GLYPHS = {'attach': '📎', 'mic': '🎙', 'mic_on': '⏺', 'brainstorm': '💡', 'stop': '■', 'send': '↑',
-          'close': '✕', 'detach': '⧉', 'dock': '⇲', 'menu': '☰', 'settings': '⚙', 'help': '?', 'refresh': '⟳',
-          'copy': '⧉', 'retry': '↻', 'edit': '✎', 'pin': '📌', 'archive': '🗄', 'full': '⚡', 'context': '＋',
-          'classic': '◧', 'new': '＋'}
-
-
-def icon_button(name: str, tip: str, checkable: bool = False, text: str = '') -> QToolButton:
+# ------------------------------------------------------------------ icons (SPM Studio line-icon set)
+def icon_button(name: str, tip: str, checkable: bool = False, text: str = '', color_token: str | None = None):
+    """Flat tool button with a themed line icon (``svg_icons``) and an optional text label."""
+    from PySide6.QtCore import QSize
+    from .svg_icons import set_icon
     b = QToolButton()
     b.setObjectName('hubIcon')
-    b.setText(text or GLYPHS.get(name, name))
     b.setToolTip(tip)
     b.setAccessibleName(tip.split('(')[0].strip())
     b.setCheckable(checkable)
     b.setAutoRaise(True)
-    b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+    b.setIconSize(QSize(18, 18))
+    set_icon(b, name, color_token)
+    if text:
+        b.setText(text)
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    else:
+        b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
 
 
@@ -177,7 +180,7 @@ class Composer(QFrame):
         row = QHBoxLayout()
         row.setSpacing(2)
         self.attach = icon_button('attach', 'Attach files (or drop them on the message box)')
-        self.context = icon_button('context', 'Attach context from the application (e.g. the active scan)')
+        self.context = icon_button('scan', 'Attach context from the application (e.g. the active scan)')
         self.mic = icon_button('mic', 'Voice input: click to record, click again to stop (Esc cancels; hold F11 '
                                       'to talk). The text is inserted for editing, never sent automatically.',
                                checkable=True)
@@ -198,8 +201,12 @@ class Composer(QFrame):
         self.budget.setObjectName('hubMeta')
         self.stop = icon_button('stop', 'Stop (Ctrl+.)')
         self.stop.hide()
-        self.send = QPushButton(GLYPHS['send'])
+        self.send = QPushButton()
         self.send.setObjectName('hubSend')
+        from PySide6.QtCore import QSize
+        from .svg_icons import set_icon
+        set_icon(self.send, 'send', 'accent_fg')
+        self.send.setIconSize(QSize(16, 16))
         self.send.setToolTip('Send (Enter)')
         self.send.setFixedWidth(40)
         for w in (self.attach, self.context, self.mic, self.brainstorm, self.voice_label):
@@ -423,10 +430,9 @@ class UsageBox(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 4, 0, 0)
         lay.setSpacing(2)
-        self.toggle = QToolButton()
-        self.toggle.setText('▸ Usage')
-        self.toggle.setCheckable(True)
-        self.toggle.setAutoRaise(True)
+        self.toggle = icon_button('chevron-down', 'Usage observed in Agent Hub', checkable=True, text='Usage')
+        from .svg_icons import set_icon
+        set_icon(self.toggle, 'usage')
         self.toggle.setToolTip('Usage observed in Agent Hub (this computer). Subscription quotas and reset times '
                                'are not available from the providers.')
         self.body = QLabel('')
@@ -443,7 +449,8 @@ class UsageBox(QFrame):
         self._timer.timeout.connect(self.refresh)
 
     def _toggle(self, on):
-        self.toggle.setText(('▾' if on else '▸') + ' Usage')
+        from .svg_icons import set_icon
+        set_icon(self.toggle, 'chevron-up' if on else 'usage')
         self.body.setVisible(on)
         (self._timer.start if on else self._timer.stop)()
         if on:
