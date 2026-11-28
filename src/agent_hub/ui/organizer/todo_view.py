@@ -431,14 +431,17 @@ class TodoWindow(QMainWindow):
         lay = QHBoxLayout(root)
         lay.setContentsMargins(0, 0, 0, 0)
         split = QSplitter(Qt.Orientation.Horizontal)
-        split.addWidget(self._side())
+        self.side = self._side()
+        split.addWidget(self.side)
         split.addWidget(self._center())
         self.details = Details(self.org)
         self.details.changed.connect(self._refresh_soon)
         split.addWidget(self.details)
         split.setSizes([220, 540, 380])
         split.setStretchFactor(1, 1)
+        self.split = split
         lay.addWidget(split)
+        self.compact_mode = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(150)
@@ -502,6 +505,12 @@ class TodoWindow(QMainWindow):
         lay.setContentsMargins(14, 12, 14, 12)
         lay.setSpacing(8)
         row = QHBoxLayout()
+        self.nav_combo = QComboBox()                # compact window: the views as a menu
+        for key, label, ic in SMART:
+            self.nav_combo.addItem(icon(ic, t('muted')), label, key)
+        self.nav_combo.activated.connect(lambda _i: self.select_view(self.nav_combo.currentData()))
+        self.nav_combo.hide()
+        row.addWidget(self.nav_combo)
         self.heading = QLabel('Today')
         f = self.heading.font()
         scale_font(f, 1.45)
@@ -514,6 +523,7 @@ class TodoWindow(QMainWindow):
         self.search.setPlaceholderText('Search (Ctrl+F)')
         self.search.setClearButtonEnabled(True)
         self.search.setMaximumWidth(220)
+        self.search.setMinimumWidth(90)
         self.search.textChanged.connect(self._refresh_soon)
         row.addWidget(self.search)
         self.sort = QComboBox()
@@ -612,6 +622,9 @@ class TodoWindow(QMainWindow):
 
     def select_view(self, key: str):
         self.view, self.list_id, self.tag = key, '', ''
+        i = self.nav_combo.findData(key)
+        if i >= 0:
+            self.nav_combo.setCurrentIndex(i)
         self.lists.clearSelection()
         self.tags.clearSelection()
         for i in range(self.smart.count()):
@@ -819,6 +832,16 @@ class TodoWindow(QMainWindow):
         fields = {'title': q['title'], 'due': q['due'], 'tags': q['tags'], 'priority': q['priority'],
                   'rrule': q['rrule']}
         lst = self.org.todo.list_by_name(q['list_name']) if q['list_name'] else None
+        import re as _re
+        prefix = _re.match(r'\s*([A-Za-z][\w -]{0,30}?)\s*:\s*(.+)$', fields['title'])
+        if lst is None and prefix:                 # "Analysis: fit the CPD" (first to-do version) → that list
+            from ...organizer.todo import OLD_CATEGORY_ICONS
+            name = prefix.group(1).strip()
+            lst = self.org.todo.list_by_name(name)
+            if lst is None and name.capitalize() in OLD_CATEGORY_ICONS:
+                lst = self.org.todo.add_list(name.capitalize(), '', OLD_CATEGORY_ICONS[name.capitalize()])
+            if lst is not None:
+                fields['title'] = prefix.group(2).strip()
         if lst is None and self.list_id:
             lst = self.org.todo.list_(self.list_id)
         if lst is not None:
@@ -932,6 +955,18 @@ class TodoWindow(QMainWindow):
         add('Ctrl+3', lambda: self.select_view('overdue'))
         add('Ctrl+4', lambda: self.select_view('completed'))
         add('Ctrl+W', self.close)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        compact = self.width() < 640                # a small "post-it" window in a corner
+        if compact != self.compact_mode:
+            self.compact_mode = compact
+            self.side.setVisible(not compact)
+            self.details.setVisible(not compact)
+            self.nav_combo.setVisible(compact)
+            self.heading.setVisible(not compact)
+            self.sort.setVisible(not compact)
+            self.pri_filter.setVisible(not compact)
 
     def keyPressEvent(self, e):
         if self.tasks.hasFocus() and self.tasks.currentItem() is not None:

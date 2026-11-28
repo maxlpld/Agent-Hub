@@ -551,7 +551,9 @@ class ChatRun(QObject):
         if note:
             self.turn['route'].append(note)
         self.tool_calls = 0
+        self._talking = False
         self.set_state('running')
+        self.core.detail_state('thinking')
         self.modelChanged.emit(info['label'])
         if note:
             self.info.emit(note)
@@ -653,6 +655,9 @@ class ChatRun(QObject):
 
     # ---- backend events
     def _text(self, part: str):
+        if not getattr(self, '_talking', False) and part.strip():
+            self._talking = True
+            self.core.detail_state('talking')
         self.partial += part
         if len(self.partial) > 400_000:
             self.partial = self.partial[-400_000:]
@@ -665,6 +670,8 @@ class ChatRun(QObject):
         self.modelChanged.emit(f'{label} · {m}' if m else label)
 
     def _activity(self, text: str):
+        self._talking = False
+        self.core.detail_state('working')
         self.turn.setdefault('activity', []).append(text[:160])
         self.turn['activity'] = self.turn['activity'][-40:]
         self.activity.emit(text)
@@ -1188,6 +1195,15 @@ class HubCore(QObject):
         states = [r.state for r in self.runs.values()]
         state = ('listening' if 'approval' in states else 'working' if 'running' in states else
                  'error' if 'error' in states else 'success' if 'done' in states else 'idle')
+        self.overall.emit(state)
+        try:
+            current_host().assistant_state(state)
+        except Exception:
+            pass
+
+    def detail_state(self, state: str):
+        """Finer states for host decorations: thinking (a turn starts) · working (a tool runs) · talking (text
+        arrives); the overall states (idle, working, listening, success, error) follow the runs."""
         self.overall.emit(state)
         try:
             current_host().assistant_state(state)
