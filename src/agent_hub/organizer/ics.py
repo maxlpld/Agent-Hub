@@ -247,7 +247,12 @@ def _merge_overrides(events: list[dict]) -> list[dict]:
             e = dict(e, recurrence_id='')
             out.append(e)
             continue
-        fields = {k: e[k] for k in ('title', 'start', 'end', 'location', 'description', 'color', 'all_day')}
+        fields = {k: e[k] for k in ('title', 'start', 'end')}
+        for k in ('location', 'description', 'color'):              # only what the instance changes
+            if e.get(k) and e[k] != parent.get(k):
+                fields[k] = e[k]
+        if e.get('all_day') != parent.get('all_day'):
+            fields['all_day'] = e.get('all_day')
         if e.get('status') == 'CANCELLED':
             parent['exdates'].append(e['recurrence_id'])
         else:
@@ -344,8 +349,10 @@ def event_lines(ev: dict, stamp: str | None = None) -> list[str]:
                   _time_prop('DTEND', o['end'] or o['start'], ev.get('tz', ''), o.get('all_day', False)),
                   'SUMMARY:' + escape(o.get('title', ''))]
         for key, prop in (('location', 'LOCATION'), ('description', 'DESCRIPTION')):
-            if o.get(key):
-                lines.append(f'{prop}:' + escape(o[key]))
+            if fields.get(key):
+                lines.append(f'{prop}:' + escape(fields[key]))
+        if fields.get('color'):
+            lines.append('X-AGENT-HUB-COLOR:' + fields['color'])
         lines.append('END:VEVENT')
     return lines
 
