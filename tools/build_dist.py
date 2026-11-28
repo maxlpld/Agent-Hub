@@ -27,7 +27,10 @@ def tree_sha256(folder: Path) -> str:
         if p.is_dir() or any(s in str(p) for s in SKIP):
             continue
         rel = p.relative_to(folder).as_posix()
-        h.update(rel.encode() + b'\0' + p.read_bytes() + b'\0')
+        data = p.read_bytes()
+        if p.suffix in ('.py', '.ts', '.svg', '.json', '.md', '.txt'):
+            data = data.replace(b'\r\n', b'\n')         # same hash for a Windows (CRLF) checkout
+        h.update(rel.encode() + b'\0' + data + b'\0')
     return h.hexdigest()
 
 

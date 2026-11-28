@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — robustness
+
+- Delayed actions (banner hiding, stopping an agent, calendar scrolling, the event popup after a search) are tied
+  to their window, so closing a window just before never raises an error.
+
 ## 0.3.0 — calendar, to-do, e-mail; the send rule; usage rings; new sidebar
 
 - **Calendar** in the style of a web calendar: day, week, month and schedule views, mini month, several calendars
