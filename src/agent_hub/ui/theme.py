@@ -35,6 +35,49 @@ DARK = {
 }
 BUILTIN = {'light': LIGHT, 'dark': DARK}
 
+# One colour per provider / account group, used everywhere a provider is shown: usage rings, the model picker,
+# the model line under each reply. Readable on the light and the dark theme.
+PROVIDER_COLORS = {
+    'anthropic': '#D97757',      # Claude subscription (Claude Code)
+    'openai': '#10A37F',         # ChatGPT subscription (Codex)
+    'pi': '#8B6CEF',             # Pi accounts
+    'local': '#4C8DF6',          # this computer
+    'api': '#E0A030',            # API keys (generic)
+    'api:openai': '#10A37F', 'api:anthropic': '#D97757', 'api:gemini': '#4285F4', 'api:openrouter': '#6467F2',
+    'api:mistral': '#FA520F', 'api:deepseek': '#4D6BFE', 'api:groq': '#F55036', 'api:xai': '#9AA0A6',
+    'api:together': '#0F6FFF', 'api:custom': '#E0A030',
+}
+
+
+def scale_font(font, factor: float, minimum: float = 7.0):
+    """``font`` scaled by ``factor`` — works for fonts set in points or in pixels (host themes use pixels)."""
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(max(minimum, font.pointSizeF() * factor))
+    elif font.pixelSize() > 0:
+        font.setPixelSize(max(int(minimum * 1.33), round(font.pixelSize() * factor)))
+    return font
+
+
+def provider_color(group: str, provider: str = '') -> str:
+    if provider and f'api:{provider}' in PROVIDER_COLORS:
+        return PROVIDER_COLORS[f'api:{provider}']
+    return PROVIDER_COLORS.get(group, PROVIDER_COLORS.get(group.split(':')[0], '#9AA0A6'))
+
+
+def dot_icon(color: str, size: int = 12):
+    """A small filled circle (QIcon) in a provider colour — vector-drawn, no glyph."""
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+    pix = QPixmap(size * 2, size * 2)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    p.drawEllipse(QRectF(size * 0.5, size * 0.5, size, size))
+    p.end()
+    return QIcon(pix)
+
 _override: dict | None = None
 
 
@@ -129,6 +172,21 @@ def stylesheet(t: dict | None = None) -> str:
 QToolButton#hubIcon {{ border: none; border-radius: 8px; padding: 4px; }}
 QToolButton#hubIcon:hover {{ background: {t['surface_alt']}; }}
 QToolButton#hubIcon:checked {{ background: {t['selection']}; }}
+QToolButton#hubFullAccess {{ border: 1px solid transparent; border-radius: 8px; padding: 4px; }}
+QToolButton#hubFullAccess:hover {{ background: {t['surface_alt']}; }}
+QToolButton#hubFullAccess:checked {{ background: {t['accent']}; border-color: {t['accent']}; }}
+#hubSidebarTree {{ background: transparent; border: none; outline: none; }}
+#hubSidebarTree::item {{ border: none; }}
+#hubSidebarTree::item:selected, #hubSidebarTree::item:hover {{ background: transparent; }}
+#hubUsageIndicator {{ border: none; border-radius: 8px; }}
+#hubUsageIndicator:hover, #hubUsageIndicator:focus {{ background: {t['surface']}; }}
+#hubCard[kind="mail"] {{ border-color: {t['accent']}; border-width: 2px; }}
+#hubCard[kind="result"] {{ border-color: {t['border']}; }}
+#hubCard[kind="form"] {{ border-color: {t['warning']}; }}
+#hubMailBody {{ background: {t.get('hub_code_bg', t['surface_alt'])}; border: 1px solid {t['border']};
+               border-radius: 6px; }}
+QPushButton#hubAttachment {{ text-align: left; padding: 4px 8px; border: 1px solid {t['border']}; border-radius: 6px;
+                            background: {t['surface']}; }}
 QPushButton#hubSend {{ background: {t['accent']}; color: {t['accent_fg']}; border: none; border-radius: 8px;
                       padding: 5px 12px; font-weight: 600; }}
 QPushButton#hubSend:disabled {{ background: {t['border']}; color: {t['muted']}; }}

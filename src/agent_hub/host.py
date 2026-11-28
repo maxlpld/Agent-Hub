@@ -1,6 +1,6 @@
 """The host contract: everything Agent Hub may ask of the application it runs in (Qt-free).
 
-The engine and the GUI never import a host application. A host (SPM Studio's private extension, another
+The engine and the GUI never import a host application. A host (SPM Studio, another
 program) subclasses :class:`Host`, overrides what it offers and calls :func:`set_host` before creating the
 hub. The standalone app uses :class:`Host` itself.
 
@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CONTRACT = (1, 0)
+CONTRACT = (1, 1)
+# 1.1 (Agent Hub 0.3): optional organizer_dir, legacy_todo_files, handle_reply, extra_instructions,
+#     settings_pages, project_actions, notify; all with safe defaults below.
 
 GENERAL_PROJECTS = [
     {'id': 'everyday', 'name': 'Everyday & admin', 'folder': 'general',
@@ -111,6 +113,48 @@ class Host:
     def scientific_context(self) -> str:
         """Optional context the user can attach (e.g. the active scan's metadata)."""
         return ''
+
+    # ---- 1.1: organizer (calendar, to-do, e-mail) and host follow-ups
+    def organizer_dir(self) -> Path | None:
+        """Folder of the calendar, to-do and mail data (default: ``<data_dir>/organizer``)."""
+        return None
+
+    def legacy_todo_files(self) -> list[Path]:
+        """Older to-do files to copy once into the to-do store (only read, never modified)."""
+        return []
+
+    def extra_instructions(self, kind: str) -> str:
+        """More instructions for chat-only models (``kind`` = 'direct'): e.g. the host's own request tags."""
+        return ''
+
+    def handle_reply(self, text: str, chat: dict, done) -> bool:
+        """The host may act on a finished reply (its own request tags). Return True when it does, then call
+        ``done(message_or_None, summary)`` once: a message is sent back to the assistant as a follow-up."""
+        return False
+
+    def settings_pages(self) -> list[tuple]:
+        """Extra pages of the Agent Hub settings: ``[(title, factory(parent) -> QWidget, save_callable|None)]``."""
+        return []
+
+    def project_actions(self, project: dict) -> list[tuple]:
+        """Extra entries of a project's context menu: ``[(label, callable(hub_widget))]``."""
+        return []
+
+    def ask_assistant(self, text: str, send: bool = True) -> bool:
+        """Hand a request to the assistant (e.g. "do this to-do"); False when the host has no assistant view."""
+        return False
+
+    def todo_writing_actions(self) -> list[tuple]:
+        """Extra "write from my notes" requests of the to-do window: ``[(label, what to write)]``."""
+        return []
+
+    def display_text(self, text: str) -> str:
+        """Reply text as shown in a chat (a host may shorten its own request tags)."""
+        return text
+
+    def notify(self, title: str, text: str) -> bool:
+        """Show a desktop notification through the host (True when shown)."""
+        return False
 
 
 _current: Host = Host()

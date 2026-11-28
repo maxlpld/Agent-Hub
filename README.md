@@ -15,11 +15,14 @@ honest usage figures and local-model monitoring. It runs on its own or inside a 
 | Several agents at once | One panel per chat, single / side-by-side / grid layouts, live tab status (working, waiting for you, ready, error, queued) |
 | Backends | Pi (your own, or one set up by the host, with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, custom OpenAI-compatible endpoints — see [docs/PROVIDERS.md](docs/PROVIDERS.md) |
 | Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency (a Pro/Plus subscription runs one long job at a time by default); busy model → ask / switch / queue |
-| Permissions | Allowed folders, everywhere, or full access; otherwise Allow / Always allow / Deny cards (Claude Code permission-prompt MCP tool, Pi approval gate, Codex sandbox) |
+| Permissions | Allowed folders, everywhere, or full access; otherwise Allow / Always allow / Deny cards (Claude Code permission-prompt MCP tool, Pi approval gate, Codex sandbox). Anything that would leave the computer on your behalf always asks, also with full access |
 | Brainstorming | Lightbulb button in the message box: economical model, **execution blocked by the engine**, running specification, budget, *Generate final prompt*, *Start execution* after approval |
 | Voice | Click the microphone (or hold F11): offline Vosk in English / French / German, optional cloud transcription with consent; text is inserted for editing, never sent automatically |
-| Usage | Reported token counts per account, estimates marked as such, quotas shown as *Not available from provider* (never invented) |
+| Usage | One ring per cloud account in the provider's colour: share of the limit window and reset time as reported by the provider (Claude Code, Codex, API headers), otherwise *not available from provider*; tokens and cost observed in Agent Hub |
 | Local monitoring | Tokens/s and time to first token from Ollama, GPU / VRAM / temperature / power (NVIDIA, AMD on Linux), CPU, RAM — measured or absent |
+| Calendar | Day / week / month / schedule, drag to create / move / resize, recurrence with exceptions, time zones, reminders, .ics import / export, subscriptions, optional Google / Microsoft / iCloud sync |
+| To-do | Lists, tags, priority, deadlines, repeat, subtasks, links, smart views, quick add in plain language; dated tasks appear in the calendar (linked both ways) |
+| E-mail | IMAP / SMTP or OAuth with your own client id; the assistant reads and drafts; **every message waits in the outbox for your Send click** — see [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
 | Keyboard | Everything (F1 lists the shortcuts) |
 
 ## Install (standalone, no SPM Studio needed)

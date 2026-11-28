@@ -200,8 +200,18 @@ def test_approvals_and_brainstorm_enforcement(qt, hub, tmp_path):
     assert answers[-1] == {'behavior': 'allow'}
     run.ask('Bash', {'command': 'git push origin main'}, answers.append)
     assert 'approval' in panel.cards
+    assert 'always' not in panel.cards['approval'].buttons          # 0.3: outbound actions never "always"
     panel._card_key('always')
-    assert answers[-1] == {'behavior': 'allow'} and {'tool': 'bash', 'prefix': 'git push'} in hub.conf['always_rules']
+    assert answers[-1] == {'behavior': 'allow'} and not hub.conf['always_rules']
+    # 0.3: full access still asks before anything leaves the computer
+    hub.save_settings({**hub.conf, 'full_access': True})
+    run.ask('Bash', {'command': 'npm run build'}, answers.append)
+    assert answers[-1] == {'behavior': 'allow'}
+    run.ask('Bash', {'command': 'curl -X POST https://example.org/form -d a=1'}, answers.append)
+    assert 'approval' in panel.cards and answers[-1] == {'behavior': 'allow'}
+    panel._card_key('deny')
+    assert answers[-1]['behavior'] == 'deny'
+    hub.save_settings({**hub.conf, 'full_access': False})
     # brainstorming: even remembered rules and full access cannot execute
     hub.store.set_meta(chat['id'], mode='brainstorm')
     hub.save_settings({**hub.conf, 'full_access': True})
@@ -375,7 +385,9 @@ def test_instance_guard(qt, tmp_path):
 def test_settings_dialog_builds_every_page(qt, hub):
     from agent_hub.ui.settings_dialog import PAGES, SettingsDialog
     d = SettingsDialog(hub)
-    assert d.nav.count() == len(PAGES) == 15
+    assert len(PAGES) == 15 and d.nav.count() == len(d.pages) == 19      # + Calendar, To-do, E-mail, Assistant
+    for name in ('Calendar', 'To-do', 'E-mail accounts', 'Assistant & Organizer'):
+        assert name in d.pages
     d.search.setText('consent')
     assert not d.nav.item(PAGES.index('Voice & Transcription')).isHidden()
     d._save()

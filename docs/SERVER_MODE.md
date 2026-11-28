@@ -1,4 +1,6 @@
-# Future: server mode, iPhone / web access, e-mail (design only — not implemented)
+# Future: server mode, iPhone / web access (design only — not implemented)
+
+E-mail is implemented since 0.3 (see EMAIL_CALENDAR_OAUTH.md); the server and phone parts below are still a design.
 
 Nothing in 0.2 listens on the network: the only socket is the approval channel on 127.0.0.1 with a one-time
 token, plus a user-only local socket for the single-owner guard.

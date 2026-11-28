@@ -111,11 +111,15 @@ def test_policy_commands(roots, command, expected):
 
 
 def test_policy_always_rules(roots, tmp_path):
-    rule = policy.rule_for('Bash', {'command': 'git push origin main'})
-    assert rule == {'tool': 'bash', 'prefix': 'git push'}
+    # 0.3: pushes and other outbound actions never become "Always allow" rules (they always ask)
+    assert policy.rule_for('Bash', {'command': 'git push origin main'}) is None
+    old = conf(always_rules=[{'tool': 'bash', 'prefix': 'git push'}], full_access=True)
+    assert policy.decide('bash', {'command': 'git push origin feature'}, old, roots) == 'ask'
+    rule = policy.rule_for('Bash', {'command': 'npm run build'})
+    assert rule == {'tool': 'bash', 'prefix': 'npm run'}
     c = conf(always_rules=[rule])
-    assert policy.decide('bash', {'command': 'git push origin feature'}, c, roots) == 'allow'
-    assert policy.decide('bash', {'command': 'git push && rm -rf x'}, c, roots) == 'ask'
+    assert policy.decide('bash', {'command': 'npm run test'}, c, roots) == 'allow'
+    assert policy.decide('bash', {'command': 'npm run x && rm -rf x'}, c, roots) == 'ask'
     folder = tmp_path / 'notes'
     wrule = policy.rule_for('Write', {'file_path': str(folder / 'a.md')})
     c = conf(always_rules=[wrule])

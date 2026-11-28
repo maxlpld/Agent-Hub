@@ -54,6 +54,7 @@ def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str=
                 headers={'Content-Type':'application/json',**headers})
     try:
         with urlopen(req,timeout=timeout) as response:
+            headers=dict(response.headers.items())
             result=json.load(response)
     except HTTPError as exc:
         detail=''
@@ -92,4 +93,5 @@ def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str=
                'cached_tokens':int((u.get('prompt_tokens_details') or {}).get('cached_tokens') or 0)}
     if usage:
         usage['source']='reported by the provider API'
-    return {'text':output,'model':str(result.get('model') or model),'usage':usage}
+    ratelimit={k:v for k,v in headers.items() if 'ratelimit' in k.lower()}
+    return {'text':output,'model':str(result.get('model') or model),'usage':usage,'ratelimit':ratelimit}

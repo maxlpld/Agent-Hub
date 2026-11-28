@@ -21,6 +21,7 @@ from . import settings as hubsettings
 from .host import current as current_host
 from .store import Store
 from .usage import Ledger, estimate_tokens
+from .limits import Limits, from_claude, from_codex, from_headers
 
 HERE = Path(__file__).resolve().parent
 GATE = HERE / 'pi_gate' / 'spm-hub-gate.ts'
@@ -199,11 +200,11 @@ def _cli_class():
                     args += ['--permission-mode', 'plan']
                     if self.mcp_config:
                         args += ['--permission-prompt-tool', 'mcp__spmhub__approve', '--mcp-config', self.mcp_config]
-                elif self.full:
-                    args += ['--permission-mode', 'bypassPermissions']
                 else:
-                    args += ['--permission-mode', 'default', '--permission-prompt-tool', 'mcp__spmhub__approve',
-                             '--mcp-config', self.mcp_config]
+                    # Full access is decided by the hub's policy on every request (never bypassPermissions), so
+                    # pushes, uploads and messages still come to the user.
+                    args += ['--permission-mode', 'acceptEdits' if self.full else 'default',
+                             '--permission-prompt-tool', 'mcp__spmhub__approve', '--mcp-config', self.mcp_config]
                 if not self.read_only:
                     for d in self.roots:
                         args += ['--add-dir', d]
@@ -220,12 +221,13 @@ def _cli_class():
             if self.read_only:
                 extra = ['-c', 'sandbox_mode="read-only"', '-c', 'approval_policy="never"']
             else:
-                mode = 'danger-full-access' if self.full else 'workspace-write'
-                extra = ['-c', f'sandbox_mode="{mode}"', '-c', 'approval_policy="never"']
-                if not self.full:
-                    extra += ['-c', 'sandbox_workspace_write.network_access=true',
-                              '-c', 'sandbox_workspace_write.writable_roots=[' +
-                              ','.join(json.dumps(d) for d in self.roots) + ']']
+                # Codex cannot ask during a run, so its sandbox never has network access (nothing can leave on
+                # the user's behalf without a click); full access widens the writable folders only.
+                roots = list(self.roots) + ([str(Path.home())] if self.full else [])
+                extra = ['-c', 'sandbox_mode="workspace-write"', '-c', 'approval_policy="never"',
+                         '-c', 'sandbox_workspace_write.network_access=false',
+                         '-c', 'sandbox_workspace_write.writable_roots=[' +
+                         ','.join(json.dumps(d) for d in dict.fromkeys(roots)) + ']']
             if self._session:
                 return ['exec', 'resume', self._session, '--json', '--skip-git-repo-check'] + extra + ['-']
             return ['exec', '--json', '--skip-git-repo-check'] + extra + ['-']
@@ -312,6 +314,7 @@ class DirectBackend(QObject):
     activity = Signal(str)
     usage = Signal(dict)
     stats = Signal(dict)
+    limits = Signal(dict)
 
     def __init__(self, backend: dict, parent=None):
         super().__init__(parent)
@@ -351,6 +354,10 @@ class DirectBackend(QObject):
             self.usage.emit(result['usage'])
         if result.get('stats'):
             self.stats.emit(result['stats'])
+        if result.get('ratelimit'):
+            self.limits.emit({'group': 'api', 'headers': result['ratelimit'],
+                              'account': self.backend.get('provider', ''),
+                              'source': 'reported by the provider API (rate-limit headers)'})
         self.settled.emit()
 
     def _failed(self, reason):
@@ -374,6 +381,20 @@ class DirectBackend(QObject):
             self.worker.wait(2000)
 
 
+class _ToolWorker(QThread):
+    """Runs the calendar / to-do / e-mail requests of one reply off the GUI thread."""
+    done = Signal(list)
+
+    def __init__(self, requests, organizer, conf, approved=False, parent=None):
+        super().__init__(parent)
+        self.requests, self.organizer, self.conf, self.approved = list(requests), organizer, dict(conf), approved
+
+    def run(self):
+        from .organizer import tools
+        self.done.emit([dict(tools.dispatch(r, self.organizer, self.conf, approved=self.approved), request=r)
+                        for r in self.requests])
+
+
 # ====================================================================== one chat
 class ChatRun(QObject):
     delta = Signal(str)                 # streamed text
@@ -386,6 +407,8 @@ class ChatRun(QObject):
     modelChanged = Signal(str)
     activity = Signal(str)
     finalPrompt = Signal(str)           # a "Generate final prompt" reply, for the editor
+    toolCard = Signal(dict)             # result card of a calendar / to-do / e-mail tool (undo, dismiss, outbox…)
+    toolApproval = Signal(dict)         # a change to the user's own event / to-do waiting for Allow / Deny
 
     def __init__(self, core: 'HubCore', chat_id: str):
         super().__init__(core)
@@ -404,6 +427,9 @@ class ChatRun(QObject):
         self.unread = False
         self.turn = {}
         self.tool_calls = 0
+        self.tool_rounds = 0
+        self.tool_approvals: list[dict] = []
+        self._workers = []
 
     # ---- state
     def set_state(self, state: str):
@@ -434,6 +460,8 @@ class ChatRun(QObject):
         if chat is None or self.busy or self.state == 'queued':
             return
         extra = {'kind': kind} if kind else {}
+        if not kind:
+            self.tool_rounds = 0                    # a new question from the user
         self.core.store.add_message(self.chat_id, 'user', text, **extra)
         self.core.chatsChanged.emit()
         if self.brainstorming and not self._budget_ok(requested):
@@ -495,8 +523,10 @@ class ChatRun(QObject):
         try:
             context_file = ctx.build(chat, project, self.core.store.projects(), conf, self.core.root, workspace,
                                      roots, info['tools'] and not brainstorming, github_text=self.core.github_text())
-            if brainstorming:
-                context_file.write_text(context_file.read_text(encoding='utf8') + '\n\n' + brainstorm.INSTRUCTIONS,
+            organizer_text = self.core.organizer_instructions() if not brainstorming else ''
+            if brainstorming or organizer_text:
+                context_file.write_text(context_file.read_text(encoding='utf8') + '\n\n' +
+                                        (brainstorm.INSTRUCTIONS if brainstorming else organizer_text),
                                         encoding='utf8')
         except OSError:
             context_file = None
@@ -521,7 +551,9 @@ class ChatRun(QObject):
         if note:
             self.turn['route'].append(note)
         self.tool_calls = 0
+        self._talking = False
         self.set_state('running')
+        self.core.detail_state('thinking')
         self.modelChanged.emit(info['label'])
         if note:
             self.info.emit(note)
@@ -531,6 +563,14 @@ class ChatRun(QObject):
             preamble = ctx.hub_text(project, self.core.store.projects(), conf, roots, False)
             if brainstorming:
                 preamble += '\n\n' + brainstorm.INSTRUCTIONS
+            else:
+                preamble += self.core.organizer_instructions()
+                try:
+                    host_extra = current_host().extra_instructions('direct') or ''
+                except Exception:
+                    host_extra = ''
+                if host_extra:
+                    preamble += '\n\n' + host_extra
             history = [{'role': 'user', 'content': '[Instructions for this conversation]\n' + preamble},
                        {'role': 'assistant', 'content': 'Understood.'}]
             history += [{'role': m['role'], 'content': m['content']} for m in messages
@@ -565,7 +605,7 @@ class ChatRun(QObject):
             backend = cls(info.get('executable', ''), workspace, sessions / 'pi', coding=True,
                           session_id='hub' + self.chat_id[1:25] + ('b' if brainstorming else ''),
                           parent=self, system_append=context_file, env=info.get('env') or {},
-                          gate=None if full else GATE)
+                          gate=GATE)
             backend.approval.connect(self._pi_approval)
             backend.usage.connect(self._usage)
             backend.route.connect(self._route_event)
@@ -580,16 +620,20 @@ class ChatRun(QObject):
         elif info['kind'] in ('claude-code', 'codex'):
             cls = _cli_class()
             mcp_config = ''
-            if info['kind'] == 'claude-code' and not full:
+            if info['kind'] == 'claude-code':          # also with full access: outbound actions still ask
                 mcp_config = self.core.mcp_config(self.chat_id)
             state = sessions / f"{info['kind']}-{self.chat_id}{'-brainstorm' if brainstorming else ''}.json"
             backend = cls(info['kind'], info['executable'], workspace, state, roots=roots, full=full,
                           mcp_config=mcp_config, read_only=brainstorming, system_append=context_file, parent=self)
             backend.usage.connect(self._usage)
+            if hasattr(backend, 'limits'):
+                backend.limits.connect(self.core.record_limits)
         else:
             backend = DirectBackend(info, self)
             backend.usage.connect(self._usage)
             backend.stats.connect(self._stats)
+            if hasattr(backend, 'limits'):
+                backend.limits.connect(self.core.record_limits)
         backend.text.connect(self._text)
         backend.error.connect(self._error)
         backend.settled.connect(self._settled)
@@ -611,6 +655,9 @@ class ChatRun(QObject):
 
     # ---- backend events
     def _text(self, part: str):
+        if not getattr(self, '_talking', False) and part.strip():
+            self._talking = True
+            self.core.detail_state('talking')
         self.partial += part
         if len(self.partial) > 400_000:
             self.partial = self.partial[-400_000:]
@@ -623,6 +670,8 @@ class ChatRun(QObject):
         self.modelChanged.emit(f'{label} · {m}' if m else label)
 
     def _activity(self, text: str):
+        self._talking = False
+        self.core.detail_state('working')
         self.turn.setdefault('activity', []).append(text[:160])
         self.turn['activity'] = self.turn['activity'][-40:]
         self.activity.emit(text)
@@ -722,6 +771,85 @@ class ChatRun(QObject):
             self.finalPrompt.emit(ctx.strip_tags(brainstorm.strip_spec(text)))
         if moves:
             self.core.agent_move(self, moves[0])
+        if text and not self.error_text:
+            self._after_reply(text, key)
+
+    # ---- calendar / to-do / e-mail tools and host follow-ups requested in a reply
+    def _after_reply(self, text: str, key: str):
+        from .organizer import tools
+        requests = tools.parse(text) if self.core.organizer_enabled() else []
+        if self.brainstorming:
+            requests = [r for r in requests if r.get('tool') in tools.READ]
+        if requests:
+            if self.tool_rounds >= tools.MAX_ROUNDS:
+                self.info.emit('Tool limit for one question reached; ask again to continue.')
+                return
+            self.tool_rounds += 1
+            self.info.emit('Calendar · to-do · e-mail: ' + ', '.join(str(r.get('tool')) for r in requests))
+            worker = _ToolWorker(requests, self.core.organizer, self.core.conf, parent=self)
+            worker.done.connect(lambda results, k=key: self._tools_done(results, k))
+            worker.finished.connect(lambda w=worker: self._workers.remove(w) if w in self._workers else None)
+            self._workers.append(worker)
+            worker.start()
+            return
+        chat = self.chat
+        try:
+            handled = current_host().handle_reply(text, chat, lambda message, summary='', k=key:
+                                                  self._host_done(message, summary, k))
+        except Exception:
+            handled = False
+        if handled:
+            self.info.emit('Working on the request in the application…')
+
+    def _tools_done(self, results: list, key: str):
+        from .organizer import tools
+        summary = '; '.join(f"{r['tool']} {'ok' if r['ok'] else 'failed'}" for r in results)
+        self.core.store.add_message(self.chat_id, 'note', 'Agent Hub tools: ' + summary, kind='tool_note',
+                                    details=[{'tool': r['tool'], 'ok': r['ok'], 'text': r['text'][:2000]}
+                                             for r in results])
+        self.core.chatsChanged.emit()
+        for r in results:
+            if r.get('pending') == 'approval':
+                request = {'request': r['request'], 'title': r['title'], 'detail': r['detail']}
+                self.tool_approvals.append(request)
+                self.toolApproval.emit(request)
+            elif r.get('card'):
+                self.toolCard.emit(dict(r['card'], text=r['text']))
+        self.core.organizerChanged.emit()
+        if tools.needs_followup(results) and not self.busy and self.state != 'queued':
+            self.send(tools.result_message(results), key or self.chat.get('backend', 'auto'), kind='tool_result')
+
+    def answer_tool(self, request: dict, allow: bool):
+        """The user answered the approval card of a change to their own event / to-do."""
+        if request in self.tool_approvals:
+            self.tool_approvals.remove(request)
+        if not allow:
+            self.core.store.add_message(self.chat_id, 'note', 'Not changed (denied): ' + request['title'],
+                                        kind='tool_note')
+            self.core.chatsChanged.emit()
+            return
+        worker = _ToolWorker([request['request']], self.core.organizer, self.core.conf, approved=True, parent=self)
+
+        def done(results):
+            r = results[0]
+            self.core.store.add_message(self.chat_id, 'note', ('Done: ' if r['ok'] else 'Failed: ') + r['text'],
+                                        kind='tool_note')
+            self.core.chatsChanged.emit()
+            self.core.organizerChanged.emit()
+        worker.done.connect(done)
+        worker.finished.connect(lambda w=worker: self._workers.remove(w) if w in self._workers else None)
+        self._workers.append(worker)
+        worker.start()
+
+    def _host_done(self, message, summary, key):
+        if summary:
+            self.info.emit(summary)
+        if message and not self.busy and self.state != 'queued':
+            if self.tool_rounds >= 4:
+                self.info.emit('Action limit for one question reached; ask again to continue.')
+                return
+            self.tool_rounds += 1
+            self.send(message, key or self.chat.get('backend', 'auto'), kind='host_result')
 
     def stop(self):
         if self.state == 'queued':
@@ -775,10 +903,12 @@ class ChatRun(QObject):
         if verdict == 'allow':
             reply({'behavior': 'allow'})
             return
-        request = {'tool': tool, 'input': tool_input, 'reply': reply, 'title': title, 'detail': detail}
+        outbound = policy.outbound(tool, tool_input) if tool != 'pi-extension' else ''
+        request = {'tool': tool, 'input': tool_input, 'reply': reply, 'title': title, 'detail': detail,
+                   'outbound': outbound}
         self.approvals.append(request)
         self.set_state('approval')
-        self.approvalAsked.emit({'title': title, 'detail': detail, 'tool': tool,
+        self.approvalAsked.emit({'title': title, 'detail': detail, 'tool': tool, 'outbound': outbound,
                                  'rule': policy.rule_for(tool, tool_input) if tool != 'pi-extension' else None})
 
     def answer_approval(self, choice: str):
@@ -786,12 +916,15 @@ class ChatRun(QObject):
         if not self.approvals:
             return
         request = self.approvals.pop(0)
-        if choice == 'always' and request['tool'] != 'pi-extension':
-            self.core.add_rule(policy.rule_for(request['tool'], request['input']))
+        if choice == 'always' and request['tool'] != 'pi-extension' and not request.get('outbound'):
+            rule = policy.rule_for(request['tool'], request['input'])
+            if rule:
+                self.core.add_rule(rule)
         self._answer(request, choice in ('allow', 'always'))
         if self.approvals:
             nxt = self.approvals[0]
             self.approvalAsked.emit({'title': nxt['title'], 'detail': nxt['detail'], 'tool': nxt['tool'],
+                                     'outbound': nxt.get('outbound', ''),
                                      'rule': policy.rule_for(nxt['tool'], nxt['input'])})
         elif self.state == 'approval':
             self.set_state('running')
@@ -815,6 +948,8 @@ class HubCore(QObject):
     localStats = Signal(dict)           # last local reply: tokens/s, time to first token (Ollama counters)
     moveSuggested = Signal(str, dict)   # chat id, {'project', 'name', 'by': 'agent'|'rules'}
     overall = Signal(str)               # aggregated state for host decorations: working · listening · success …
+    limitsChanged = Signal()            # provider-reported limits (rate-limit events, headers, Codex logs)
+    organizerChanged = Signal()         # the assistant changed the calendar / to-do / outbox
 
     def __init__(self, root: Path | None = None, parent=None):
         super().__init__(parent)
@@ -826,6 +961,8 @@ class HubCore(QObject):
         self.store = Store(self.root, defaults=host.default_projects())
         self.store.restore_default_projects() if self.migration.get('copied') else None
         self.ledger = Ledger(self.root)
+        self.limits = Limits(self.root)
+        self._organizer = None
         self.conf = hubsettings.load(self.root)
         self.runs: dict[str, ChatRun] = {}
         self.queue: list[tuple[ChatRun, str]] = []
@@ -836,6 +973,42 @@ class HubCore(QObject):
         self.approval_server.request.connect(self._mcp_request)
         self.stateChanged.connect(lambda *_: self._emit_overall())
         self.refresh_backends()
+
+    # ---- organizer (calendar, to-do, e-mail) — created on first use
+    @property
+    def organizer(self):
+        if self._organizer is None:
+            from . import organizer
+            self._organizer = organizer.shared()
+        return self._organizer
+
+    def organizer_enabled(self) -> bool:
+        return bool(self.conf.get('assistant_organizer', True))
+
+    def organizer_instructions(self) -> str:
+        if not self.organizer_enabled():
+            return ''
+        try:
+            from .organizer import tools
+            return '\n' + tools.instructions(self.organizer, bool(self.conf.get('assistant_mail', True)))
+        except Exception:
+            return ''
+
+    def record_limits(self, payload: dict):
+        try:
+            group = payload.get('group', '')
+            if 'info' in payload:
+                windows = from_claude(payload['info'])
+            elif 'codex' in payload:
+                windows = from_codex(payload['codex'])
+            else:
+                windows = from_headers(payload.get('headers') or {})
+            if windows:
+                self.limits.record(group if group != 'api' else 'api:' + payload.get('account', ''), windows,
+                                   payload.get('source', 'reported by the provider'), payload.get('account', ''))
+                self.limitsChanged.emit()
+        except (OSError, TypeError, ValueError):
+            pass
 
     # ---- settings
     def save_settings(self, conf: dict):
@@ -1022,6 +1195,15 @@ class HubCore(QObject):
         states = [r.state for r in self.runs.values()]
         state = ('listening' if 'approval' in states else 'working' if 'running' in states else
                  'error' if 'error' in states else 'success' if 'done' in states else 'idle')
+        self.overall.emit(state)
+        try:
+            current_host().assistant_state(state)
+        except Exception:
+            pass
+
+    def detail_state(self, state: str):
+        """Finer states for host decorations: thinking (a turn starts) · working (a tool runs) · talking (text
+        arrives); the overall states (idle, working, listening, success, error) follow the runs."""
         self.overall.emit(state)
         try:
             current_host().assistant_state(state)

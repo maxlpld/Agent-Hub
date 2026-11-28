@@ -27,3 +27,24 @@ def pytest_runtest_logstart(nodeid, location):
     if os.environ.get('CI'):
         sys.stderr.write(f'\n>>> {nodeid}\n')
         sys.stderr.flush()
+
+
+@pytest.fixture(scope='session', autouse=True)
+def _stop_threads_at_exit():
+    """Background samplers / workers of windows closed without shutdown are stopped before Python exits
+    (otherwise Qt aborts with "QThread: Destroyed while thread is still running")."""
+    yield
+    import gc
+    try:
+        from PySide6.QtCore import QThread
+    except ImportError:
+        return
+    for obj in gc.get_objects():
+        try:
+            if isinstance(obj, QThread) and obj.isRunning():
+                for flag, value in (('alive', False), ('cancelled', True)):
+                    if hasattr(obj, flag):
+                        setattr(obj, flag, value)
+                obj.wait(5000)
+        except (RuntimeError, ReferenceError):
+            continue

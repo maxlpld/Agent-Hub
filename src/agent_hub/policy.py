@@ -6,7 +6,11 @@ SPM gate extension, the hub itself before moving a chat. ``decide()`` returns ``
 
 Rules, in order:
 
-1. Full access → allow everything.
+0. Anything that would send something away on the user's behalf — a push, a pull request or release, an
+   upload, a web form post, an e-mail or chat message, an MCP tool that sends or publishes — always asks,
+   **also with full access**, and can never become an "Always allow" rule (``outbound()``). E-mail from the
+   hub's own mail tools goes through the outbox (``organizer.mail``), which needs the user's click as well.
+1. Full access → allow everything else.
 2. Reading, searching and the agent's own bookkeeping → allow.
 3. Creating / changing a file inside the allowed folders → allow. The SPM Studio folders (scripts,
    customization, documents, the app) are always allowed; the user adds folders or "everywhere".
@@ -33,6 +37,61 @@ SAFE_GH = {('auth', 'status'), ('repo', 'view'), ('release', 'list'), ('release'
 SAFE_PYTHON_MODULES = {'py_compile', 'json.tool', 'compileall', 'pytest', 'pyflakes', 'pip'}
 _SPLIT = re.compile(r'\s*(?:&&|\|\||;|\|)\s*')
 _REDIRECT = re.compile(r'(?<![0-9&])>{1,2}(?!\s*/dev/null)|(?<=[0-9])>(?!&)')
+
+
+_OUTBOUND_SHELL = [
+    (r'\bgit\s+(?:-\S+\s+)*push\b', 'Push to a Git remote'),
+    (r'\bgit\s+(?:-\S+\s+)*send-email\b', 'Send e-mail with git'),
+    (r'\bgh\s+(?:pr|issue|release|repo|gist|discussion)\s+(?:create|edit|comment|merge|close|reopen|review|upload|'
+     r'delete|fork|rename|archive|sync|ready)\b', 'Publish on GitHub'),
+    (r'\bgh\s+api\b(?=.*(?:\s-X\s*(?:POST|PUT|PATCH|DELETE)|\s--method\s+(?:POST|PUT|PATCH|DELETE)|\s-[fF]\s|'
+     r'\s--field|\s--raw-field|\s--input))', 'Change something on GitHub'),
+    (r'\bcurl\b(?=.*(?:\s-X\s*(?:POST|PUT|PATCH|DELETE)|\s--request\s+(?:POST|PUT|PATCH|DELETE)|\s-d\b|\s--data|'
+     r'\s-F\b|\s--form|\s-T\b|\s--upload-file|\s--json|\s--mail-rcpt|smtps?://))', 'Send data to a web server'),
+    (r'\bwget\b(?=.*(?:--post-data|--post-file|--method|--body-data|--body-file))', 'Send data to a web server'),
+    (r'\b(?:http|https|xh)\s+(?:POST|PUT|PATCH|DELETE)\b', 'Send data to a web server'),
+    (r'(?:^|\s|;|&|\|)(?:scp|sftp|ftp|lftp|rsync)\s(?=.*\S+:\S*)', 'Copy files to another computer'),
+    (r'(?:^|\s|;|&|\|)ssh\s+(?!-V)\S+', 'Connect to another computer'),
+    (r'(?:^|\s|;|&|\|)(?:nc|ncat|netcat|socat|telnet)\s', 'Open a network connection'),
+    (r'(?:^|\s|;|&|\|)(?:sendmail|mail|mailx|mutt|msmtp|swaks|neomutt|s-nail|xdg-email)\b', 'Send an e-mail'),
+    (r'\b(?:twine\s+upload|npm\s+publish|yarn\s+publish|pnpm\s+publish|cargo\s+publish|gem\s+push|'
+     r'docker\s+push|podman\s+push|poetry\s+publish|flit\s+publish|uv\s+publish)\b', 'Publish a package'),
+    (r'\baws\s+s3\s+(?:cp|sync|mv)\b(?=.*s3://)', 'Upload to cloud storage'),
+    (r'\b(?:gsutil|gcloud\s+storage)\s+(?:cp|rsync|mv)\b(?=.*gs://)', 'Upload to cloud storage'),
+    (r'\brclone\s+(?:copy|sync|move|copyto|moveto)\b', 'Upload to cloud storage'),
+    (r'\b(?:requests|httpx|urllib3?|aiohttp)\b.*\.(?:post|put|patch|delete)\s*\(', 'Send data from a script'),
+    (r'\bsmtplib\b|\bSMTP\s*\(', 'Send an e-mail from a script'),
+    (r'\burlopen\s*\(.*data\s*=', 'Send data from a script'),
+    (r'\bInvoke-(?:WebRequest|RestMethod)\b(?=.*-Method\s+(?:Post|Put|Patch|Delete))', 'Send data to a web server'),
+    (r'\bSend-MailMessage\b', 'Send an e-mail'),
+]
+_OUTBOUND_NAMES = re.compile(r'(?:^|[_\-.])(?:send|post|publish|upload|submit|reply|forward|share|tweet|toot|'
+                             r'invite|email|mail|message|comment|create[_\-]?(?:issue|pull|pr|post|comment|message|'
+                             r'release|event[_\-]?invite)|push|transfer|pay|order|purchase|book)(?:$|[_\-.]|s\b)',
+                             re.I)
+
+
+def outbound(tool: str, tool_input: dict) -> str:
+    """Why this action would send something away on the user's behalf ('' when it would not)."""
+    kind = normalize(tool)
+    if kind == 'bash':
+        cmd = command_text(tool_input)
+        for pattern, why in _OUTBOUND_SHELL:
+            if re.search(pattern, cmd, re.I | re.S):
+                return why
+        return ''
+    if kind in ('mcp', 'unknown') or kind not in (READ_TOOLS | WRITE_TOOLS | {'internal', 'hub_move', 'hub_route',
+                                                                               'bash'}):
+        name = str(tool or '')
+        if name.lower().startswith('mcp__spmhub__'):
+            return ''
+        if _OUTBOUND_NAMES.search(name.split('__')[-1]):
+            return 'Send or publish with a connected tool'
+    if kind == 'web':
+        method = str((tool_input or {}).get('method', 'GET')).upper()
+        if method not in ('GET', 'HEAD', ''):
+            return 'Send data to a web server'
+    return ''
 
 
 def normalize(tool: str) -> str:
@@ -146,8 +205,10 @@ def command_safe(command: str) -> bool:
     return all(_segment_safe(part) for part in _SPLIT.split(command) if part.strip())
 
 
-def rule_for(tool: str, tool_input: dict) -> dict:
-    """The rule stored by "Always allow" (deliberately narrow)."""
+def rule_for(tool: str, tool_input: dict) -> dict | None:
+    """The rule stored by "Always allow" (deliberately narrow). None for outbound actions: those always ask."""
+    if outbound(tool, tool_input):
+        return None
     kind = normalize(tool)
     if kind == 'bash':
         try:
@@ -165,6 +226,8 @@ def rule_for(tool: str, tool_input: dict) -> dict:
 
 
 def rule_matches(rule: dict, tool: str, tool_input: dict) -> bool:
+    if outbound(tool, tool_input):
+        return False
     kind = normalize(tool)
     if rule.get('tool') == 'bash' and kind == 'bash':
         prefix = str(rule.get('prefix', '')).strip()
@@ -182,6 +245,8 @@ def rule_matches(rule: dict, tool: str, tool_input: dict) -> bool:
 
 def decide(tool: str, tool_input: dict, conf: dict, roots: list[Path], cwd=None) -> str:
     kind = normalize(tool)
+    if outbound(tool, tool_input):
+        return 'ask'                     # never automatic: not with full access, not with an "Always allow" rule
     if conf.get('full_access'):
         return 'allow'
     if kind in READ_TOOLS or kind == 'internal':
@@ -203,12 +268,15 @@ def describe(tool: str, tool_input: dict) -> tuple[str, str]:
     if kind == 'bash':
         cmd = command_text(tool_input)
         title = 'Run a command'
+        why = outbound(tool, tool_input)
         if re.search(r'\bgit\s+push\b', cmd):
             title = 'Push to GitHub'
         elif re.search(r'\bgh\s+release\s+create\b', cmd):
             title = 'Publish a GitHub release'
         elif re.search(r'\bgh\s+pr\s+create\b', cmd):
             title = 'Open a pull request'
+        elif why:
+            title = why
         elif re.search(r'(^|\s)(rm|rmdir|unlink|del)\s', ' ' + cmd):
             title = 'Delete files'
         return title, cmd[:1500]
@@ -219,6 +287,9 @@ def describe(tool: str, tool_input: dict) -> tuple[str, str]:
     if kind == 'hub_move':
         return 'Move this chat', str((tool_input or {}).get('project_name', ''))
     if kind == 'mcp':
-        return 'Use a connected tool', str(tool)
+        why = outbound(tool, tool_input)
+        detail = str(tool) + ('\n' + ', '.join(f'{k}: {str(v)[:200]}' for k, v in list((tool_input or {}).items())[:6])
+                              if tool_input else '')
+        return (why or 'Use a connected tool'), detail
     text = ', '.join(f'{k}: {str(v)[:80]}' for k, v in list((tool_input or {}).items())[:4])
     return f'Use {tool}', text

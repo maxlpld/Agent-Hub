@@ -121,7 +121,8 @@ class Store:
         projects = self.projects()
         for p in projects:
             if p['id'] == project_id:
-                for key in ('name', 'instructions', 'notes', 'folder', 'keywords', 'permissions'):
+                for key in ('name', 'instructions', 'notes', 'folder', 'keywords', 'permissions', 'color',
+                            'archived'):
                     if key in fields:
                         value = fields[key]
                         if key == 'name':
