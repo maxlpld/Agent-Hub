@@ -49,6 +49,15 @@ PROVIDER_COLORS = {
 }
 
 
+def scale_font(font, factor: float, minimum: float = 7.0):
+    """``font`` scaled by ``factor`` — works for fonts set in points or in pixels (host themes use pixels)."""
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(max(minimum, font.pointSizeF() * factor))
+    elif font.pixelSize() > 0:
+        font.setPixelSize(max(int(minimum * 1.33), round(font.pixelSize() * factor)))
+    return font
+
+
 def provider_color(group: str, provider: str = '') -> str:
     if provider and f'api:{provider}' in PROVIDER_COLORS:
         return PROVIDER_COLORS[f'api:{provider}']

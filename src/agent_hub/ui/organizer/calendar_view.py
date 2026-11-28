@@ -4,6 +4,8 @@ the usual keyboard shortcuts — ``d`` ``w`` ``m`` ``a`` (schedule), ``t`` today
 next / previous, ``c`` create, ``/`` search, ``Delete`` the selected event, ``Esc`` close the popup."""
 from __future__ import annotations
 
+from ..theme import scale_font
+
 import datetime as dt
 import html
 
@@ -67,7 +69,7 @@ class MiniMonth(QWidget):
         icon('chevron-left', t('muted')).paint(p, QRect(self.width() - 58, 4, 18, 18))
         icon('chevron-right', t('muted')).paint(p, QRect(self.width() - 28, 4, 18, 18))
         small = QFont(self.font())
-        small.setPointSizeF(max(7.0, small.pointSizeF() * 0.85))
+        scale_font(small, 0.85, 7.0)
         p.setFont(small)
         names = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
         names = names[self.first:] + names[:self.first]
@@ -303,7 +305,7 @@ class TimeGrid(QAbstractScrollArea):
         today = dt.date.today()
         # hour lines
         small = QFont(self.font())
-        small.setPointSizeF(max(7.0, small.pointSizeF() * 0.82))
+        scale_font(small, 0.82, 7.0)
         p.setFont(small)
         p.save()
         p.setClipRect(QRect(0, top, W, H - top))
@@ -361,7 +363,7 @@ class TimeGrid(QAbstractScrollArea):
             p.setPen(QColor(t('accent') if day == today else t('muted')))
             p.drawText(QRectF(x, 4, cw, 16), Qt.AlignmentFlag.AlignCenter, day.strftime('%a').upper())
             big = QFont(self.font())
-            big.setPointSizeF(big.pointSizeF() * 1.45)
+            scale_font(big, 1.45)
             p.setFont(big)
             circle = QRectF(x + cw / 2 - 16, 20, 32, 30)
             if day == today:
@@ -394,7 +396,7 @@ class TimeGrid(QAbstractScrollArea):
         fg = readable_on(color) if not done else QColor(t('muted'))
         p.setPen(fg)
         f = QFont(self.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.86))
+        scale_font(f, 0.86, 7.0)
         f.setWeight(QFont.Weight.DemiBold)
         f.setStrikeOut(bool(done))
         p.setFont(f)
@@ -422,7 +424,7 @@ class TimeGrid(QAbstractScrollArea):
         p.setBrush(QColor(color))
         p.drawRoundedRect(rect, 4, 4)
         f = QFont(self.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.86))
+        scale_font(f, 0.86, 7.0)
         f.setWeight(QFont.Weight.DemiBold)
         ev = self.org.calendar.get(o['uid']) or {}
         f.setStrikeOut(ev.get('status') == 'DONE')
@@ -606,7 +608,7 @@ class MonthView(QWidget):
         p.fillRect(self.rect(), QColor(t('surface', '#FFFFFF')))
         grid = QColor(t('border'))
         small = QFont(self.font())
-        small.setPointSizeF(max(7.0, small.pointSizeF() * 0.82))
+        scale_font(small, 0.82, 7.0)
         names = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
         names = names[self.first:] + names[:self.first]
         p.setFont(small)
@@ -632,7 +634,7 @@ class MonthView(QWidget):
             p.drawText(circle.adjusted(-20 if day.day == 1 else 0, 0, 20 if day.day == 1 else 0, 0),
                        Qt.AlignmentFlag.AlignCenter, label)
         f = QFont(self.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.86))
+        scale_font(f, 0.86, 7.0)
         fm = QFontMetrics(f)
         p.setFont(f)
         for rect, o, day in self.chip_rects():
@@ -960,7 +962,7 @@ class CalendarWindow(QMainWindow):
         row.addWidget(logo)
         name = QLabel('Calendar')
         f = name.font()
-        f.setPointSizeF(f.pointSizeF() * 1.3)
+        scale_font(f, 1.3)
         name.setFont(f)
         row.addWidget(name)
         row.addSpacing(20)
@@ -977,7 +979,7 @@ class CalendarWindow(QMainWindow):
         row.addWidget(nxt)
         self.title = QLabel('')
         f = self.title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.3)
+        scale_font(f, 1.3)
         self.title.setFont(f)
         row.addWidget(self.title)
         row.addStretch(1)

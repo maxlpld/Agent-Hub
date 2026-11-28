@@ -279,8 +279,7 @@ class HubWidget(QWidget):
         svg_icons.refresh()
         scale = int(self.core.conf.get('font_scale', 100))
         if scale != 100:
-            f = QFont(self.font())
-            f.setPointSizeF(max(6.0, QApplication.font().pointSizeF() * scale / 100))
+            f = theme.scale_font(QFont(QApplication.font()), scale / 100, 6.0)
             self.setFont(f)
         for p in self.panels.values():
             p._settings_changed()

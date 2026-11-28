@@ -4,6 +4,8 @@ a detail pane (notes, list, deadline with optional time, start date, priority, t
 and the Notes page of the first to-do version. Tasks with a deadline appear in the calendar (linked both ways)."""
 from __future__ import annotations
 
+from ..theme import scale_font
+
 import datetime as dt
 import html
 
@@ -78,7 +80,7 @@ class TaskDelegate(QStyledItemDelegate):
         f = QFont(option.font)
         fm = QFontMetrics(f)
         small = QFont(f)
-        small.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        small = scale_font(QFont(f), 0.85)
         sfm = QFontMetrics(small)
         lst = self.store.list_(task.get('list', '')) or {}
         if lst:
@@ -176,7 +178,7 @@ class Details(QScrollArea):
         lay.setSpacing(8)
         self.title = QLineEdit()
         f = self.title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.25)
+        scale_font(f, 1.25)
         self.title.setFont(f)
         lay.addWidget(self.title)
         form = QFormLayout()
@@ -454,7 +456,7 @@ class TodoWindow(QMainWindow):
         lay.setSpacing(6)
         head = QLabel('To-do')
         f = head.font()
-        f.setPointSizeF(f.pointSizeF() * 1.3)
+        scale_font(f, 1.3)
         head.setFont(f)
         lay.addWidget(head)
         self.smart = QListWidget()
@@ -502,7 +504,7 @@ class TodoWindow(QMainWindow):
         row = QHBoxLayout()
         self.heading = QLabel('Today')
         f = self.heading.font()
-        f.setPointSizeF(f.pointSizeF() * 1.45)
+        scale_font(f, 1.45)
         f.setWeight(QFont.Weight.DemiBold)
         self.heading.setFont(f)
         row.addWidget(self.heading)

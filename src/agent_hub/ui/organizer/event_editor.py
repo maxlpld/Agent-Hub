@@ -2,6 +2,8 @@
 exceptions), location, description, colour, calendar, several reminders."""
 from __future__ import annotations
 
+from ..theme import scale_font
+
 import datetime as dt
 
 from PySide6.QtCore import QDate, QDateTime, QTime, Qt
@@ -168,7 +170,7 @@ class EventEditor(QDialog):
         self.title = QLineEdit(ev.get('title', ''))
         self.title.setPlaceholderText('Add title')
         f = self.title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.35)
+        scale_font(f, 1.35)
         self.title.setFont(f)
         lay.addWidget(self.title)
         form = QFormLayout()

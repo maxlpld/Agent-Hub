@@ -8,6 +8,8 @@ chat count and a chevron to fold it. Hover and selection are soft rounded highli
 """
 from __future__ import annotations
 
+from .theme import scale_font
+
 import time
 
 from PySide6.QtCore import QEvent, QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal
@@ -77,7 +79,7 @@ class SidebarDelegate(QStyledItemDelegate):
         subtle = QColor(str(t.get('subtle', '#9A948A')))
         if kind == 'section':
             f = QFont(option.font)
-            f.setPointSizeF(max(7.0, f.pointSizeF() * 0.88))
+            scale_font(f, 0.88, 7.0)
             f.setWeight(QFont.Weight.DemiBold)
             p.setFont(f)
             p.setPen(muted)
@@ -118,7 +120,7 @@ class SidebarDelegate(QStyledItemDelegate):
         p.setFont(f)
         fm = QFontMetrics(f)
         small = QFont(f)
-        small.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        small = scale_font(QFont(f), 0.85)
         sfm = QFontMetrics(small)
         if kind == 'project':
             color = str(index.data(COLOR) or t.get('muted'))

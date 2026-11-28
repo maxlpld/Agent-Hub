@@ -10,6 +10,8 @@ accounts, each API-key provider), in that provider's colour, always visible in t
 """
 from __future__ import annotations
 
+from .theme import scale_font
+
 import html
 import time
 
@@ -121,10 +123,10 @@ class Indicator(QFrame):
         self.reset = QLabel('')                    # '2h 11m' (muted, second line)
         self.reset.setObjectName('hubMeta')
         f = QFont(self.text.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.86))
+        scale_font(f, 0.86, 7.0)
         self.text.setFont(f)
         small = QFont(f)
-        small.setPointSizeF(max(6.5, f.pointSizeF() * 0.9))
+        small = scale_font(QFont(f), 0.9, 6.5)
         self.reset.setFont(small)
         col = QVBoxLayout()
         col.setContentsMargins(0, 0, 0, 0)

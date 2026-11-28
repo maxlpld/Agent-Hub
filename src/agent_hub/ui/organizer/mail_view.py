@@ -3,6 +3,8 @@
 card with Edit / Send / Discard. Nothing is sent from anywhere else."""
 from __future__ import annotations
 
+from ..theme import scale_font
+
 import html
 
 from PySide6.QtCore import QSize, Qt, QTimer
@@ -61,7 +63,7 @@ class MailWindow(QMainWindow):
         row.addWidget(logo)
         title = QLabel('E-mail')
         f = title.font()
-        f.setPointSizeF(f.pointSizeF() * 1.3)
+        scale_font(f, 1.3)
         title.setFont(f)
         row.addWidget(title)
         row.addSpacing(16)
