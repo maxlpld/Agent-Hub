@@ -170,7 +170,6 @@ class Details(QScrollArea):
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setObjectName('todoDetails')
-        self.setMinimumWidth(300)
         box = QWidget()
         self.setWidget(box)
         lay = QVBoxLayout(box)
@@ -439,6 +438,7 @@ class TodoWindow(QMainWindow):
         split.addWidget(self.details)
         split.setSizes([220, 540, 380])
         split.setStretchFactor(1, 1)
+        split.setChildrenCollapsible(True)
         self.split = split
         lay.addWidget(split)
         self.compact_mode = False
@@ -454,6 +454,7 @@ class TodoWindow(QMainWindow):
     def _side(self):
         side = QWidget()
         side.setObjectName('todoSide')
+        side.setMinimumWidth(150)
         lay = QVBoxLayout(side)
         lay.setContentsMargins(10, 12, 8, 10)
         lay.setSpacing(6)
