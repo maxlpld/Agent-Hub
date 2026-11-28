@@ -120,6 +120,7 @@ class HubWidget(QWidget):
         self.host_window = host_window
         self.api = api
         self.setObjectName('hubRoot')
+        self.setMinimumWidth(330)                  # explicit: a docked panel may be narrow (compact layout)
         self.qsettings = QSettings('SPM Studio', 'Agent Hub')
         self.panels: dict[str, ChatPanel] = {}
         self.order: list[str] = []
@@ -197,12 +198,14 @@ class HubWidget(QWidget):
         row.addWidget(new)
         row.addSpacing(8)
         self.layout_buttons = {}
+        self.secondary = []                       # folded into the "More" menu in a narrow panel
         for mode, tip in (('single', 'One chat at a time'), ('columns', 'Open chats side by side'),
                           ('grid', 'Open chats in a grid')):
             b = icon_button('layout-' + mode, tip + ' (Ctrl+\\ cycles)', checkable=True)
             b.clicked.connect(lambda _=False, m=mode: self.set_mode(m))
             row.addWidget(b)
             self.layout_buttons[mode] = b
+            self.secondary.append(b)
         row.addStretch(1)
         self.counts = QLabel('')
         self.counts.setObjectName('hubMeta')
@@ -230,6 +233,7 @@ class HubWidget(QWidget):
             b = icon_button(name, tip)
             b.clicked.connect(slot)
             row.addWidget(b)
+            self.secondary.append(b)
         self.full_button = icon_button('full', 'Full access — like an octopus, the assistant can reach anything: '
                                                'commands and file changes anywhere your account can, without '
                                                'asking. Still asked every time: anything that leaves this computer '
@@ -242,6 +246,24 @@ class HubWidget(QWidget):
         refresh = icon_button('refresh', 'Look again for installed models (Pi, Claude Code, Codex, Ollama, APIs)')
         refresh.clicked.connect(self.core.refresh_backends)
         row.addWidget(refresh)
+        self.secondary.append(refresh)
+        self.more_button = icon_button('more', 'More: layouts, calendar, to-do, e-mail, look for models, shortcuts')
+        self.more_button.setPopupMode(self.more_button.ToolButtonPopupMode.InstantPopup)
+        from PySide6.QtWidgets import QMenu as _QMenu
+        more = _QMenu(self.more_button)
+        from .svg_icons import icon as _icon
+        for mode, label in (('single', 'One chat at a time'), ('columns', 'Side by side'), ('grid', 'Grid')):
+            more.addAction(_icon('layout-' + mode), label, lambda m=mode: self.set_mode(m))
+        more.addSeparator()
+        more.addAction(_icon('calendar'), 'Calendar', lambda: self.open_organizer('calendar'))
+        more.addAction(_icon('todo'), 'To-do list', lambda: self.open_organizer('todo'))
+        more.addAction(_icon('mail'), 'E-mail', lambda: self.open_organizer('mail'))
+        more.addSeparator()
+        more.addAction(_icon('refresh'), 'Look again for installed models', self.core.refresh_backends)
+        more.addAction(_icon('help'), 'Keyboard shortcuts (F1)', lambda: self.show_help())
+        self.more_button.setMenu(more)
+        self.more_button.hide()
+        row.addWidget(self.more_button)
         self.container_slot = QHBoxLayout()
         self.container_slot.setSpacing(2)
         row.addLayout(self.container_slot)
@@ -251,6 +273,7 @@ class HubWidget(QWidget):
         helpb.clicked.connect(self.show_help)
         row.addWidget(settings)
         row.addWidget(helpb)
+        self.secondary.append(helpb)
         self._settings_changed()
         return bar
 
@@ -768,6 +791,9 @@ class HubWidget(QWidget):
                 self.sidebar.setVisible(bool(self.core.conf.get('sidebar', True)))
             self.profile.setVisible(not narrow)
             self.counts.setVisible(not narrow)
+            for b in self.secondary:
+                b.setVisible(not narrow)
+            self.more_button.setVisible(narrow)
             self._rebuild()
 
     # ================================================================== open / close
@@ -1334,6 +1360,12 @@ class HubDock(QDockWidget):
             self._raise_window()
         else:
             QDockWidget.show(self)
+            if not getattr(self, '_sized', False):           # a comfortable width the first time
+                self._sized = True
+                try:
+                    self.main_window.resizeDocks([self], [460], Qt.Orientation.Horizontal)
+                except RuntimeError:
+                    pass
             self.raise_()
             QTimer.singleShot(0, self.hub.focus_current)
         self.shownChanged.emit(True)
