@@ -24,6 +24,26 @@ from .widgets import Card, Composer, code_blocks, icon_button, md_html
 MAX_ATTACH = 200_000
 
 
+def scheduler_find(backends, key):
+    from ..scheduler import find
+    return find(backends, key) if key else None
+
+
+def _display(text: str) -> str:
+    """Reply text as shown: tool request blocks become one short line; the host may hide its own tags."""
+    from ..organizer import tools
+    from ..host import current
+    found = tools.parse(text)
+    shown = tools.strip(text)
+    if found:
+        shown += '\n\n*Requested: ' + ', '.join(str(r.get('tool')) for r in found) + '*'
+    try:
+        shown = current().display_text(shown)
+    except Exception:
+        pass
+    return shown
+
+
 class PromptDialog(QDialog):
     """The generated final prompt: edit, copy, save as Markdown, or go on to Start execution."""
 
@@ -187,6 +207,8 @@ class ChatPanel(QFrame):
         r.modelChanged.connect(lambda text: c.route.setText(text[:60]))
         r.activity.connect(lambda text: self.info.setText(text.replace('Running tool: ', 'Using ')))
         r.finalPrompt.connect(self._final_prompt)
+        r.toolCard.connect(self._tool_card)
+        r.toolApproval.connect(self._tool_approval)
         core.backendsChanged.connect(self._fill_models)
         core.chatsChanged.connect(self._refresh_header)
         core.moveSuggested.connect(self._move_suggested)
@@ -207,6 +229,8 @@ class ChatPanel(QFrame):
                          'alt_label': core.label(r.pending_route['alternative'])})
         if r.pending_budget:
             self._budget(r.pending_budget)
+        for request in list(r.tool_approvals):
+            self._tool_approval(request)
 
     # ------------------------------------------------------------------ header
     @property
@@ -273,7 +297,9 @@ class ChatPanel(QFrame):
         model.addItem('Auto', 'auto')
         model.setItemData(0, 'Chosen by task size, routing profile and free capacity', Qt.ItemDataRole.ToolTipRole)
         for b in self.core.backends:
-            model.addItem(b['label'] + ('' if b['tools'] else '  · chat'), b['key'])
+            provider = (b.get('connection') or {}).get('provider') or b.get('provider', '')
+            model.addItem(theme.dot_icon(theme.provider_color(b.get('group', ''), provider)),
+                          b['label'] + ('' if b['tools'] else '  · chat'), b['key'])
             model.setItemData(model.count() - 1, b.get('note', ''), Qt.ItemDataRole.ToolTipRole)
         i = model.findData(current)
         if i < 0 and current != 'auto':
@@ -328,6 +354,11 @@ class ChatPanel(QFrame):
         if key not in self._cache:
             if role == 'note':
                 body = f'<p style="color:{t["muted"]}"><i>{html.escape(m["content"])}</i></p>'
+            elif role == 'user' and m.get('kind') in ('tool_result', 'host_result'):
+                lines = [ln[4:] for ln in m['content'].splitlines() if ln.startswith('### ')]
+                what = ', '.join(lines[:6]) or 'results'
+                body = (f'<p style="color:{t["subtle"]};font-size:small"><i>Sent back to the assistant: '
+                        f'{html.escape(what)}</i></p>')
             elif role == 'user':
                 shown = m['content']
                 if m.get('kind') == 'final_prompt_request':
@@ -336,14 +367,23 @@ class ChatPanel(QFrame):
                         f'color:{t["hub_user_text"]}"><tr><td>{md_html(shown)}</td></tr></table>')
             else:
                 content = brainstorm.strip_spec(m['content']) if m.get('mode') == 'brainstorm' else m['content']
-                body = md_html(content)
+                body = md_html(_display(content))
                 if m.get('kind') == 'final_prompt':
                     body = '<p><b>Final prompt</b> (chat actions › Open last final prompt to edit and run)</p>' + body
                 body += f'<p style="color:{t["subtle"]};font-size:small">{self._meta_line(m)}</p>'
             self._cache[key] = body
+        if role == 'user' and m.get('kind') in ('tool_result', 'host_result'):
+            return self._cache[key]
         who = {'user': '', 'assistant': html.escape(str(m.get('model') or 'Assistant')),
                'note': 'Agent Hub'}.get(role, role)
-        head = (f'<p style="margin:14px 0 2px 0;color:{t["muted"]};font-weight:600">{who}</p>' if who else
+        color = t['muted']
+        if role == 'assistant':
+            provider = ''
+            backend = scheduler_find(self.core.backends, m.get('backend', ''))
+            if backend is not None:
+                provider = (backend.get('connection') or {}).get('provider') or backend.get('provider', '')
+            color = theme.provider_color(m.get('group', ''), provider) if m.get('group') else t['muted']
+        head = (f'<p style="margin:14px 0 2px 0;color:{color};font-weight:600">{who}</p>' if who else
                 '<p style="margin:10px 0 0 0"></p>')
         return head + self._cache[key]
 
@@ -365,7 +405,7 @@ class ChatPanel(QFrame):
             out += (f'<p style="margin:14px 0 2px 0;color:{t["muted"]};font-weight:600">'
                     f'{html.escape((self.run.backend_info or {}).get("label", "Assistant"))} '
                     f'<span style="color:{t["subtle"]};font-weight:normal">· writing…</span></p>' +
-                    md_html(brainstorm.strip_spec(self.run.partial)))
+                    md_html(_display(brainstorm.strip_spec(self.run.partial))))
         self.view.setHtml(out)
         bar.setValue(bar.maximum() if (at_end or self.run.partial) else keep)
 
@@ -441,9 +481,15 @@ class ChatPanel(QFrame):
             always = f'Always allow “{rule["prefix"]}”'
         elif rule.get('tool') == 'write' and rule.get('path'):
             always = 'Always allow in this folder'
-        card = Card('approval', 'The assistant asks: ' + request['title'], request.get('detail', ''),
-                    [('&Allow', ('Y', 'Enter'), 'allow', True), (always, ('A',), 'always', False),
-                     ('&Deny', ('N', 'Esc'), 'deny', False)])
+        if request.get('outbound'):
+            # something would leave this computer on the user's behalf: always asked, never "always"
+            card = Card('approval', 'Leaves your computer — ' + request['title'],
+                        request.get('detail', '') + '\n\nThis is asked every time, also with full access.',
+                        [('&Allow once', ('Y', 'Enter'), 'allow', True), ('&Deny', ('N', 'Esc'), 'deny', False)])
+        else:
+            card = Card('approval', 'The assistant asks: ' + request['title'], request.get('detail', ''),
+                        [('&Allow', ('Y', 'Enter'), 'allow', True), (always, ('A',), 'always', False),
+                         ('&Deny', ('N', 'Esc'), 'deny', False)])
         card.chosen.connect(self._approval_answer)
         self._add_card('approval', card)
 
@@ -491,6 +537,30 @@ class ChatPanel(QFrame):
             conf = dict(self.core.conf)
             conf['auto_sort'] = 'auto'
             self.core.save_settings(conf)
+
+    # ------------------------------------------------------------------ calendar / to-do / e-mail cards
+    openOrganizer = Signal(str, str)            # 'calendar' | 'todo' | 'mail', id
+
+    def _tool_card(self, card: dict):
+        from .organizer.cards import make_card
+        widget = make_card(self.core.organizer, card, self)
+        key = f"tool:{card.get('kind')}:{card.get('id') or card.get('uid') or len(self.cards)}"
+        self._add_card(key, widget)
+        if hasattr(widget, 'closed'):
+            widget.closed.connect(lambda *_a, k=key: self._drop_card(k))
+        if hasattr(widget, 'sent'):
+            widget.sent.connect(lambda *_a: self.info.setText('Sent after your approval.'))
+        if hasattr(widget, 'openRequested'):
+            widget.openRequested.connect(self.openOrganizer.emit)
+        if hasattr(widget, 'outboxed'):
+            widget.outboxed.connect(lambda item_id: self._tool_card({'kind': 'mail', 'id': item_id}))
+
+    def _tool_approval(self, request: dict):
+        from .organizer.cards import ToolApprovalCard
+        card = ToolApprovalCard(request, self)
+        key = 'tool-approval:' + str(id(request))
+        card.answered.connect(lambda ok, rq=request, k=key: (self._drop_card(k), self.run.answer_tool(rq, ok)))
+        self._add_card(key, card)
 
     # ------------------------------------------------------------------ brainstorming
     def _brainstorm_toggled(self, on: bool):
@@ -713,7 +783,10 @@ class ChatPanel(QFrame):
 
     def focus_input(self):
         card = next(iter(self.cards.values()), None)
-        (card or self.input).setFocus()
+        try:
+            (card or self.input).setFocus()
+        except RuntimeError:                 # the panel was closed in the meantime
+            pass
 
     def eventFilter(self, obj, event):
         et = event.type()

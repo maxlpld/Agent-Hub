@@ -61,6 +61,25 @@ DEFAULTS = {
     'detached_close': 'hide',              # hide · redock
     'standalone_theme': 'light',           # light · dark · a theme file name
     'font_scale': 100,
+    # ---- 0.3: calendar, to-do and e-mail for the assistant
+    'assistant_organizer': True,           # the assistant may use the calendar / to-do tools
+    'assistant_mail': True,                # … and read e-mail (sending always needs the user's click)
+    'assistant_reminders': True,           # it may add reminders on its own initiative (dismissible cards)
+    'assistant_event_tasks': True,         # it proposes preparation / follow-up to-dos for events
+    'admin_mail_detection': True,          # administrative e-mails become a to-do + form card
+    'calendar_week_start': 0,              # 0 Monday · 6 Sunday
+    'calendar_day_start': 8,               # first hour shown in day / week views
+    'calendar_work_start': 9,
+    'calendar_work_end': 18,
+    'calendar_default_view': 'week',       # day · week · month · schedule
+    'calendar_default_reminder': 10,       # minutes before (-1 = none)
+    'calendar_notifications': True,
+    'calendar_start_summary': True,        # on start: missed and upcoming reminders
+    'todo_default_list': '',
+    'todo_show_completed': True,
+    'todo_on_calendar': True,
+    'mail_poll': True,                     # background checks only when an account is connected
+    'usage_rings': True,                   # per-account usage indicators in the sidebar
 }
 PROFILES = ('eco', 'balanced', 'performance', 'local', 'manual')
 
@@ -89,6 +108,10 @@ def load(root: Path) -> dict:
         out['voice_language'] = 'en'
     if out['voice_backend'] not in ('vosk', 'cloud'):
         out['voice_backend'] = 'vosk'
+    if out['calendar_default_view'] not in ('day', 'week', 'month', 'schedule'):
+        out['calendar_default_view'] = 'week'
+    out['calendar_week_start'] = 6 if out['calendar_week_start'] == 6 else 0
+    out['calendar_day_start'] = max(0, min(12, out['calendar_day_start']))
     if out['open_mode'] not in ('panel', 'window'):
         out['open_mode'] = 'panel'
     if out['detached_close'] not in ('hide', 'redock'):

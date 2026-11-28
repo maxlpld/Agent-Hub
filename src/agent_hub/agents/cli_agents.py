@@ -25,6 +25,7 @@ class CliAgentBackend(QObject):
     stopped = Signal()
     activity = Signal(str)
     usage = Signal(dict)
+    limits = Signal(dict)
 
     def __init__(self, agent: str, executable: str, workspace: Path, state_file: Path, tools: bool,
                  system_append=None, parent=None):
@@ -189,6 +190,8 @@ class CliAgentBackend(QObject):
             self.error.emit(redact(value)[:600] + hint)
         elif kind == 'usage':
             self.usage.emit(dict(value))
+        elif kind == 'limits':
+            self.limits.emit(dict(value))
         elif kind == 'done':
             self._finished_turn = True
 

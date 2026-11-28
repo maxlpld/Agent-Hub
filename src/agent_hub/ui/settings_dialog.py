@@ -147,7 +147,24 @@ class SettingsDialog(QDialog):
         builders = [self._general, self._appearance, self._providers, self._pi, self._routing, self._brainstorm,
                     self._voice, self._connections, self._projects, self._permissions, self._usage, self._monitor,
                     self._desktop, self._remote, self._diagnostics]
-        for name, build in zip(PAGES, builders):
+        self.pages = list(PAGES)
+        self.extra_pages = []                    # (title, widget, save(conf) | None)
+        # 0.3: calendar, to-do, e-mail and the assistant's use of them
+        from .organizer.settings_pages import PAGES as ORGANIZER_PAGES
+        for cls in ORGANIZER_PAGES:
+            self.pages.insert(self.pages.index('Connections & Integrations') + 1 + len(self.extra_pages), cls.title)
+            builders.insert(self.pages.index(cls.title),
+                            lambda cls=cls: self._extra(cls.title, lambda parent, c=cls: c(self.core.organizer,
+                                                                                           self.conf, parent)))
+        # host pages (e.g. SPM Studio: literature sources, its Pi setup)
+        try:
+            host_pages = list(self.host.settings_pages() or [])
+        except Exception:
+            host_pages = []
+        for title, factory, saver in host_pages:
+            self.pages.insert(self.pages.index('Connections & Integrations') + 1, title)
+            builders.insert(self.pages.index(title), lambda f=factory, tt=title, sv=saver: self._extra(tt, f, sv))
+        for name, build in zip(self.pages, builders):
             page = build()
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -180,7 +197,7 @@ class SettingsDialog(QDialog):
     def _filter(self, text):
         text = text.lower().strip()
         first = None
-        for i, name in enumerate(PAGES):
+        for i, name in enumerate(self.pages):
             match = not text or text in name.lower() or text in self.page_text.get(name, '')
             self.nav.item(i).setHidden(not match)
             if match and first is None:
@@ -198,6 +215,16 @@ class SettingsDialog(QDialog):
         job.finished.connect(job.deleteLater)
         self.jobs.append(job)
         job.start()
+
+    def _extra(self, title, factory, saver=None):
+        """A page made by a factory (organizer pages, host pages); ``save(conf)`` runs on Save."""
+        try:
+            page = factory(self)
+        except Exception as exc:                 # a broken page never breaks the settings
+            page = QWidget()
+            QVBoxLayout(page).addWidget(_hint(f'This page could not be built: {html.escape(str(exc))}'))
+        self.extra_pages.append((title, page, saver or getattr(page, 'save', None)))
+        return page
 
     @staticmethod
     def _radios(parent_layout, options, current, group_parent):
@@ -715,9 +742,9 @@ class SettingsDialog(QDialog):
         row.addStretch(1)
         g.addLayout(row)
         v.addWidget(gh)
-        v.addWidget(_hint('Planned (not in this build): e-mail (drafting first; sending always asks), calendars, '
-                          'Nextcloud, Google Drive, MCP servers. Claude Code already uses the MCP servers you '
-                          'configured for it.'))
+        v.addWidget(_hint('E-mail accounts, calendar sync and the to-do list have their own pages (left). Claude '
+                          'Code also uses the MCP servers you configured for it; any MCP tool that sends or '
+                          'publishes something asks you every time.'))
         v.addStretch(1)
         self._gh_check()
         return page
@@ -858,12 +885,26 @@ class SettingsDialog(QDialog):
         from ..usage import UNAVAILABLE, human
         page = QWidget()
         v = QVBoxLayout(page)
-        v.addWidget(_hint('What Agent Hub observed on this computer. Token counts are those <b>reported</b> by the '
-                          'agent or provider; when nothing was reported they are <b>estimated</b> from text length and '
-                          'marked so. Subscription quotas, remaining usage and reset times are '
-                          f'<b>{UNAVAILABLE.lower()}</b>: the website, other devices and other tools also use them, '
-                          'and the providers expose no supported interface for them here. Monitoring never sends '
-                          'requests or uses tokens.'))
+        v.addWidget(_hint('Limits come only from what the providers report: Claude Code\'s rate-limit events (5-hour '
+                          'and weekly windows of a Claude subscription, during a reply), Codex\'s own session log '
+                          '(5-hour and weekly windows of a ChatGPT subscription) and API rate-limit headers. Anything '
+                          f'not reported is shown as <b>{UNAVAILABLE.lower()}</b> — never guessed. Token counts are '
+                          'those reported by the agent or provider; otherwise they are estimated from text length '
+                          'and marked so. Monitoring never sends requests or uses tokens.'))
+        self.rings = QCheckBox('Show one usage ring per connected account in the chat list')
+        self.rings.setChecked(bool(self.conf.get('usage_rings', True)))
+        v.addWidget(self.rings)
+        from ..limits import human_reset
+        from .usage_rings import accounts as ring_accounts
+        for acc in ring_accounts(self.core):
+            lim = self.core.limits.get(acc['key'])
+            if lim and lim.get('windows'):
+                parts = [f"{html.escape(w['label'])}: {round(100 * float(w['used']))} % used, "
+                         f"{human_reset(w.get('resets_at'))}" for w in lim['windows'].values() if w.get('used') is not None]
+                v.addWidget(_hint(f"<b>{html.escape(acc['long'])}</b> — " + ' · '.join(parts) +
+                                  f" <i>({html.escape(lim.get('source', ''))})</i>"))
+            else:
+                v.addWidget(_hint(f"<b>{html.escape(acc['long'])}</b> — limits {UNAVAILABLE.lower()}"))
         rows = self.core.ledger.summary()
         if not rows:
             v.addWidget(QLabel('No usage recorded yet.'))
@@ -875,7 +916,6 @@ class SettingsDialog(QDialog):
                     + (f" ({int(r['estimated_share'] * 100)} % estimated)" if r['estimated'] else ' (reported)')
                     + (f"<br>cost reported by the agent/API (7 days): ${r['cost_usd_week']:.2f}" if r['cost_usd_week']
                        else '')
-                    + f"<br>quota / remaining / reset: <i>{UNAVAILABLE}</i>"
                     + (f" — <a href=\"{r['official_page']}\">official usage page</a>" if r['official_page'] else ''))
             v.addWidget(_hint(text))
         form = QFormLayout()
@@ -1022,6 +1062,13 @@ class SettingsDialog(QDialog):
         c['full_access'] = self.full.isChecked()
         c['always_rules'] = [self.rules.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.rules.count())]
         c['usage_warn_tokens_5h'] = self.warn.value()
+        c['usage_rings'] = self.rings.isChecked()
+        for _title, _page, saver in self.extra_pages:
+            if saver is not None:
+                try:
+                    saver(c)
+                except Exception as exc:
+                    QMessageBox.warning(self, 'Settings', f'{_title}: {exc}')
         c['monitor'] = self.mon.isChecked()
         c['monitor_interval_ms'] = self.mon_ms.value()
         self.core.save_settings(c)

@@ -12,6 +12,7 @@ Layouts: single, side by side, grid. Everything is reachable from the keyboard (
 from __future__ import annotations
 
 import html
+import time
 
 from PySide6.QtCore import QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
@@ -23,7 +24,9 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
 from ..icons import state_icon, state_text
 from . import theme
 from .panel import ChatPanel
-from .widgets import MonitorStrip, UsageBox, icon_button
+from .sidebar import ADD, COLOR, COUNT, PROJECT_COLORS, STATE, WHEN, SidebarTree, relative
+from .usage_rings import UsageRings
+from .widgets import MonitorStrip, icon_button
 
 ROLE = Qt.ItemDataRole.UserRole
 NARROW = 720
@@ -50,6 +53,7 @@ SHORTCUTS = [
     ('F2 · Ctrl+M · Ctrl+Shift+Delete', 'Rename · move to a project · delete the chat'),
     ('Ctrl+Shift+M', 'Choose the model of this chat'),
     ('Ctrl+Shift+D', 'Detach / re-dock (inside a host window)'),
+    ('Ctrl+Shift+K · Ctrl+Shift+T · Ctrl+Shift+O', 'Calendar · to-do list · e-mail (outbox and accounts)'),
     ('Delete (in the list)', 'Delete the selected chat or project'),
     ('Ctrl+,', 'Settings'),
     ('F1', 'This list'),
@@ -219,9 +223,20 @@ class HubWidget(QWidget):
                                 'models) · Local only (never the cloud) · Manual (only the model you pick)')
         self.profile.activated.connect(self._profile_chosen)
         row.addWidget(self.profile)
-        self.full_button = icon_button('full', 'Full access: never ask before commands, file changes, pushes or '
-                                               'moving chats. Off: requests appear above the message box.',
-                                       checkable=True, text='Full access')
+        for name, tip, slot in (('calendar', 'Calendar (Ctrl+Shift+K)', lambda: self.open_organizer('calendar')),
+                                ('todo', 'To-do list (Ctrl+Shift+T)', lambda: self.open_organizer('todo')),
+                                ('mail', 'E-mail: outbox and accounts (Ctrl+Shift+O)',
+                                 lambda: self.open_organizer('mail'))):
+            b = icon_button(name, tip)
+            b.clicked.connect(slot)
+            row.addWidget(b)
+        self.full_button = icon_button('full', 'Full access — like an octopus, the assistant can reach anything: '
+                                               'commands and file changes anywhere your account can, without '
+                                               'asking. Still asked every time: anything that leaves this computer '
+                                               '(e-mails, pushes, uploads, form posts). Off: requests appear above '
+                                               'the message box.', checkable=True)
+        self.full_button.setObjectName('hubFullAccess')
+        self.full_button.setAccessibleName('Full access')
         self.full_button.clicked.connect(self.toggle_full_access)
         row.addWidget(self.full_button)
         refresh = icon_button('refresh', 'Look again for installed models (Pi, Claude Code, Codex, Ollama, APIs)')
@@ -250,7 +265,8 @@ class HubWidget(QWidget):
     def _settings_changed(self):
         on = bool(self.core.conf.get('full_access'))
         self.full_button.setChecked(on)
-        self.full_button.setStyleSheet('QToolButton { color: #E5534B; font-weight: 600; }' if on else '')
+        from .svg_icons import set_icon
+        set_icon(self.full_button, 'full', 'accent_fg' if on else None)
         for mode, b in self.layout_buttons.items():
             b.setChecked(mode == self.mode)
         i = self.profile.findData(self.core.conf.get('routing_profile', 'balanced'))
@@ -281,10 +297,11 @@ class HubWidget(QWidget):
             box = QMessageBox(self)
             box.setWindowTitle('Full access')
             box.setText('Let the assistant work without asking?')
-            box.setInformativeText('It will run commands, change files anywhere your user account can, push to '
-                                   'GitHub and move chats without asking you first. It is not sandboxed. '
-                                   'Brainstorming chats stay read-only. Conversations use the new setting from '
-                                   'their next message.')
+            box.setInformativeText('It will run commands, change files anywhere your user account can and move '
+                                   'chats without asking you first. It is not sandboxed. Anything that would leave '
+                                   'this computer on your behalf — sending an e-mail, a push, an upload, a form — '
+                                   'is still shown to you every time. Brainstorming chats stay read-only. '
+                                   'Conversations use the new setting from their next message.')
             on = box.addButton('Turn &on full access', QMessageBox.ButtonRole.AcceptRole)
             box.addButton('&Cancel', QMessageBox.ButtonRole.RejectRole)
             box.exec()
@@ -300,9 +317,9 @@ class HubWidget(QWidget):
     def _sidebar(self):
         self.sidebar = QWidget()
         self.sidebar.setObjectName('hubSidebar')
-        self.sidebar.setMinimumWidth(180)
+        self.sidebar.setMinimumWidth(200)
         lay = QVBoxLayout(self.sidebar)
-        lay.setContentsMargins(8, 6, 6, 8)
+        lay.setContentsMargins(6, 8, 6, 6)
         lay.setSpacing(6)
         self.search = QLineEdit()
         self.search.setObjectName('hubSearch')
@@ -310,31 +327,21 @@ class HubWidget(QWidget):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(lambda _t: self._list_timer.start())
         lay.addWidget(self.search)
-        self.tree = QTreeWidget()
-        self.tree.setHeaderHidden(True)
-        self.tree.setRootIsDecorated(True)
-        self.tree.setIndentation(12)
+        self.tree = SidebarTree()
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._list_menu)
         self.tree.itemActivated.connect(self._activated)
         self.tree.itemClicked.connect(self._clicked)
         self.tree.itemExpanded.connect(lambda i: self._remember_fold(i, False))
         self.tree.itemCollapsed.connect(lambda i: self._remember_fold(i, True))
+        self.tree.addRequested.connect(lambda what: self.new_project() if what == 'project' else None)
         self.tree.installEventFilter(self)
         lay.addWidget(self.tree, 1)
-        self.usage_box = UsageBox(self.core)
-        lay.addWidget(self.usage_box)
-        self.providers = QLabel('')
-        self.providers.setObjectName('hubMeta')
-        self.providers.setWordWrap(True)
+        self.usage_rings = UsageRings(self.core)
+        lay.addWidget(self.usage_rings)
+        self.providers = QLabel('')               # kept for hosts and tests; shown as the rings' tooltip
+        self.providers.hide()
         lay.addWidget(self.providers)
-        row = QHBoxLayout()
-        newp = QPushButton('New project')
-        newp.setToolTip('Ctrl+Shift+P')
-        newp.clicked.connect(self.new_project)
-        row.addWidget(newp)
-        row.addStretch(1)
-        lay.addLayout(row)
         self._providers_label()
         return self.sidebar
 
@@ -344,10 +351,11 @@ class HubWidget(QWidget):
             groups.setdefault(b['group'], []).append(b)
         from ..scheduler import GROUP_LABELS
         if not groups:
-            self.providers.setText('No model connected yet — Settings › AI Providers & Accounts.')
+            text = 'No model connected yet — Settings › AI Providers & Accounts.'
         else:
-            self.providers.setText('Connected: ' + ', '.join(f"{GROUP_LABELS.get(g, g)} ({len(v)})"
-                                                              for g, v in groups.items()))
+            text = 'Connected: ' + ', '.join(f"{GROUP_LABELS.get(g, g)} ({len(v)})" for g, v in groups.items())
+        self.providers.setText(text)
+        self.usage_rings.setToolTip(text + '\nClick a ring for usage, limits and reset times.')
 
     def _remember_fold(self, item, collapsed):
         kind, ident = item.data(0, ROLE) or ('', '')
@@ -355,14 +363,17 @@ class HubWidget(QWidget):
             (self._collapsed.add if collapsed else self._collapsed.discard)(ident or '_unsorted')
             self.qsettings.setValue('collapsed', sorted(self._collapsed))
 
-    def _section(self, title, ident, tip=''):
-        bold = QFont(self.tree.font())
-        bold.setBold(True)
+    def _section(self, title, ident, tip='', count=None, add=''):
         top = QTreeWidgetItem([title])
         top.setData(0, ROLE, ('section', ident))
-        top.setFont(0, bold)
+        if count is not None:
+            top.setData(0, COUNT, count)
+        if add:
+            top.setData(0, ADD, add)
+            tip = tip or 'New project'
         if tip:
             top.setToolTip(0, tip)
+        top.setFlags(Qt.ItemFlag.ItemIsEnabled)
         self.tree.addTopLevelItem(top)
         return top
 
@@ -371,44 +382,65 @@ class HubWidget(QWidget):
         selected = self._selected()
         self.tree.blockSignals(True)
         self.tree.clear()
-        bold = QFont(self.tree.font())
-        bold.setBold(True)
         store = self.core.store
+        now = time.time()
         active = [cid for cid, r in self.core.runs.items() if r.state in ('running', 'approval', 'queued')]
         if active and not query:
             top = self._section('Running', '_running', 'Chats working, queued or waiting for you')
             for cid in active:
                 chat = store.get_chat(cid)
                 if chat:
-                    top.addChild(self._chat_item(chat))
+                    top.addChild(self._chat_item(chat, now))
             top.setExpanded(True)
         pinned = [c for c in store.chats(query=query) if c.get('pinned')]
         if pinned:
             top = self._section('Pinned', '_pinned')
             for chat in pinned:
-                top.addChild(self._chat_item(chat))
+                top.addChild(self._chat_item(chat, now))
             top.setExpanded(bool(query) or '_pinned' not in self._collapsed)
-        for p in store.projects():
+        projects = store.projects()
+        live = [p for p in projects if not p.get('archived')]
+        self._section('Projects', '_projects', 'New project (Ctrl+Shift+P)', add='project')
+        for n, p in enumerate(projects):
+            if p.get('archived'):
+                continue
             chats = [c for c in store.chats(project=p['id'], query=query) if not c.get('pinned')]
             if query and not chats:
                 continue
-            top = QTreeWidgetItem([p['name']])
-            top.setData(0, ROLE, ('project', p['id']))
-            top.setFont(0, bold)
-            top.setToolTip(0, (p.get('instructions') or '')[:300])
-            self.tree.addTopLevelItem(top)
+            item = QTreeWidgetItem([p['name']])
+            item.setData(0, ROLE, ('project', p['id']))
+            item.setData(0, COUNT, len(chats) or '')
+            item.setData(0, COLOR, self.tree.project_color(p, n))
+            tip = p['name'] + (f"\n{(p.get('instructions') or '')[:240]}" if p.get('instructions') else '')
+            item.setToolTip(0, tip)
+            self.tree.addTopLevelItem(item)
             for chat in chats[:300]:
-                top.addChild(self._chat_item(chat))
-            top.setExpanded(bool(query) or p['id'] not in self._collapsed)
-        top = self._section('Chats', '', 'Chats outside a project')
-        for chat in [c for c in store.chats(project='', query=query) if not c.get('pinned')][:500]:
-            top.addChild(self._chat_item(chat))
+                item.addChild(self._chat_item(chat, now))
+            item.setExpanded(bool(query) or (p['id'] not in self._collapsed and bool(chats) and
+                                             p['id'] in self._expanded_projects()))
+        if not live and not query:
+            hint = QTreeWidgetItem(['No projects yet — use + to make one'])
+            hint.setData(0, ROLE, ('hint', ''))
+            hint.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.tree.addTopLevelItem(hint)
+        recent = [c for c in store.chats(project='', query=query) if not c.get('pinned')]
+        top = self._section('Recent chats', '', 'Chats outside a project, newest first')
+        for chat in recent[:500]:
+            top.addChild(self._chat_item(chat, now))
         top.setExpanded(bool(query) or '_unsorted' not in self._collapsed)
         archived = store.chats(query=query, archived=True)
-        if archived:
-            top = self._section(f'Archived ({len(archived)})', '_archived')
+        archived_projects = [p for p in projects if p.get('archived')]
+        if archived or archived_projects:
+            top = self._section('Archived', '_archived', count=len(archived) + len(archived_projects))
+            for n, p in enumerate(archived_projects):
+                item = QTreeWidgetItem([p['name']])
+                item.setData(0, ROLE, ('project', p['id']))
+                item.setData(0, COLOR, self.tree.project_color(p, n))
+                item.setData(0, COUNT, len(store.chats(project=p['id'], archived=None)) or '')
+                item.setToolTip(0, p['name'] + ' (archived project)')
+                top.addChild(item)
             for chat in archived[:300]:
-                top.addChild(self._chat_item(chat))
+                top.addChild(self._chat_item(chat, now))
             top.setExpanded(bool(query) or '_archived' not in self._collapsed)
         self.tree.blockSignals(False)
         if selected:
@@ -418,23 +450,36 @@ class HubWidget(QWidget):
             self.tabs.setTabText(self.order.index(cid), self._tab_text(cid))
         self._update_title()
 
-    def _chat_item(self, chat):
+    def _expanded_projects(self) -> set:
+        """Projects shown open: the one of the current chat, plus those the user unfolded."""
+        found = set(str(x) for x in (self.qsettings.value('expanded_projects') or []) if x)
+        chat = self.core.store.get_chat(self.current) if self.current else None
+        if chat and chat.get('project'):
+            found.add(chat['project'])
+        return found
+
+    def _remember_open(self, item, opened):
+        kind, ident = item.data(0, ROLE) or ('', '')
+        if kind != 'project':
+            return
+        found = set(str(x) for x in (self.qsettings.value('expanded_projects') or []) if x)
+        (found.add if opened else found.discard)(ident)
+        self.qsettings.setValue('expanded_projects', sorted(found))
+
+    def _chat_item(self, chat, now=None):
         item = QTreeWidgetItem([chat['title']])
         item.setData(0, ROLE, ('chat', chat['id']))
         item.setToolTip(0, chat['title'])
+        item.setData(0, WHEN, relative(chat.get('updated') or chat.get('created') or 0, now))
         run = self.core.runs.get(chat['id'])
         if run is not None and run.state != 'idle':
-            item.setIcon(0, state_icon(run.state, self._frame, run.unread))
+            item.setData(0, STATE, state_icon(run.state, self._frame, run.unread))
         elif chat.get('mode') == 'brainstorm':
             from .svg_icons import icon
-            item.setIcon(0, icon('brainstorm'))
+            item.setIcon(0, icon('brainstorm', theme.tokens().get('muted')))
         elif chat.get('pinned'):
             from .svg_icons import icon
-            item.setIcon(0, icon('keep'))
-        if chat['id'] in self.panels:
-            f = item.font(0)
-            f.setItalic(True)
-            item.setFont(0, f)
+            item.setIcon(0, icon('pin', theme.tokens().get('muted')))
         return item
 
     def _selected(self):
@@ -458,6 +503,9 @@ class HubWidget(QWidget):
         if kind == 'chat':
             new = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier)
             self.open_chat(ident, new_panel=new)
+        elif kind in ('project', 'section') and item.childCount():
+            item.setExpanded(not item.isExpanded())
+            self._remember_open(item, item.isExpanded())
 
     def _activated(self, item, _col):
         kind, ident = item.data(0, ROLE) or ('', '')
@@ -466,6 +514,7 @@ class HubWidget(QWidget):
             self.open_chat(ident, new_panel=new)
         elif kind in ('project', 'section'):
             item.setExpanded(not item.isExpanded())
+            self._remember_open(item, item.isExpanded())
 
     def _selected_project(self) -> str:
         item = self.tree.currentItem()
@@ -499,16 +548,55 @@ class HubWidget(QWidget):
             menu.addSeparator()
             menu.addAction('Delete…', lambda: self.delete_chat(ident))
         elif kind == 'project':
-            menu.addAction('New chat in this project', lambda: self.new_chat(project=ident))
-            menu.addAction('New brainstorming in this project', lambda: self.new_chat(project=ident, brainstorm=True))
-            menu.addAction('Project settings…', lambda: self.edit_project(ident))
+            from .svg_icons import icon
+            project = self.core.store.project(ident) or {}
+            menu.addAction(icon('chat-new'), 'New chat in this project', lambda: self.new_chat(project=ident))
+            menu.addAction(icon('brainstorm'), 'New brainstorming in this project',
+                           lambda: self.new_chat(project=ident, brainstorm=True))
+            try:
+                from ..host import current
+                for label, fn in current().project_actions(project) or []:
+                    menu.addAction(label, lambda f=fn: f(self))
+            except Exception:
+                pass
             menu.addSeparator()
-            menu.addAction('Delete project…', lambda: self.delete_project(ident))
+            menu.addAction(icon('rename'), 'Rename…', lambda: self.rename_project(ident))
+            colors = menu.addMenu(icon('palette'), 'Colour')
+            for n, c in enumerate(PROJECT_COLORS):
+                act = colors.addAction(theme.dot_icon(c), ('Default' if n == 0 else c), lambda col=c: self._project_color(ident, col))
+                act.setCheckable(True)
+                act.setChecked((project.get('color') or '') == c)
+            menu.addAction(icon('archive'), 'Unarchive' if project.get('archived') else 'Archive',
+                           lambda: self._project_archive(ident, not project.get('archived')))
+            menu.addAction(icon('settings'), 'Project settings…', lambda: self.edit_project(ident))
+            menu.addSeparator()
+            menu.addAction(icon('trash'), 'Delete project…', lambda: self.delete_project(ident))
         menu.addSeparator()
         menu.addAction('New chat', lambda: self.new_chat())
         menu.addAction('New brainstorming', lambda: self.new_chat(brainstorm=True))
         menu.addAction('New project…', self.new_project)
         menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def rename_project(self, pid):
+        project = self.core.store.project(pid)
+        if project is None:
+            return
+        text, ok = QInputDialog.getText(self, 'Rename project', 'Name:', text=project['name'])
+        if ok and text.strip():
+            try:
+                self.core.store.update_project(pid, name=text.strip())
+            except ValueError as exc:
+                QMessageBox.warning(self, 'Rename project', str(exc))
+                return
+            self.core.chatsChanged.emit()
+
+    def _project_color(self, pid, color):
+        self.core.store.update_project(pid, color=color)
+        self.core.chatsChanged.emit()
+
+    def _project_archive(self, pid, archived):
+        self.core.store.update_project(pid, archived=bool(archived))
+        self.core.chatsChanged.emit()
 
     def _flag(self, chat_id, flag):
         chat = self.core.store.get_chat(chat_id) or {}
@@ -701,6 +789,7 @@ class HubWidget(QWidget):
         panel.closeRequested.connect(self.close_chat)
         panel.stateChanged.connect(lambda c, s: self._refresh_icon(c))
         panel.executionStarted.connect(lambda c: self.open_chat(c, new_panel=True))
+        panel.openOrganizer.connect(lambda which, ident: self.open_organizer(which, ident))
         self.panels[cid] = panel
         if replace:
             index = self.order.index(replace)
@@ -921,7 +1010,7 @@ class HubWidget(QWidget):
                 child = top.child(j)
                 kind, ident = child.data(0, ROLE) or ('', '')
                 if ident in running:
-                    child.setIcon(0, state_icon('running', self._frame))
+                    child.setData(0, STATE, state_icon('running', self._frame))
 
     def status_text(self) -> str:
         states = [r.state for r in self.core.runs.values()]
@@ -968,6 +1057,9 @@ class HubWidget(QWidget):
         add('Ctrl+Shift+Delete', lambda: self.delete_chat())
         add('Ctrl+Shift+D', self.detachRequested.emit)
         add('Ctrl+,', self.open_settings)
+        add('Ctrl+Shift+K', lambda: self.open_organizer('calendar'))
+        add('Ctrl+Shift+T', lambda: self.open_organizer('todo'))
+        add('Ctrl+Shift+O', lambda: self.open_organizer('mail'))
         add('F1', self.show_help)
         add('Ctrl+/', self.show_help)
 
@@ -1007,6 +1099,11 @@ class HubWidget(QWidget):
         dialog.exec()
         self.apply_theme()
 
+    def open_organizer(self, which: str, ident: str = ''):
+        """Calendar, to-do or e-mail window (one each, shared with the host)."""
+        from .organizer.windows import open_window
+        return open_window(which, ident, parent=self.window())
+
     def show_help(self):
         dialog = QDialog(self)
         dialog.setWindowTitle('Agent Hub — keyboard')
@@ -1032,10 +1129,13 @@ class HubWidget(QWidget):
             p.save_draft()
 
     def focus_current(self):
-        if self.current in self.panels:
-            self.panels[self.current].focus_input()
-        else:
-            self.tree.setFocus()
+        try:
+            if self.current in self.panels:
+                self.panels[self.current].focus_input()
+            else:
+                self.tree.setFocus()
+        except RuntimeError:                 # closed in the meantime
+            pass
 
     def shutdown(self):
         self.save_state()

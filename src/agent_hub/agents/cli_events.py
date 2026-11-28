@@ -118,6 +118,9 @@ class CliEvents:
 
     def _claude(self, e):
         typ = e.get('type')
+        if typ == 'rate_limit_event' and isinstance(e.get('rate_limit_info'), dict):
+            return [('limits', {'group': 'anthropic', 'info': e['rate_limit_info'],
+                                'source': 'reported by Anthropic (Claude Code rate-limit event)'})]
         if typ == 'system' and e.get('subtype') == 'init':
             out = [('session', str(e.get('session_id', '')))]
             if e.get('model'):
@@ -160,6 +163,10 @@ class CliEvents:
 
     def _codex(self, e):
         typ = e.get('type')
+        payload = e.get('payload') if isinstance(e.get('payload'), dict) else e.get('msg') if isinstance(e.get('msg'), dict) else e
+        if isinstance(payload, dict) and isinstance(payload.get('rate_limits'), dict):
+            return [('limits', {'group': 'openai', 'codex': payload['rate_limits'],
+                                'source': 'reported by OpenAI (Codex)'})]
         if typ == 'thread.started':
             return [('session', str(e.get('thread_id', '')))]
         if typ in ('item.started', 'item.completed'):
