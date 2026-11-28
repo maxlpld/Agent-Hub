@@ -6,7 +6,7 @@
   Detaching or re-docking only re-parents the widget: running agents, streaming replies, pending approvals,
   drafts, attachments, the selected model and the scroll position are untouched.
 
-Several chats run at the same time; tabs show a live status (spinner, “!” needs you, ✓ ready, ✕ error).
+Several chats run at the same time; tabs show a live status (spinner, needs you, ready, error).
 Layouts: single, side by side, grid. Everything is reachable from the keyboard (F1).
 """
 from __future__ import annotations
@@ -183,17 +183,19 @@ class HubWidget(QWidget):
         row.setSpacing(4)
         side = icon_button('menu', 'Show / hide the chat list (Ctrl+B)')
         side.clicked.connect(self.toggle_sidebar)
-        new = QPushButton('＋ New chat')
+        new = QPushButton('New chat')
         new.setObjectName('hubSend')
+        from .svg_icons import set_icon
+        set_icon(new, 'chat-new', 'accent_fg')
         new.setToolTip('New chat in a new panel (Ctrl+N)')
         new.clicked.connect(lambda: self.new_chat())
         row.addWidget(side)
         row.addWidget(new)
         row.addSpacing(8)
         self.layout_buttons = {}
-        for mode, text, tip in (('single', '▢', 'One chat at a time'), ('columns', '▥', 'Open chats side by side'),
-                                ('grid', '▦', 'Open chats in a grid')):
-            b = icon_button(mode, tip + ' (Ctrl+\\ cycles)', checkable=True, text=text)
+        for mode, tip in (('single', 'One chat at a time'), ('columns', 'Open chats side by side'),
+                          ('grid', 'Open chats in a grid')):
+            b = icon_button('layout-' + mode, tip + ' (Ctrl+\\ cycles)', checkable=True)
             b.clicked.connect(lambda _=False, m=mode: self.set_mode(m))
             row.addWidget(b)
             self.layout_buttons[mode] = b
@@ -219,7 +221,7 @@ class HubWidget(QWidget):
         row.addWidget(self.profile)
         self.full_button = icon_button('full', 'Full access: never ask before commands, file changes, pushes or '
                                                'moving chats. Off: requests appear above the message box.',
-                                       checkable=True, text='⚡ Full access')
+                                       checkable=True, text='Full access')
         self.full_button.clicked.connect(self.toggle_full_access)
         row.addWidget(self.full_button)
         refresh = icon_button('refresh', 'Look again for installed models (Pi, Claude Code, Codex, Ollama, APIs)')
@@ -228,7 +230,7 @@ class HubWidget(QWidget):
         self.container_slot = QHBoxLayout()
         self.container_slot.setSpacing(2)
         row.addLayout(self.container_slot)
-        settings = icon_button('settings', 'Settings (Ctrl+,)')
+        settings = icon_button('gear', 'Settings (Ctrl+,)')
         settings.clicked.connect(self.open_settings)
         helpb = icon_button('help', 'Keyboard shortcuts (F1)')
         helpb.clicked.connect(self.show_help)
@@ -257,6 +259,8 @@ class HubWidget(QWidget):
     def apply_theme(self):
         """Live theme change: only styles are replaced; chats and running agents are untouched."""
         self.setStyleSheet(theme.stylesheet())
+        from . import svg_icons
+        svg_icons.refresh()
         scale = int(self.core.conf.get('font_scale', 100))
         if scale != 100:
             f = QFont(self.font())
@@ -415,14 +419,18 @@ class HubWidget(QWidget):
         self._update_title()
 
     def _chat_item(self, chat):
-        title = ('📌 ' if chat.get('pinned') else '') + ('💡 ' if chat.get('mode') == 'brainstorm' else '') + \
-            chat['title']
-        item = QTreeWidgetItem([title])
+        item = QTreeWidgetItem([chat['title']])
         item.setData(0, ROLE, ('chat', chat['id']))
         item.setToolTip(0, chat['title'])
         run = self.core.runs.get(chat['id'])
         if run is not None and run.state != 'idle':
             item.setIcon(0, state_icon(run.state, self._frame, run.unread))
+        elif chat.get('mode') == 'brainstorm':
+            from .svg_icons import icon
+            item.setIcon(0, icon('brainstorm'))
+        elif chat.get('pinned'):
+            from .svg_icons import icon
+            item.setIcon(0, icon('keep'))
         if chat['id'] in self.panels:
             f = item.font(0)
             f.setItalic(True)
@@ -570,8 +578,8 @@ class HubWidget(QWidget):
         self.area_lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.area, 1)
         self.empty = QLabel('<p style="font-size:16px"><b>How can I help?</b></p>'
-                            '<p><b>Ctrl+N</b> new chat · <b>Ctrl+K</b> open one · 💡 brainstorm first to save '
-                            'tokens<br>Several chats run at the same time. <b>F1</b> lists every shortcut.</p>')
+                            '<p><b>Ctrl+N</b> new chat · <b>Ctrl+K</b> open one · brainstorm first to save '
+                            'tokens (Ctrl+Shift+B)<br>Several chats run at the same time. <b>F1</b> lists every shortcut.</p>')
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setWordWrap(True)
         return box
@@ -1117,7 +1125,7 @@ class HubDock(QDockWidget):
                          QDockWidget.DockWidgetFeature.DockWidgetClosable |
                          QDockWidget.DockWidgetFeature.DockWidgetFloatable)
         self.hub = HubWidget(core, host_window=main_window, api=api)
-        self.detach_button = icon_button('detach', 'Open the assistant in its own window (Ctrl+Shift+D)')
+        self.detach_button = icon_button('float', 'Open the assistant in its own window (Ctrl+Shift+D)')
         self.detach_button.clicked.connect(self.toggle_detached)
         self.hub.add_container_button(self.detach_button)
         self.hub.detachRequested.connect(self.toggle_detached)
@@ -1158,7 +1166,8 @@ class HubDock(QDockWidget):
         self.window_.layout().addWidget(self.hub)
         self.hub.show()
         self._detached = True
-        self.detach_button.setText('⇲')
+        from .svg_icons import set_icon
+        set_icon(self.detach_button, 'dock')
         self.detach_button.setToolTip('Dock the assistant back into the main window (Ctrl+Shift+D)')
         QDockWidget.hide(self)
         QSettings('SPM Studio', 'Agent Hub').setValue('detached', True)
@@ -1176,7 +1185,8 @@ class HubDock(QDockWidget):
         self.hub.show()
         self.window_.hide()
         self._detached = False
-        self.detach_button.setText('⧉')
+        from .svg_icons import set_icon
+        set_icon(self.detach_button, 'float')
         self.detach_button.setToolTip('Open the assistant in its own window (Ctrl+Shift+D)')
         if self.isFloating():
             self.setFloating(False)

@@ -16,7 +16,7 @@ honest usage figures and local-model monitoring. It runs on its own or inside a 
 | Backends | Pi (your own, or one set up by the host, with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, custom OpenAI-compatible endpoints — see [docs/PROVIDERS.md](docs/PROVIDERS.md) |
 | Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency (a Pro/Plus subscription runs one long job at a time by default); busy model → ask / switch / queue |
 | Permissions | Allowed folders, everywhere, or full access; otherwise Allow / Always allow / Deny cards (Claude Code permission-prompt MCP tool, Pi approval gate, Codex sandbox) |
-| Brainstorming | 💡 in the message box: economical model, **execution blocked by the engine**, running specification, budget, *Generate final prompt*, *Start execution* after approval |
+| Brainstorming | Lightbulb button in the message box: economical model, **execution blocked by the engine**, running specification, budget, *Generate final prompt*, *Start execution* after approval |
 | Voice | Click the microphone (or hold F11): offline Vosk in English / French / German, optional cloud transcription with consent; text is inserted for editing, never sent automatically |
 | Usage | Reported token counts per account, estimates marked as such, quotas shown as *Not available from provider* (never invented) |
 | Local monitoring | Tokens/s and time to first token from Ollama, GPU / VRAM / temperature / power (NVIDIA, AMD on Linux), CPU, RAM — measured or absent |
@@ -28,7 +28,7 @@ See [docs/INSTALL.md](docs/INSTALL.md). Short version (Linux / macOS):
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "agent-hub[all] @ file://$PWD/agent_hub-0.2.0-py3-none-any.whl"
+~/.local/share/agent-hub-venv/bin/pip install "agent-hub[all] @ file://$PWD/agent_hub-0.2.1-py3-none-any.whl"
 ~/.local/share/agent-hub-venv/bin/agent-hub
 ```
 

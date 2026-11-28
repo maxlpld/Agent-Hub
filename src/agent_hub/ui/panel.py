@@ -98,7 +98,8 @@ class ChatPanel(QFrame):
         # header
         head = QHBoxLayout()
         head.setSpacing(6)
-        self.dot = QLabel('●')
+        self.dot = QLabel()
+        self.dot.setFixedSize(16, 16)
         self.title = QLabel()
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -109,9 +110,9 @@ class ChatPanel(QFrame):
         self.mode_badge.setObjectName('hubModeBadge')
         self.mode_badge.setToolTip('Economical model, no execution: files, commands, agents, pushes are blocked')
         self.mode_badge.hide()
-        self.project_button = icon_button('menu', 'Project of this chat (Ctrl+M to move it)', text='No project ▾')
+        self.project_button = icon_button('folder', 'Project of this chat (Ctrl+M to move it)', text='No project')
         self.project_button.setPopupMode(self.project_button.ToolButtonPopupMode.InstantPopup)
-        self.more = icon_button('menu', 'Chat actions: copy, regenerate, edit, final prompt…', text='⋯')
+        self.more = icon_button('more', 'Chat actions: copy, regenerate, edit, final prompt…')
         self.more.setPopupMode(self.more.ToolButtonPopupMode.InstantPopup)
         self.close_button = icon_button('close', 'Close this panel (Ctrl+W); the chat stays in the list')
         self.close_button.clicked.connect(lambda: self.closeRequested.emit(self.chat_id))
@@ -156,10 +157,10 @@ class ChatPanel(QFrame):
         from ..voice.controller import VoiceController
         self.voice = VoiceController(lambda: self.core.conf, self)
         self.voice.stateChanged.connect(self._voice_state)
-        self.voice.elapsed.connect(lambda s: c.voice_label.setText(f'⏺ {s // 60}:{s % 60:02d}  (click to stop, '
-                                                                    'Esc to cancel)'))
+        self.voice.elapsed.connect(lambda s: c.voice_label.setText(f'Recording {s // 60}:{s % 60:02d}  (click to '
+                                                                    'stop, Esc to cancel)'))
         self.voice.transcribed.connect(self._insert_text)
-        self.voice.failed.connect(lambda m: self.info.setText('🎙 ' + m))
+        self.voice.failed.connect(lambda m: self.info.setText('Voice: ' + m))
         self.voice.needsModel.connect(self._download_model)
         # shortcuts inside the panel
         scope = Qt.ShortcutContext.WidgetWithChildrenShortcut
@@ -217,7 +218,7 @@ class ChatPanel(QFrame):
         self.title.setText(chat.get('title', 'New chat'))
         self.title.setToolTip(chat.get('title', ''))
         project = self.core.store.project(chat.get('project', '')) if chat.get('project') else None
-        self.project_button.setText((project['name'] if project else 'No project') + ' ▾')
+        self.project_button.setText(project['name'] if project else 'No project')
         menu = QMenu(self.project_button)
         for p in self.core.store.projects():
             act = menu.addAction(p['name'])
@@ -234,21 +235,22 @@ class ChatPanel(QFrame):
         self.composer.brainstorm.blockSignals(False)
         self.composer.set_flag('brainstorm', brainstorming)
         more = QMenu(self.more)
-        more.addAction('Copy last reply\tCtrl+Shift+C', self.copy_last)
-        more.addAction('Copy last code block', self.copy_code)
-        more.addAction('Regenerate last reply\tCtrl+Shift+R', self.run.regenerate)
-        more.addAction('Edit last message\tCtrl+Shift+E', self.edit_last)
+        from .svg_icons import icon
+        more.addAction(icon('copy'), 'Copy last reply\tCtrl+Shift+C', self.copy_last)
+        more.addAction(icon('copy'), 'Copy last code block', self.copy_code)
+        more.addAction(icon('regenerate'), 'Regenerate last reply\tCtrl+Shift+R', self.run.regenerate)
+        more.addAction(icon('edit'), 'Edit last message\tCtrl+Shift+E', self.edit_last)
         more.addSeparator()
-        more.addAction('Generate final prompt\tCtrl+Shift+G', self.generate_prompt).setEnabled(brainstorming)
-        more.addAction('Open last final prompt…', self.open_last_prompt).setEnabled(
+        more.addAction(icon('prompt'), 'Generate final prompt\tCtrl+Shift+G', self.generate_prompt).setEnabled(brainstorming)
+        more.addAction(icon('prompt'), 'Open last final prompt…', self.open_last_prompt).setEnabled(
             any(m.get('kind') == 'final_prompt' for m in chat.get('messages', [])))
         links = chat.get('links') or {}
         if links.get('brainstorm'):
             more.addAction('Open the brainstorming chat', lambda: self.executionStarted.emit(links['brainstorm']))
         for cid in links.get('executions', [])[-5:]:
-            more.addAction('Open execution ▶', lambda c=cid: self.executionStarted.emit(c))
+            more.addAction(icon('run'), 'Open execution', lambda c=cid: self.executionStarted.emit(c))
         more.addSeparator()
-        more.addAction('Copy whole conversation', self.copy_all)
+        more.addAction(icon('copy'), 'Copy whole conversation', self.copy_all)
         self.more.setMenu(more)
         self._budget_label()
 
@@ -304,7 +306,7 @@ class ChatPanel(QFrame):
             bits.append(f"{m['duration_s']:.0f} s" if m['duration_s'] >= 1 else f"{m['duration_s']} s")
         u = m.get('usage') or {}
         if u.get('input_tokens') or u.get('output_tokens'):
-            bits.append(f"{u.get('input_tokens', 0)}→{u.get('output_tokens', 0)} tokens")
+            bits.append(f"{u.get('input_tokens', 0)} in / {u.get('output_tokens', 0)} out tokens")
             if u.get('cost_usd'):
                 bits.append(f"${float(u['cost_usd']):.4f}")
         s = m.get('stats') or {}
@@ -336,7 +338,7 @@ class ChatPanel(QFrame):
                 content = brainstorm.strip_spec(m['content']) if m.get('mode') == 'brainstorm' else m['content']
                 body = md_html(content)
                 if m.get('kind') == 'final_prompt':
-                    body = '<p><b>Final prompt</b> (⋯ › Open last final prompt to edit and run)</p>' + body
+                    body = '<p><b>Final prompt</b> (chat actions › Open last final prompt to edit and run)</p>' + body
                 body += f'<p style="color:{t["subtle"]};font-size:small">{self._meta_line(m)}</p>'
             self._cache[key] = body
         who = {'user': '', 'assistant': html.escape(str(m.get('model') or 'Assistant')),
@@ -376,11 +378,12 @@ class ChatPanel(QFrame):
         if self.run.state == 'running' and self.run.started_at:
             seconds = int(time.monotonic() - self.run.started_at)
             label = self.run.backend_info['label'] if self.run.backend_info else ''
-            if not self.info.text().startswith(('Using', '⚠', '🎙')):
+            if not self.info.text().startswith(('Using', 'Error', 'Voice')):
                 self.info.setText(f'Working {seconds} s · {label}')
 
     def _state(self, state: str):
-        self.dot.setStyleSheet(f'color: {state_color(state)}')
+        from ..icons import state_icon
+        self.dot.setPixmap(state_icon(state, 0, True).pixmap(14, 14))
         self.dot.setToolTip(state_text(state))
         busy = state in ('running', 'approval', 'queued')
         self.composer.set_busy(busy)
@@ -498,7 +501,7 @@ class ChatPanel(QFrame):
             self.info.setText('Wait for the current reply before switching brainstorming.')
             return
         self.core.store.set_meta(self.chat_id, mode='brainstorm' if on else 'normal')
-        self.info.setText('Brainstorming: economical model, no execution. ⋯ › Generate final prompt when ready.'
+        self.info.setText('Brainstorming: economical model, no execution. Chat actions › Generate final prompt when ready.'
                           if on else 'Normal mode: the agent may use its tools (with your permissions).')
         self._cache.clear()
         self._refresh_header()
@@ -658,13 +661,15 @@ class ChatPanel(QFrame):
         c = self.composer
         c.mic.setChecked(state == 'recording')
         c.set_flag('recording', state == 'recording')
+        from .svg_icons import set_icon
+        set_icon(c.mic, 'mic', 'error' if state == 'recording' else None)
         if state == 'idle':
             c.voice_label.setText('')
         elif state == 'transcribing':
             c.voice_label.setText('Transcribing…')
         elif state == 'recording':
-            c.voice_label.setText('⏺ 0:00')
-            self.info.setText('🎙 Recording with ' + self.voice.backend_label())
+            c.voice_label.setText('Recording 0:00')
+            self.info.setText('Voice: recording with ' + self.voice.backend_label())
 
     def _insert_text(self, text: str):
         current = self.input.toPlainText()
@@ -674,7 +679,7 @@ class ChatPanel(QFrame):
         cursor.movePosition(cursor.MoveOperation.End)
         self.input.setTextCursor(cursor)
         self.input.setFocus()
-        self.info.setText('🎙 Transcribed — edit it if needed, then press Enter to send.')
+        self.info.setText('Voice: transcribed — edit it if needed, then press Enter to send.')
 
     def _download_model(self, language: str):
         from ..voice import speech
@@ -704,7 +709,7 @@ class ChatPanel(QFrame):
     def _escape(self):
         if self.voice.state == 'recording':
             self.voice.cancel()
-            self.info.setText('🎙 Recording cancelled.')
+            self.info.setText('Voice: recording cancelled.')
 
     def focus_input(self):
         card = next(iter(self.cards.values()), None)

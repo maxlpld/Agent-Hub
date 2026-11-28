@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — icons
+
+- Every icon is now the SPM Studio line-icon set (24 px SVG, 1.75 stroke, round caps), coloured from the theme;
+  new icons (brainstorm, dock, full access, layouts, archive, help, regenerate, final prompt, usage, warning) are
+  drawn in the same style. No emoji or font symbols anywhere in the interface (enforced by a test). Status
+  badges are vector shapes.
+
 ## 0.2.0 — first independent release (private)
 
 Extracted from SPM Studio's private Agent Hub (beta.7) into its own package; one engine for every view.

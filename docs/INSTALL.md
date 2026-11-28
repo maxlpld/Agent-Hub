@@ -9,7 +9,7 @@ From a private release of `maxlpld/Agent-Hub` (Releases › `agent_hub-<version>
 `agent_hub.pin.json`), with your GitHub account:
 
 ```bash
-gh release download v0.2.0 -R maxlpld/Agent-Hub -p 'agent_hub-*.whl' -p 'agent_hub.pin.json'
+gh release download v0.2.1 -R maxlpld/Agent-Hub -p 'agent_hub-*.whl' -p 'agent_hub.pin.json'
 sha256sum agent_hub-*.whl          # compare with wheel_sha256 in agent_hub.pin.json
 ```
 
@@ -21,7 +21,7 @@ Linux / macOS:
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.2.0-py3-none-any.whl[all]"
+~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.2.1-py3-none-any.whl[all]"
 ~/.local/share/agent-hub-venv/bin/agent-hub          # first start: optional welcome wizard
 ```
 
@@ -32,7 +32,7 @@ Windows (PowerShell):
 
 ```powershell
 py -3 -m venv "$env:LOCALAPPDATA\agent-hub-venv"
-& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.2.0-py3-none-any.whl[all]"
+& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.2.1-py3-none-any.whl[all]"
 & "$env:LOCALAPPDATA\agent-hub-venv\Scripts\agent-hub.exe"
 ```
 
