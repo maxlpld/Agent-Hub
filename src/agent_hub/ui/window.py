@@ -785,7 +785,7 @@ class HubWidget(QWidget):
         narrow = self.width() < NARROW
         if narrow != self._narrow:
             self._narrow = narrow
-            if narrow and self.sidebar.isVisible():
+            if narrow:
                 self.sidebar.hide()
             elif not narrow:
                 self.sidebar.setVisible(bool(self.core.conf.get('sidebar', True)))
