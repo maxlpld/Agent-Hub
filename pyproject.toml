@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-hub"
-version = "0.2.1"
-description = "Agent Hub — independent AI assistant engine and desktop app (projects, parallel agents, approvals, brainstorming, voice)"
+version = "0.3.0"
+description = "Agent Hub — independent AI assistant engine and desktop app (projects, parallel agents, approvals, brainstorming, voice, calendar, to-do, e-mail)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -16,7 +16,8 @@ dependencies = ["PySide6>=6.6"]
 voice = ["vosk>=0.3.45", "numpy>=1.24"]
 keyring = ["keyring>=24"]
 monitor = ["psutil>=5.9"]
-all = ["vosk>=0.3.45", "numpy>=1.24", "keyring>=24", "psutil>=5.9"]
+pdf = ["pypdf>=4"]
+all = ["vosk>=0.3.45", "numpy>=1.24", "keyring>=24", "psutil>=5.9", "pypdf>=4"]
 test = ["pytest>=7"]
 
 [project.scripts]

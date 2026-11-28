@@ -166,7 +166,9 @@ class Details(QScrollArea):
         self.task_id = ''
         self._loading = False
         self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setObjectName('todoDetails')
+        self.setMinimumWidth(300)
         box = QWidget()
         self.setWidget(box)
         lay = QVBoxLayout(box)
@@ -185,6 +187,7 @@ class Details(QScrollArea):
         self.has_due = QCheckBox()
         self.due = QDateEdit()
         self.due.setCalendarPopup(True)
+        self.due.setDisplayFormat('ddd d MMM yyyy')
         self.has_time = QCheckBox('at')
         self.time = QDateTimeEdit()
         self.time.setDisplayFormat('HH:mm')
@@ -196,6 +199,7 @@ class Details(QScrollArea):
         self.has_start = QCheckBox()
         self.start = QDateEdit()
         self.start.setCalendarPopup(True)
+        self.start.setDisplayFormat('ddd d MMM yyyy')
         start_row.addWidget(self.has_start)
         start_row.addWidget(self.start)
         start_row.addStretch(1)
@@ -243,6 +247,9 @@ class Details(QScrollArea):
         row.addWidget(delete)
         lay.addLayout(row)
         lay.addStretch(1)
+        for combo in (self.list, self.priority, self.repeat):
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(8)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(500)
@@ -427,7 +434,7 @@ class TodoWindow(QMainWindow):
         self.details = Details(self.org)
         self.details.changed.connect(self._refresh_soon)
         split.addWidget(self.details)
-        split.setSizes([230, 560, 330])
+        split.setSizes([220, 540, 380])
         split.setStretchFactor(1, 1)
         lay.addWidget(split)
         self._timer = QTimer(self)
@@ -456,7 +463,9 @@ class TodoWindow(QMainWindow):
             item = QListWidgetItem(icon(ic, t('muted')), label)
             item.setData(ROLE, ('view', key))
             self.smart.addItem(item)
-        self.smart.setFixedHeight(len(SMART) * 34 + 6)
+        self.smart.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.smart.setFixedHeight(sum(self.smart.sizeHintForRow(i) for i in range(self.smart.count())) +
+                                  2 * self.smart.frameWidth() + 8 + 4 * len(SMART))
         self.smart.itemClicked.connect(lambda i: self.select_view(i.data(ROLE)[1]))
         lay.addWidget(self.smart)
         row = QHBoxLayout()
@@ -518,6 +527,10 @@ class TodoWindow(QMainWindow):
             self.pri_filter.addItem(icon('flag', PRIORITY_COLORS[k]), PRIORITIES[k] + ' only', k)
         self.pri_filter.activated.connect(lambda _i: self.refresh())
         row.addWidget(self.pri_filter)
+        self.more = icon_button('more', 'More: ask the assistant, keep on top, done tasks, erase all')
+        self.more.setPopupMode(self.more.ToolButtonPopupMode.InstantPopup)
+        self.more.setMenu(self._more_menu())
+        row.addWidget(self.more)
         lay.addLayout(row)
         self.quick = QLineEdit()
         self.quick.setObjectName('todoQuick')
@@ -561,7 +574,7 @@ class TodoWindow(QMainWindow):
 #todoDetails {{ background: {t('surface')}; border: none; border-left: 1px solid {t('border')}; }}
 #todoDetails > QWidget > QWidget {{ background: {t('surface')}; }}
 #todoSection {{ color: {t('muted')}; font-weight: 600; margin-top: 6px; }}
-#todoNav {{ background: transparent; border: none; }}
+#todoNav {{ background: transparent; border: none; outline: none; }}
 #todoNav::item {{ padding: 6px 6px; border-radius: 7px; }}
 #todoNav::item:selected {{ background: {t('selection')}; color: {t('text')}; }}
 #todoNav::item:hover:!selected {{ background: {t('surface_alt')}; }}
@@ -661,6 +674,120 @@ class TodoWindow(QMainWindow):
             self.stack.setCurrentWidget(self.empty)
         if current and self.details.task_id == current:
             self.details.show_task(current) if not self.details.isAncestorOf(self.focusWidget() or self) else None
+
+    # ---- the "more" menu (assistant, keep on top, done tasks, erase) — kept from the first to-do window
+    def _more_menu(self):
+        menu = QMenu(self)
+        ask = menu.addMenu(icon('ai'), 'Ask the assistant')
+        ask.addAction(icon('run'), 'Do the selected task(s)', lambda: self.ask_tasks('selected'))
+        ask.addAction(icon('checklist'), 'Plan the open tasks', lambda: self.ask_tasks('plan'))
+        ask.addAction(icon('run'), 'Do the open tasks, one after the other', lambda: self.ask_tasks('all'))
+        write = ask.addMenu(icon('notes'), 'Write from my notes and finished tasks')
+        write.addAction('A short summary (in the chat)', lambda: self.ask_writing(
+            'a concise summary of these notes, in the chat (key results, open questions, next steps)'))
+        try:
+            from ...host import current
+            for label, what in current().todo_writing_actions() or []:
+                write.addAction(label, lambda w=what: self.ask_writing(w))
+        except Exception:
+            pass
+        menu.addSeparator()
+        self.pin_action = menu.addAction(icon('pin'), 'Keep on top', self.set_pinned)
+        self.pin_action.setCheckable(True)
+        done = menu.addMenu(icon('circle-check'), 'Done tasks in lists')
+        for label, key in (('Crossed out', 'strike'), ('Hidden', 'hide')):
+            act = done.addAction(label, lambda k=key: self._done_style(k))
+            act.setCheckable(True)
+            act.setChecked(_conf().get('todo_show_completed', True) == (key == 'strike'))
+        menu.addSeparator()
+        menu.addAction(icon('trash'), 'Erase all…', self.erase_all)
+        return menu
+
+    def set_pinned(self, on: bool | None = None):
+        on = self.pin_action.isChecked() if on is None else on
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, bool(on))
+        self.show()
+
+    def _done_style(self, key: str):
+        try:
+            from ... import settings as hubsettings
+            from ...host import current
+            root = current().data_dir()
+            conf = hubsettings.load(root)
+            conf['todo_show_completed'] = key == 'strike'
+            hubsettings.save(root, conf)
+        except Exception:
+            pass
+        self.refresh()
+
+    def erase_all(self):
+        if QMessageBox.question(self, 'Erase all', 'Remove every task and the notes? A copy is kept in the to-do '
+                                'folder first.') == QMessageBox.StandardButton.Yes:
+            copy = self.org.todo.erase_all()
+            self.org.changed('todo')
+            self.org.changed('calendar')
+            if copy is not None:
+                QMessageBox.information(self, 'Erase all', f'A copy was kept: {copy}')
+            self.refresh()
+
+    def _ask(self, text: str) -> bool:
+        from ...host import current
+        try:
+            if current().ask_assistant(text, True):
+                return True
+        except Exception:
+            pass
+        from .settings_pages import _find_hub
+        hub = _find_hub(self)
+        if hub is None:
+            QMessageBox.information(self, 'Assistant', 'Open the AI assistant first.')
+            return False
+        chat = hub.new_chat()
+        panel = hub.panels.get(chat['id'])
+        if panel is not None:
+            panel.input.setPlainText(text)
+            panel.send()
+        return True
+
+    def _listing(self, tasks) -> str:
+        lines = []
+        for t in tasks:
+            lines.append(f"- {t['title']} (to-do id {t['id']})" + (f", due {t['due'].replace('T', ' ')}"
+                                                                   if t.get('due') else ''))
+            for line in (t.get('notes') or '').strip().splitlines():
+                lines.append('    ' + line)
+        return '\n'.join(lines)
+
+    def ask_tasks(self, which: str):
+        if which == 'selected':
+            tasks = [i.data(ROLE) for i in self.tasks.selectedItems() if i.data(ROLE)]
+            if not tasks:
+                QMessageBox.information(self, 'Assistant', 'Click a task first.')
+                return
+            intro = 'Please do these tasks from my to-do list:'
+        else:
+            tasks = self.org.todo.view('open', sort='due')
+            if not tasks:
+                QMessageBox.information(self, 'Assistant', 'There is no open task.')
+                return
+            intro = ('Here are the open tasks of my to-do list. Make a short plan (order, what you need from me, '
+                     'what you will create) and ask me before changing anything:' if which == 'plan' else
+                     'Please do the open tasks of my to-do list, one after the other:')
+        text = (f'{intro}\n\n{self._listing(tasks)}\n\nThe notes under each task say what I need. Ask me if '
+                'something essential is missing.' + ('' if which == 'plan' else
+                                                     ' When a task is finished, mark it done (todo.complete) and add '
+                                                     'what you did and where the result is to its notes.'))
+        self._ask(text)
+
+    def ask_writing(self, what: str):
+        notes = self.org.todo.notes().strip()
+        done = self._listing(self.org.todo.view('completed'))
+        if not notes and not done:
+            QMessageBox.information(self, 'Assistant', 'Write some notes first (Notes).')
+            return
+        self._ask(f'Please write {what}, based on my notes and finished tasks below. Keep my numbers and '
+                  f'observations exactly; say what is missing.\n\n### Notes\n{notes or "(none)"}\n\n'
+                  f'### Finished tasks\n{done or "(none)"}')
 
     # ---- actions
     def _preview(self, text):

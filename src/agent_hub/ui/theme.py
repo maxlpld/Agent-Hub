@@ -169,8 +169,8 @@ QToolButton#hubFullAccess:checked {{ background: {t['accent']}; border-color: {t
 #hubSidebarTree {{ background: transparent; border: none; outline: none; }}
 #hubSidebarTree::item {{ border: none; }}
 #hubSidebarTree::item:selected, #hubSidebarTree::item:hover {{ background: transparent; }}
-QToolButton#hubUsageIndicator {{ border: none; border-radius: 8px; padding: 0; }}
-QToolButton#hubUsageIndicator:hover {{ background: {t['surface_alt']}; }}
+#hubUsageIndicator {{ border: none; border-radius: 8px; }}
+#hubUsageIndicator:hover, #hubUsageIndicator:focus {{ background: {t['surface']}; }}
 #hubCard[kind="mail"] {{ border-color: {t['accent']}; border-width: 2px; }}
 #hubCard[kind="result"] {{ border-color: {t['border']}; }}
 #hubCard[kind="form"] {{ border-color: {t['warning']}; }}

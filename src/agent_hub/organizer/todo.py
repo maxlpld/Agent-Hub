@@ -259,6 +259,23 @@ class TodoStore:
         self.file.data['meta']['notes_updated'] = now_iso()
         self.file.save()
 
+    def erase_all(self) -> Path | None:
+        """Remove every task and the notes; a copy ``erased_<date>.json`` is kept beside the file first."""
+        import datetime as _dt
+        import json as _json
+        self.file.reload()
+        copy = None
+        if self.file.data['tasks'] or str(self.file.data['meta'].get('notes', '')).strip():
+            stamp = _dt.datetime.now().strftime('%Y%m%d_%H%M%S')
+            copy = self.root / f'erased_{stamp}.json'
+            copy.write_text(_json.dumps(self.file.data, indent=1, ensure_ascii=False), encoding='utf8')
+        for tid in list(self.file.data['tasks']):
+            self.file.data['tasks'].pop(tid)
+            self.file.tombstone(tid)
+        self.file.data['meta']['notes'] = ''
+        self.file.save()
+        return copy
+
     # ------------------------------------------------------------------ views
     def view(self, name: str, today: dt.date | None = None, query: str = '', tag: str = '',
              sort: str = 'manual', list_id: str = '') -> list[dict]:

@@ -1,6 +1,6 @@
 """Safe, versioned migration of older stores into the shared one (Qt-free).
 
-* The legacy folder (e.g. SPM Studio's ``extension_data/spm-studio-nano/agent_hub``) is **copied**, never
+* A legacy folder named by the host (``Host.legacy_data_dirs()``) is **copied**, never
   moved or modified, so the previous version keeps working on its own data (rollback).
 * It runs only when the shared store has no chats yet; existing newer data is never overwritten.
 * A marker ``.migrated.json`` records what was copied and when; ``backups/`` keeps a copy of any shared file
@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-SCHEMA = 2           # 1: Agent Hub 0.1 (SPM beta.7) · 2: + pinned/archived/mode/links per chat
+SCHEMA = 2           # 1: Agent Hub 0.1 · 2: + pinned/archived/mode/links per chat
 
 
 def _has_chats(folder: Path) -> bool:

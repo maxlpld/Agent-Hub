@@ -1,6 +1,6 @@
 # Integration contract (hosts)
 
-* **Contract version** `agent_hub.host.CONTRACT = (1, 0)`. A host checks `agent_hub.host.compatible((1, 0), (2, 0))`
+* **Contract version** `agent_hub.host.CONTRACT = (1, 1)` (0.3; 1.0 hosts keep working). A host checks `agent_hub.host.compatible((1, 0), (2, 0))`
   and must fall back (e.g. to its own classic assistant) when it is false. Minor versions only add optional
   methods with safe defaults.
 * **Pinning.** A host vendors an exact build: `tools/build_dist.py` writes `agent_hub.pin.json` with `version`,
@@ -34,3 +34,10 @@ if guard.acquire():
   `extra_bin_dirs`, `default_projects`, `judge_port_hook`, `open_setup`, `integrations`, `entitlement_ok`,
   `assistant_state`, `scientific_context`; optional attributes `FOLDERS` (project folder choices) and method
   `classic_histories()` (import of an older assistant).
+* **1.1 additions** (all optional): `organizer_dir()` (calendar / to-do / mail data, default
+  `<data_dir>/organizer`), `legacy_todo_files()` (older to-do files copied once, read only), `handle_reply(text,
+  chat, done)` (the host acts on its own request tags in a reply and may send a follow-up), `extra_instructions(kind)`
+  (instructions for chat-only models), `settings_pages()` (extra pages of the settings window), `project_actions(
+  project)` (project context-menu entries), `notify(title, text)` (desktop notifications), `display_text(text)`.
+* **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
+  ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.

@@ -101,33 +101,49 @@ class Ring(QWidget):
         p.end()
 
 
-class Indicator(QToolButton):
-    """Ring + short text (‘64% · 2h’); a click opens the details."""
+class Indicator(QFrame):
+    """Ring + short text (‘Claude 64% · 2h11’); a click (or Enter / Space) opens the details."""
     opened = Signal(str)
 
     def __init__(self, account: dict, parent=None):
         super().__init__(parent)
         self.account = account
         self.setObjectName('hubUsageIndicator')
-        self.setAutoRaise(True)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.color = theme.provider_color(account['group'], account['provider'])
         lay = QHBoxLayout(self)
         lay.setContentsMargins(4, 2, 6, 2)
         lay.setSpacing(4)
         self.ring = Ring(self.color)
-        self.text = QLabel('')
-        self.text.setObjectName('hubMeta')
+        self.text = QLabel('')                     # 'Claude 64%'
+        self.reset = QLabel('')                    # '2h 11m' (muted, second line)
+        self.reset.setObjectName('hubMeta')
         f = QFont(self.text.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.86))
         self.text.setFont(f)
+        small = QFont(f)
+        small.setPointSizeF(max(6.5, f.pointSizeF() * 0.9))
+        self.reset.setFont(small)
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(0)
+        col.addWidget(self.text)
+        col.addWidget(self.reset)
         lay.addWidget(self.ring)
-        lay.addWidget(self.text)
-        self.clicked.connect(lambda: self.opened.emit(account['key']))
+        lay.addLayout(col, 1)
         self.setAccessibleName(account['long'] + ' usage')
 
-    def sizeHint(self):
-        return QSize(self.layout().sizeHint().width() + 2, 28)
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.opened.emit(self.account['key'])
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.opened.emit(self.account['key'])
+        else:
+            super().keyPressEvent(e)
 
     def refresh(self, limits: dict | None, now: float | None = None):
         from ..limits import human_reset
@@ -135,22 +151,27 @@ class Indicator(QToolButton):
         name = self.account['label']
         if found is None:
             self.ring.set_value(None)
-            self.text.setText(f'{name} n/a')
+            self.text.setText(name)
+            self.reset.setText('limit n/a')
             self.setToolTip(f"{self.account['long']}: limit not available from provider. Click for the usage "
                             'observed in Agent Hub.')
             return
         key, w = found
         if w.get('reset'):
             self.ring.set_value(0.0)
-            self.text.setText(f'{name} reset')
+            self.text.setText(name)
+            self.reset.setText('window reset')
             self.setToolTip(f"{self.account['long']}: the {w['label'].lower()} has reset since it was last reported.")
             return
         pct = round(100 * float(w['used']))
         left = (w.get('resets_at') or 0) - (now or time.time())
-        short = ('' if not w.get('resets_at') else f' · {int(left // 3600)}h' if left >= 3600 else
-                 f' · {max(1, int(left // 60))}m')
+        short = ('reset not reported' if not w.get('resets_at') else
+                 f'resets in {int(left // 86400)}d {int(left % 86400 // 3600)}h' if left >= 86400 else
+                 f'resets in {int(left // 3600)}h {int(left % 3600 // 60):02d}m' if left >= 3600 else
+                 f'resets in {max(1, int(left // 60))}m')
         self.ring.set_value(w['used'], warn=pct >= 90 or w.get('status') == 'rejected')
-        self.text.setText(f'{name} {pct}%{short}')
+        self.text.setText(f'{name} {pct}%')
+        self.reset.setText(short)
         self.setToolTip(f"{self.account['long']}: {pct}% of the {w['label'].lower()} used, "
                         f"{human_reset(w.get('resets_at'), now)} ({limits.get('source', 'reported by provider')}).")
 
@@ -292,16 +313,16 @@ class UsageRings(QFrame):
         found = accounts(self.core)
         row = None
         for n, acc in enumerate(found):
-            if n % 3 == 0:
+            if n % 2 == 0:
                 row = QHBoxLayout()
                 row.setSpacing(2)
                 row.setContentsMargins(0, 0, 0, 0)
                 self.lay.addLayout(row)
             ind = Indicator(acc, self)
             ind.opened.connect(self.open_details)
-            row.addWidget(ind)
+            row.addWidget(ind, 1)
             self.indicators[acc['key']] = ind
-        if row is not None:
+        if row is not None and len(found) % 2:
             row.addStretch(1)
         self.refresh()
         self._visibility()

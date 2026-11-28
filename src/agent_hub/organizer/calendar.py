@@ -193,13 +193,16 @@ class CalendarStore:
         ev['rdates'] = sorted({str(x) for x in ev.get('rdates') or []})
         if not ev.get('calendar') or ev['calendar'] not in self.file.data['calendars']:
             ev['calendar'] = self.default_calendar()['id']
+        ev.pop('_sync', None)
         ev['links'] = {k: v for k, v in dict(ev.get('links') or {}).items() if v}
         return ev
 
     def create(self, fields: dict, created_by: str = 'user', save: bool = True) -> dict:
         self.file.reload()
+        fields = dict(fields)
+        from_sync = fields.pop('_sync', False)
         cal = self.calendar(fields.get('calendar', '')) if fields.get('calendar') else None
-        if cal is not None and cal.get('readonly'):
+        if cal is not None and cal.get('readonly') and not from_sync:
             raise PermissionError(f"The calendar “{cal['name']}” is read-only")
         ev = self._clean(dict(fields, created_by=fields.get('created_by') or created_by))
         ev['uid'] = str(fields.get('uid') or new_id('e'))
@@ -397,7 +400,8 @@ class CalendarStore:
                     updated += 1
                 else:
                     uid = ev['uid'] if existing is None else new_id('e')
-                    self.create(dict(fields, uid=uid), created_by=ev.get('created_by') or created_by, save=False)
+                    self.create(dict(fields, uid=uid, _sync=created_by == 'sync'),
+                                created_by=ev.get('created_by') or created_by, save=False)
                     added += 1
             except (ValueError, PermissionError):
                 continue

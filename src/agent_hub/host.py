@@ -1,6 +1,6 @@
 """The host contract: everything Agent Hub may ask of the application it runs in (Qt-free).
 
-The engine and the GUI never import a host application. A host (SPM Studio's private extension, another
+The engine and the GUI never import a host application. A host (SPM Studio, another
 program) subclasses :class:`Host`, overrides what it offers and calls :func:`set_host` before creating the
 hub. The standalone app uses :class:`Host` itself.
 
@@ -138,6 +138,14 @@ class Host:
 
     def project_actions(self, project: dict) -> list[tuple]:
         """Extra entries of a project's context menu: ``[(label, callable(hub_widget))]``."""
+        return []
+
+    def ask_assistant(self, text: str, send: bool = True) -> bool:
+        """Hand a request to the assistant (e.g. "do this to-do"); False when the host has no assistant view."""
+        return False
+
+    def todo_writing_actions(self) -> list[tuple]:
+        """Extra "write from my notes" requests of the to-do window: ``[(label, what to write)]``."""
         return []
 
     def display_text(self, text: str) -> str:

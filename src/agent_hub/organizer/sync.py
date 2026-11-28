@@ -128,6 +128,17 @@ def two_way(store: CalendarStore, cid: str, remote: RemoteCalendar) -> dict:
     local = {e['uid']: e for e in store.events(cid)}
     by_remote = {(e.get('remote') or {}).get('id'): e for e in local.values() if (e.get('remote') or {}).get('id')}
     pulled = set()
+    # ---- deleted here since the last sync: delete on the server first (so the pull does not bring them back)
+    deleted = store.file.data['deleted']
+    for rid, info in list(known.items()):
+        if info.get('uid') in deleted and info.get('uid') not in local:
+            try:
+                remote.delete(rid, info.get('etag', ''))
+                counts['deleted_there'] += 1
+            except Exception:
+                pass
+            known.pop(rid, None)
+            remote_items.pop(rid, None)
     # ---- pull
     for rid, (etag, ev) in remote_items.items():
         here = by_remote.get(rid)
@@ -170,16 +181,6 @@ def two_way(store: CalendarStore, cid: str, remote: RemoteCalendar) -> dict:
         store.update(ev['uid'], save=False, _sync=True, remote={'id': rid, 'etag': etag})
         known[rid] = {'uid': ev['uid'], 'etag': etag}
         counts['pushed'] += 1
-    # ---- deleted here
-    deleted = store.file.data['deleted']
-    for rid, info in list(known.items()):
-        if info.get('uid') in deleted and info.get('uid') not in local:
-            try:
-                remote.delete(rid, info.get('etag', ''))
-                counts['deleted_there'] += 1
-            except Exception:
-                pass
-            known.pop(rid, None)
     for ev in store.events(cid):
         r = ev.get('remote') or {}
         if r.get('id'):

@@ -10,6 +10,7 @@ import html
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPen, QShortcut
 from PySide6.QtWidgets import (QAbstractScrollArea, QButtonGroup, QCheckBox, QDialog, QFileDialog, QFrame,
+                               QStyledItemDelegate,
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter,
                                QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -852,6 +853,51 @@ class EventPopup(QFrame):
         self.setMaximumWidth(420)
 
 
+class CalendarListDelegate(QStyledItemDelegate):
+    """A calendar in the side list: a rounded check box in the calendar's own colour (filled = shown)."""
+
+    def paint(self, p, option, index):
+        from PySide6.QtWidgets import QStyle
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = option.rect
+        if option.state & QStyle.StateFlag.State_MouseOver:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(t('surface_alt')))
+            p.drawRoundedRect(QRectF(r.adjusted(2, 1, -2, -1)), 6, 6)
+        color = QColor(index.data(Qt.ItemDataRole.UserRole + 1) or t('accent'))
+        box = QRectF(r.left() + 8, r.center().y() - 8, 16, 16)
+        shown = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked.value or \
+            index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
+        p.setPen(QPen(color, 2))
+        p.setBrush(color if shown else Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 3, 3)
+        if shown:
+            pen = QPen(readable_on(color.name()), 2)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline([QPointF(box.left() + 4, box.center().y()), QPointF(box.left() + 7, box.bottom() - 4.5),
+                            QPointF(box.right() - 3.5, box.top() + 4.5)])
+        p.setPen(QColor(t('text')))
+        p.drawText(QRect(r.left() + 34, r.top(), r.width() - 38, r.height()), Qt.AlignmentFlag.AlignVCenter,
+                   QFontMetrics(option.font).elidedText(str(index.data()), Qt.TextElideMode.ElideRight, r.width() - 40))
+        p.restore()
+
+    def sizeHint(self, option, index):
+        return QSize(10, QFontMetrics(option.font).height() + 12)
+
+    def editorEvent(self, event, model, option, index):
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.Type.MouseButtonRelease:
+            state = index.data(Qt.ItemDataRole.CheckStateRole)
+            checked = state in (Qt.CheckState.Checked, Qt.CheckState.Checked.value)
+            model.setData(index, Qt.CheckState.Unchecked if checked else Qt.CheckState.Checked,
+                          Qt.ItemDataRole.CheckStateRole)
+            return True
+        return super().editorEvent(event, model, option, index)
+
+
 # ====================================================================== window
 class CalendarWindow(QMainWindow):
     VIEWS = ('day', 'week', 'month', 'schedule')
@@ -994,6 +1040,8 @@ class CalendarWindow(QMainWindow):
         lay.addLayout(head)
         self.cal_list = QListWidget()
         self.cal_list.setObjectName('calList')
+        self.cal_list.setItemDelegate(CalendarListDelegate(self.cal_list))
+        self.cal_list.setMouseTracking(True)
         self.cal_list.itemChanged.connect(self._toggled)
         self.cal_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.cal_list.customContextMenuRequested.connect(self._cal_menu)
@@ -1014,7 +1062,7 @@ QPushButton#calCreate:hover {{ background: {t('surface_alt')}; }}
 QPushButton#calPill {{ border: 1px solid {t('border')}; border-radius: {r}px; padding: 5px 14px; background: {t('surface')}; }}
 QPushButton#calSeg {{ border: 1px solid {t('border')}; padding: 5px 12px; background: {t('surface')}; color: {t('text')}; }}
 QPushButton#calSeg:checked {{ background: {t('selection')}; font-weight: 600; }}
-#calList, #calSchedule {{ background: transparent; border: none; }}
+#calList, #calSchedule {{ background: transparent; border: none; outline: none; }}
 #calSchedule {{ background: {t('surface')}; }}
 #calSchedule::item {{ padding: 6px 8px; }}
 """)
@@ -1029,7 +1077,8 @@ QPushButton#calSeg:checked {{ background: {t('selection')}; font-weight: 600; }}
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked if c.get('visible', True) else Qt.CheckState.Unchecked)
             item.setData(Qt.ItemDataRole.UserRole, c['id'])
-            tip = c['name']
+            item.setData(Qt.ItemDataRole.UserRole + 1, c['color'])
+            tip = c['name'] + ' — click to show / hide'
             src = c.get('source') or {}
             if src.get('last_error'):
                 tip += '\nLast sync: ' + src['last_error']

@@ -35,4 +35,17 @@
   writes between the standalone app and the embedded panel.
 * **Approvals.** One policy (`policy.py`) for all agents; brainstorming adds a hard deny layer
   (`brainstorm.tool_decision`) checked before the policy.
-* **Secrets.** API keys in the OS keyring (`CredentialStore`); never in files, logs, exports or prompts.
+* **Secrets.** API keys in the OS keyring (`CredentialStore`); never in files, logs, exports or prompts. Mail,
+  CalDAV and OAuth credentials likewise (`organizer.secrets`).
+* **Organizer (0.3).** `agent_hub.organizer` is Qt-free: `calendar` (events, RRULE, overrides, time zones, free
+  time, .ics), `todo` (lists, tags, priority, deadlines, recurrence, subtasks, quick add), `links` (task ↔ event by
+  stable ids), `reminders`, `sync` (subscriptions, CalDAV, Google, Graph), `mail` (accounts, IMAP / SMTP / Graph,
+  **outbox with one-time tickets**), `admin` (administrative e-mails, PDF filling), `tools` (the assistant's
+  `<hub-tool>` requests and who decides). One `Organizer` per data folder and process (`organizer.shared()`), so
+  the calendar window, the to-do window, the tools and the notifier share data and change notifications. It
+  imports no AI backend: the calendar and the to-do list work without any assistant.
+* **Send rule.** Outgoing mail exists only as outbox items; `Outbox.execute` needs a ticket that only
+  `Outbox.approve(item, digest_shown)` creates (user click on the mail card; digest of recipients, subject, text,
+  attachments). `policy.outbound()` makes every other outbound action ask, before full access and "Always allow".
+* **Limits.** `limits.Limits` keeps only provider-reported windows (Claude Code `rate_limit_event`, Codex
+  `rate_limits`, API rate-limit headers); the usage rings show them or "limit n/a".
