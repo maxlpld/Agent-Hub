@@ -439,6 +439,7 @@ class TodoWindow(QMainWindow):
         split.setSizes([220, 540, 380])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(True)
+        split.setMinimumWidth(300)                 # explicit: the window may narrow into its compact form
         self.split = split
         lay.addWidget(split)
         self.compact_mode = False
