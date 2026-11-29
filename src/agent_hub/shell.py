@@ -278,7 +278,9 @@ class HubWebWindow(QMainWindow):
 
 
 class HubWebDock(QDockWidget):
-    """For a host main window (SPM Studio): docked by default, detach / re-dock with the same page and state."""
+    """For a host main window (SPM Studio): docked by default, detach / re-dock with the same page and state.
+    Offers the methods of the native ``HubDock`` that hosts call (open / close / toggle / detach / redock …)."""
+    shownChanged = Signal(bool)
 
     def __init__(self, link: EngineLink, main_window, theme=None, shortcut: str = 'Ctrl+Alt+A'):
         super().__init__('Agent Hub', main_window)
@@ -297,6 +299,53 @@ class HubWebDock(QDockWidget):
             self.shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
             self.shortcut.activated.connect(self.toggle_visible)
         self.resize(460, 700)
+
+        self.visibilityChanged.connect(self.shownChanged.emit)
+
+    # ---- the native HubDock's interface
+    def open_panel(self):
+        self.setFloating(False)
+        self.show()
+        self.raise_()
+        self.web.view.setFocus()
+
+    def close_panel(self):
+        self.hide()
+
+    def toggle(self):
+        self.close_panel() if self.is_open() else self.open_panel()
+
+    def is_open(self) -> bool:
+        return self.isVisible()
+
+    def detached(self) -> bool:
+        return self.isFloating()
+
+    def detach(self, show: bool = True):
+        self.setFloating(True)
+        if self.width() < 700:
+            self.resize(980, 760)
+        if show:
+            self.show()
+            self.raise_()
+        return self
+
+    def panel_window(self):
+        return self if self.isFloating() else None
+
+    def restore_saved(self):
+        pass
+
+    def ask(self, text: str, send: bool = False):
+        self.open_panel()
+        self.web.ask(text, send)
+
+    def open_settings(self, page: str = ''):
+        self.open_panel()
+        self.web.page.runJavaScript(f"location.hash = '#/settings/{page}'")
+
+    def shutdown(self):
+        self.web.link.close()
 
     def toggle_floating(self):
         self.setFloating(not self.isFloating())

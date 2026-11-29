@@ -538,3 +538,14 @@ def test_docs_list_every_route_and_server_guide_in_sync(hub):
     sys.path.insert(0, str(ROOT / 'tools'))
     import build_docs
     assert build_docs.main(['--check']) == 0, 'run tools/build_docs.py: docs/SERVER_MODE.md differs from the in-app guide'
+
+
+def test_host_contract_is_checked_on_both_sides():
+    from agent_hub import host
+    class Newer(host.Host):
+        label, contract = 'Future app', (2, 0)
+    class Fine(host.Host):
+        contract = (1, 1)
+    with pytest.raises(host.IncompatibleHost, match='Future app needs Agent Hub host contract 2.0'):
+        host.set_host(Newer())
+    assert host.set_host(Fine()) and host.compatible((1, 0), (2, 0))
