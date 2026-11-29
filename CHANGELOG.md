@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — questions from the host application
+
+- When a host application asks the assistant something (SPM Studio's editors, the to-do list) right as the
+  panel opens, the question now waits until the page is ready and opens in a new chat, as in the native panel;
+  before, it could be lost.
+
 ## 0.4.1 — host panel fix
 
 - The web panel in a host window (SPM Studio) can be detached into its own window again: an older one-argument

@@ -128,9 +128,11 @@ link = EngineLink().open()
 dock = HubWebDock(link, main)
 main.show()
 out = {}
+dock.ask('Explain this scan', send=False)               # asked before the page has loaded: queued, not lost
 def probe():
     js = ("JSON.stringify({ui: !!document.querySelector('.sidebar, .panel'), host: document.documentElement.classList.contains('in-host'),"
-          "accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()})")
+          "accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),"
+          "asked: (document.querySelector('.composer textarea') || {}).value || ''})")
     dock.web.page.runJavaScript(js, lambda r: out.update(json.loads(r or '{}')))
 def finish():
     try:
@@ -179,3 +181,4 @@ def test_embedded_in_a_host_window_with_qt_webengine(tmp_path):
     assert out['accent'] == '#3b82f6'                       # the host theme reached the page through the bridge
     assert out['floating'] and out['docked_again'] and not out['floating_before']
     assert out['hidden'] and out['shown']                   # the native dock's interface (toggle / is_open)
+    assert out['asked'] == 'Explain this scan'               # a host's question reaches a new chat
