@@ -342,12 +342,13 @@ class Library:
             for entry in folder.iterdir():
                 wanted = index.get(entry.name, {}).get('enabled')
                 if entry.is_symlink():
-                    try:
-                        target = Path(os.readlink(entry))
-                    except OSError:
-                        continue
-                    if self.root in target.parents and not wanted:
-                        entry.unlink()
+                    # realpath also normalises Windows' \\?\ prefix of link targets
+                    target = Path(os.path.realpath(entry))
+                    if self.root.resolve() in target.parents and not wanted:
+                        try:
+                            entry.unlink()
+                        except (IsADirectoryError, PermissionError):
+                            os.rmdir(entry)                    # a directory symlink on Windows
                 elif entry.is_dir() and (entry / COPY_MARK).is_file() and not wanted:
                     shutil.rmtree(entry, ignore_errors=True)
             for name, meta in index.items():
