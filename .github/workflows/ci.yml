@@ -1,8 +1,7 @@
 name: CI
+# Runs only when started by hand (Actions › CI › Run workflow): this private repository's CI runs on the owner's
+# computer with tools/ci_local.py (same steps), and a pre-push hook (tools/install_hooks.py) blocks red pushes.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 jobs:
   test:

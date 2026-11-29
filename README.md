@@ -45,6 +45,9 @@ python3 -m venv ~/.local/share/agent-hub-venv
 
 ## Development
 
+CI runs on your computer (GitHub Actions minutes are not used): `python tools/ci_local.py` runs the same steps as
+`.github/workflows/ci.yml`; `python tools/install_hooks.py` makes every `git push` run it first and stop when it is red.
+
 ```bash
 python -m pip install -e ".[test]" numpy
 QT_QPA_PLATFORM=offscreen python -m pytest -q
