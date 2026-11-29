@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5 — questions from the host application, with earlier chats
+
+- A question sent by the host application (SPM Studio's editors) right as the web panel opens now always lands in
+  its new chat. With earlier chats present, the chat opened first could take the question, and the new chat then
+  showed an empty message box.
+
 ## 0.4.4 — Windows
 
 - Calendar events imported on Windows keep their time zone (the time-zone database is now installed there).

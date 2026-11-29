@@ -171,6 +171,11 @@ def test_embedded_in_a_host_window_with_qt_webengine(tmp_path):
     hub = tmp_path / 'data' / 'hub'
     hub.mkdir(parents=True)
     (hub / 'settings.json').write_text('{"first_run_done": true, "mode": "local"}')
+    from agent_hub.store import Store                      # existing chats: the page first opens one of them
+    store = Store(hub)
+    for i in range(3):
+        c = store.new_chat(title=f'Earlier chat {i}')
+        store.add_message(c['id'], 'user', 'hello')
     xvfb = shutil.which('xvfb-run')                     # a virtual X server renders WebEngine like a desktop
     env = dict(os.environ, QT_QPA_PLATFORM='xcb' if xvfb else 'offscreen', AGENT_HUB_DATA=str(tmp_path / 'data'),
                QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu --no-sandbox', QT_QUICK_BACKEND='software',
