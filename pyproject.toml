@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,9 @@ version = "0.4.3"
 description = "Agent Hub — your AI agents (Claude Code, Codex, Pi, APIs, local models) on your own engine: app window, browser and iPhone web app, approvals, skills, worktrees, calendar, to-do, e-mail"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "maxlpld" }]
-dependencies = ["PySide6>=6.6", "cryptography>=41", "segno>=1.5"]
+dependencies = ["PySide6>=6.6", "cryptography>=41", "segno>=1.5", "tzdata; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 voice = ["vosk>=0.3.45", "numpy>=1.24"]

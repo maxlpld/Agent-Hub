@@ -126,7 +126,8 @@ def test_pairing_tokens_hash_only_and_revoke(hub, tmp_path):
     assert phone.get('/api/v1/me')['name'] == 'Phone'
     raw = (tmp_path / 'data' / 'engine' / 'devices.json').read_text()
     assert phone.token not in raw and hashlib.sha256(phone.token.encode()).hexdigest() in raw
-    assert oct((tmp_path / 'data' / 'engine' / 'devices.json').stat().st_mode)[-3:] == '600'
+    if os.name != 'nt':                       # POSIX modes; on Windows the user profile's ACL protects the folder
+        assert oct((tmp_path / 'data' / 'engine' / 'devices.json').stat().st_mode)[-3:] == '600'
     phone.post('/api/v1/devices/pairing', expect=403)          # only the engine computer pairs new devices
     device = phone.get('/api/v1/me')
     api.call('DELETE', f"/api/v1/devices/{device['id']}")
@@ -300,7 +301,7 @@ def repo(tmp_path):
 
 def test_worktree_flow_review_ci_merge(hub, repo, tmp_path):
     handle, api = hub
-    api.call('PUT', '/api/v1/settings', {'worktrees_root': str(tmp_path / 'wt'), 'ci_command': 'test -f notes.txt'})
+    api.call('PUT', '/api/v1/settings', {'worktrees_root': str(tmp_path / 'wt'), 'ci_command': f'"{sys.executable}" -c "import os, sys; sys.exit(0 if os.path.exists(\'notes.txt\') else 1)"'})
     project = api.post('/api/v1/projects', {'name': 'Demo', 'folder': str(repo)})
     chat = api.post('/api/v1/chats', {'project': project['id'], 'title': 'Add a line', 'backend': 'fake'})
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'add a line'})
@@ -322,7 +323,7 @@ def test_worktree_flow_review_ci_merge(hub, repo, tmp_path):
 
 def test_worktree_merge_refused_when_ci_red_and_conflicts_go_to_the_agent(hub, repo, tmp_path):
     handle, api = hub
-    api.call('PUT', '/api/v1/settings', {'worktrees_root': str(tmp_path / 'wt'), 'ci_command': 'false'})
+    api.call('PUT', '/api/v1/settings', {'worktrees_root': str(tmp_path / 'wt'), 'ci_command': f'"{sys.executable}" -c "raise SystemExit(1)"'})
     project = api.post('/api/v1/projects', {'name': 'Demo', 'folder': str(repo)})
     chat = api.post('/api/v1/chats', {'project': project['id'], 'title': 'Edit', 'backend': 'fake'})
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'edit'})
@@ -365,12 +366,14 @@ def test_skill_from_a_folder_needs_the_approved_hash_and_links_into_agents(hub, 
     api.post('/api/v1/skills/approve', {'id': card['id'], 'hash': 'f' * 64}, expect=403)
     api.post('/api/v1/skills/approve', {'id': card['id'], 'hash': card['hash']})
     link = home / '.claude' / 'skills' / 'demo-skill'
-    assert link.is_symlink() and (link / 'SKILL.md').is_file()
-    assert (home / '.codex' / 'skills' / 'demo-skill').is_symlink()
+
+    def installed(p):                         # a link, or (no symlinks allowed, e.g. Windows) a marked copy
+        return (p / 'SKILL.md').is_file() and (p.is_symlink() or (p / '.agent-hub-copy').is_file())
+    assert installed(link) and installed(home / '.codex' / 'skills' / 'demo-skill')
     api.call('PATCH', '/api/v1/skills/demo-skill', {'enabled': False})
     assert not link.exists()
     api.call('PATCH', '/api/v1/skills/demo-skill', {'enabled': True})
-    assert link.is_symlink()
+    assert installed(link)
     (tmp_path / 'src-skill' / 'SKILL.md').write_text('---\nname: demo-skill\ndescription: changed\n---\nnew\n')
     update = api.post('/api/v1/skills/demo-skill/update')
     assert update.get('update') is True                                       # a change asks again
@@ -449,7 +452,8 @@ def test_web_push_payload_is_encrypted_for_the_subscriber(tmp_path):
                                 signing.encode(), ec.ECDSA(hashes.SHA256()))
     claims = json.loads(push.b64u_decode(signing.split('.')[1]))
     assert claims['aud'] == 'https://push.example.org' and '@' not in claims['sub']
-    assert oct((tmp_path / 'engine' / 'vapid.pem').stat().st_mode)[-3:] == '600'
+    if os.name != 'nt':
+        assert oct((tmp_path / 'engine' / 'vapid.pem').stat().st_mode)[-3:] == '600'
     sent = []
 
     class Resp:
@@ -472,7 +476,8 @@ def test_vault_is_encrypted_and_owner_only(tmp_path, monkeypatch):
     v = Vault(tmp_path / 'v')
     v.set('spm-studio-ai', 'openai', 'sk-test-secret-value-123')
     assert b'sk-test-secret' not in (tmp_path / 'v' / 'vault.enc').read_bytes()
-    assert oct((tmp_path / 'v' / 'vault.key').stat().st_mode)[-3:] == '600'
+    if os.name != 'nt':
+        assert oct((tmp_path / 'v' / 'vault.key').stat().st_mode)[-3:] == '600'
     assert Vault(tmp_path / 'v').get('spm-studio-ai', 'openai') == 'sk-test-secret-value-123'
     monkeypatch.setattr(CredentialStore, 'vault', v)
     store = CredentialStore()
