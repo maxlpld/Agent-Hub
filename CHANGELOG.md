@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4 — Windows
+
+- Calendar events imported on Windows keep their time zone (the time-zone database is now installed there).
+- Skills on Windows: disabling a skill removes it from Claude Code's, Codex's and Pi's skill folders again (also
+  when Windows does not allow links and the skill was copied).
+- A worktree's CI command written as a command line runs in the system's own shell (cmd on Windows).
+- Tested on Linux, Windows and macOS for every change (public CI).
+
 ## 0.4.3 — host actions on the right thread
 
 - In a host application (SPM Studio) using the web panel, actions the assistant asks the application to do (for

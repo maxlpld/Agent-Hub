@@ -11,7 +11,7 @@ Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web in
 With [pipx](https://pipx.pypa.io) (one command, its own environment):
 
 ```bash
-pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.3/agent_hub-0.4.3-py3-none-any.whl
+pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.4/agent_hub-0.4.4-py3-none-any.whl
 agent-hub install-desktop          # Linux: applications-menu entry and icon
 agent-hub                          # first start: choose the mode, sign in, add models
 ```
@@ -20,7 +20,7 @@ Without pipx:
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.4.3-py3-none-any.whl[all]"
+~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.4.4-py3-none-any.whl[all]"
 ~/.local/share/agent-hub-venv/bin/agent-hub
 ```
 
@@ -28,7 +28,7 @@ Windows (PowerShell):
 
 ```powershell
 py -3 -m venv "$env:LOCALAPPDATA\agent-hub-venv"
-& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.4.3-py3-none-any.whl[all]"
+& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.4.4-py3-none-any.whl[all]"
 & "$env:LOCALAPPDATA\agent-hub-venv\Scripts\agent-hub.exe"
 ```
 
