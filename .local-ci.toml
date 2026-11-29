@@ -1,0 +1,17 @@
+# Local CI (~/github/tools/local-ci): the steps of .github/workflows/ci.yml (private repo: CI runs on this PC).
+[ci]
+python = "python3"
+install = ["pip install -e '.[test]' numpy setuptools wheel"]
+test = ["python -m pytest -q -rfE -p no:cacheprovider"]
+[env]
+QT_QPA_PLATFORM = "offscreen"
+
+# ~/github/tools/release: the steps of .github/workflows/release.yml, run here.
+[release]
+build = ["rm -rf dist", "python tools/build_dist.py"]
+version = "python -c \"import re; print(re.search(r'__version__ = .(.+).', open('src/agent_hub/__init__.py').read()).group(1))\""
+tag = "v{version}"
+assets = ["dist/*.whl", "dist/agent_hub.pin.json"]
+notes_section = "CHANGELOG.md"
+title = "Agent Hub {tag}"
+prerelease = false
