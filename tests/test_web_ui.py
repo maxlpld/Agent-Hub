@@ -133,10 +133,14 @@ def probe():
           "accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()})")
     dock.web.page.runJavaScript(js, lambda r: out.update(json.loads(r or '{}')))
 def finish():
-    out['floating_before'] = dock.isFloating(); dock.detach(); out['floating'] = dock.isFloating(); dock.redock()
-    out['docked_again'] = not dock.isFloating()
-    main.screen().grabWindow(main.winId()).save(sys.argv[2])
-    print('RESULT', json.dumps(out)); link.close(); app.quit()
+    try:
+        out['floating_before'] = dock.isFloating(); dock.detach(show=False); out['floating'] = dock.isFloating()
+        dock.redock(); out['docked_again'] = not dock.isFloating()
+        dock.toggle(); out['hidden'] = not dock.is_open(); dock.toggle(); out['shown'] = dock.is_open()
+        main.screen().grabWindow(main.winId()).save(sys.argv[2])
+        print('RESULT', json.dumps(out), flush=True)
+    finally:
+        link.close(); app.quit()
 QTimer.singleShot(9000, probe); QTimer.singleShot(11000, finish)
 app.exec()
 '''
@@ -174,3 +178,4 @@ def test_embedded_in_a_host_window_with_qt_webengine(tmp_path):
     assert out['ui'] and out['host'], out
     assert out['accent'] == '#3b82f6'                       # the host theme reached the page through the bridge
     assert out['floating'] and out['docked_again'] and not out['floating_before']
+    assert out['hidden'] and out['shown']                   # the native dock's interface (toggle / is_open)

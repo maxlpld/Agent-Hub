@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — host panel fix
+
+- The web panel in a host window (SPM Studio) can be detached into its own window again: an older one-argument
+  version of "detach" was still in the code and replaced the new one.
+
 ## 0.4.0 — your own engine: app, browser, iPhone, server
 
 - **One engine for every window.** Agent Hub now runs as an engine that the app window, SPM Studio's panel, a

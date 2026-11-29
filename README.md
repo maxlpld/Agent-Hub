@@ -52,7 +52,7 @@ the app (Settings › Mode & server), with a *Test connection* button.
 Desktop (the app window, with the engine inside):
 
 ```bash
-pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.0/agent_hub-0.4.0-py3-none-any.whl
+pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.1/agent_hub-0.4.1-py3-none-any.whl
 agent-hub install-desktop      # applications-menu entry and icon (Linux)
 agent-hub
 ```

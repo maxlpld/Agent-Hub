@@ -352,9 +352,6 @@ class HubWebDock(QDockWidget):
         if self.isFloating():
             self.resize(max(self.width(), 900), max(self.height(), 700))
 
-    def detach(self):
-        self.setFloating(True)
-
     def redock(self):
         self.setFloating(False)
 
