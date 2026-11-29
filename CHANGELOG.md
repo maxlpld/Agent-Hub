@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — host actions on the right thread
+
+- In a host application (SPM Studio) using the web panel, actions the assistant asks the application to do (for
+  example editing a document) and the companion's mood now run on the application's interface thread, as in the
+  native panel.
+
 ## 0.4.2 — questions from the host application
 
 - When a host application asks the assistant something (SPM Studio's editors, the to-do list) right as the

@@ -549,3 +549,30 @@ def test_host_contract_is_checked_on_both_sides():
     with pytest.raises(host.IncompatibleHost, match='Future app needs Agent Hub host contract 2.0'):
         host.set_host(Newer())
     assert host.set_host(Fine()) and host.compatible((1, 0), (2, 0))
+
+
+def test_host_hooks_run_through_the_ui_dispatcher(hub):
+    """Hosts may touch their widgets in handle_reply / assistant_state: the engine hands them to the UI thread."""
+    handle, api = hub
+    import threading
+    from agent_hub import host
+    seen = []
+
+    class Recording(host.Host):
+        def handle_reply(self, text, chat, done):
+            seen.append(('reply', threading.current_thread().name))
+            return False
+
+        def assistant_state(self, state):
+            seen.append(('state', threading.current_thread().name))
+    host.set_host(Recording())
+    queued = []
+    handle.engine.ui = queued.append                                          # a UI thread that runs later
+    chat = api.post('/api/v1/chats', {'backend': 'fake'})
+    api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'hello'})
+    api.wait(lambda: api.get(f"/api/v1/chats/{chat['id']}")['run']['state'] == 'done')
+    api.wait(lambda: any(getattr(f, '__name__', '') == 'ask_host' for f in queued))
+    assert seen == []                                                         # nothing ran on the engine thread
+    for fn in list(queued):
+        fn()
+    assert ('reply', threading.current_thread().name) in seen and any(k == 'state' for k, _ in seen)
