@@ -1,0 +1,152 @@
+# Agent Hub — feature checklist
+
+Every feature Agent Hub has, wherever it lived before 0.4 (this repository, the public SPM Studio, the private
+SPM Studio extension, `docs/AGENT_HUB_INVENTORY.md` of the extension). Each must keep working.
+
+Columns: **Engine** — available through the engine / API (`/api/v1`), so in every client and on a server.
+**Web** — in the web interface (app window, SPM Studio panel, browser, iPhone). **Native** — in the native Qt
+interface (kept; "Native interface" in Settings › General). ✓ works · ◐ partly (see note) · — not there · n/a.
+
+The web interface becomes the default only when every row is ✓ in the Web column. Until then the native
+interface stays the default and the web interface is chosen in Settings › General › Interface.
+
+## Chats and projects
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Chats and projects, built-in projects, project instructions and folder | ✓ | ✓ | ✓ | |
+| Sorting suggestions ("move this chat to …"), automatic or asked | ✓ | ✓ | ✓ | |
+| Pin, archive, rename, delete, move to project | ✓ | ✓ | ✓ | |
+| Search chats | ✓ | ✓ | ✓ | |
+| Several chats running at once, live status per chat | ✓ | ✓ | ✓ | |
+| Layouts: single, side by side, grid | n/a | ◐ | ✓ | web: one chat at a time, live status of all in the sidebar |
+| Regenerate, edit the last message, copy, copy conversation, export Markdown | ✓ | ✓ | ✓ | |
+| Attach text files (several, drag and drop, paste) | ✓ | ✓ | ✓ | |
+| Attach the active scan's metadata (host context) | ✓ | ✓ | ✓ | through the bridge in SPM Studio |
+| Runs survive closed windows; restart → "interrupted" + Resume | ✓ | ✓ | — | new in 0.4 (engine) |
+| Same live state for several clients (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
+
+## Agents, models and routing
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Pi (RPC) with the approval gate, managed Pi from the host, compatibility retries | ✓ | ✓ | ✓ | |
+| Claude Code (stream-json, MCP approval tool, sessions) | ✓ | ✓ | ✓ | |
+| Codex (sandbox without network, sessions) | ✓ | ✓ | ✓ | |
+| Direct chat: cloud APIs and local models (Ollama, LM Studio, llama.cpp), several accounts | ✓ | ✓ | ✓ | |
+| Auto routing by task size and free capacity, account capacity, queue, busy card | ✓ | ✓ | ✓ | |
+| Routing profiles (Eco, Balanced, Performance, Local only, Manual) | ✓ | ✓ | ✓ | |
+| Model per chat, default model | ✓ | ✓ | ✓ | |
+| Per reply: model, provider colour, tokens (reported / estimated), cost, duration | ✓ | ✓ | ✓ | |
+| Local monitoring strip (CPU / GPU, tokens per second) | ✓ | — | ✓ | engine publishes `local.stats`; web shows no strip yet |
+| GitHub through `gh` (own account; fork + PR elsewhere) | ✓ | ◐ | ✓ | web: used by agents and "Open PR"; the status page is native |
+| Host integrations (Consensus, Zotero) status | n/a | — | ✓ | SPM Studio's own settings page |
+
+## Approvals and security
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Access modes, extra folders, full access, "Always allow" rules | ✓ | ✓ | ✓ | |
+| Outbound actions (e-mail, push, upload, post) always ask, also with full access, never "always" | ✓ | ✓ | ✓ | enforced in the engine |
+| Brainstorming hard-deny layer | ✓ | ✓ | ✓ | |
+| Approve or deny from any paired device (phone included) | ✓ | ✓ | n/a | new in 0.4 |
+| E-mail leaves only by the user's Send click on the exact message (digest-bound one-time ticket) | ✓ | ✓ | ✓ | |
+| Device pairing (code + QR), hashed tokens, device list, revoke | ✓ | ✓ | n/a | new in 0.4 |
+| 127.0.0.1 only; Tailscale Serve for remote access; Host / Origin checks; pairing rate limit | ✓ | n/a | n/a | new in 0.4 |
+| Secrets in the keyring; encrypted owner-only file on a server without keyring | ✓ | n/a | ✓ | vault new in 0.4 |
+
+## Brainstorming
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Brainstorming mode (economical routing, no execution) | ✓ | ✓ | ✓ | |
+| Budget card, running specification | ✓ | ✓ | ✓ | |
+| Generate final prompt, Start execution (linked chats) | ✓ | ✓ | ✓ | |
+
+## Voice
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Push-to-talk (F11 hold / click), offline Vosk en / fr / de | ✓ | ✓ | ✓ | web: the browser microphone records, the engine transcribes |
+| Microphone choice | n/a | ✓ | ✓ | web: the browser's microphone setting |
+| Optional cloud transcription with explicit consent | ✓ | ✓ | ✓ | |
+| Download the offline model | — | — | ✓ | native settings |
+
+## Usage
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Usage rings per account, provider colour, only provider-reported limits ("limit n/a" otherwise) | ✓ | ✓ | ✓ | |
+| Usage details: 5-hour and weekly windows, reset times, tokens / cost observed | ✓ | ✓ | ✓ | |
+
+## Calendar
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Day, week, month, schedule views | ✓ | ✓ | ✓ | |
+| Mini month | n/a | — | ✓ | |
+| Several calendars with colours, show / hide, new calendar | ✓ | ✓ | ✓ | |
+| Create by click | ✓ | ✓ | ✓ | |
+| Create by drag, resize by drag | ✓ | — | ✓ | web: move by drag (day / week) |
+| Recurring events: presets; custom RRULE; this / following / all | ✓ | ◐ | ✓ | web: presets when creating; edit scopes ✓ |
+| Time zones | ✓ | ◐ | ✓ | web shows local time |
+| Several notifications per event | ✓ | ✓ | ✓ | |
+| Keys d w m a t j k c | n/a | ✓ | ✓ | `/` search: native |
+| .ics import / export, iCal / webcal subscriptions | ✓ | ✓ | ✓ | |
+| Two-way sync Google / Microsoft 365 / iCloud-CalDAV | ✓ | ◐ | ✓ | the engine syncs; setting up an account is native |
+| Reminders as notifications (desktop and web push, iPhone) | ✓ | ✓ | ✓ | push new in 0.4 |
+| "Missed / upcoming" summary at start | ✓ | — | ✓ | engine computes it (`/api/v1/reminders/summary`) |
+
+## To-do
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Lists with colour and icon, new list | ✓ | ✓ | ✓ | |
+| Tags, priority, deadline (date or time), subtasks, notes | ✓ | ✓ | ✓ | |
+| Start date, repeat (edit), links to files / chats / mails / events | ✓ | ◐ | ✓ | web: repeat through quick add ("every monday"), shown on tasks |
+| Today, Upcoming, Overdue, Completed, all open | ✓ | ✓ | ✓ | |
+| Search; filter by tag; sort; drag-and-drop order | ✓ | ◐ | ✓ | web: search (also `#tag`); sort and drag order native |
+| Natural-language quick add | ✓ | ✓ | ✓ | |
+| Tasks with a deadline in the calendar, linked both ways | ✓ | ✓ | ✓ | |
+| Deadlines as notifications (iPhone included) | ✓ | ✓ | ✓ | |
+
+## E-mail
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Accounts: IMAP / SMTP presets, app passwords, OAuth (Gmail, Microsoft 365) | ✓ | ◐ | ✓ | set up in the native settings; then usable from every client |
+| Read, search, summarise, draft with the assistant | ✓ | ✓ | ✓ | |
+| Outbox card: full message, Edit, Send (click), Discard | ✓ | ✓ | ✓ | |
+| Administrative e-mails → to-do + form card (fill the PDF, draft the reply) | ✓ | ◐ | ✓ | web: the to-do and a card; the form is native |
+
+## Interface and host
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Settings window with every AI option | ✓ | ✓ | ✓ | SPM Studio's main settings duplicate none of it |
+| First-run setup | ✓ | ✓ | ✓ | web: mode choice, accounts, models |
+| Docked panel in the host, detach / re-dock with the same state | n/a | ✓ | ✓ | |
+| Ctrl+Alt+A (show / hide the panel), full keyboard control, F1 shortcut list | n/a | ✓ | ✓ | |
+| Host theme (SPM Studio colours), light and dark | n/a | ✓ | ✓ | |
+| Narrow panel / phone layout | n/a | ✓ | ✓ | |
+| Line icons (24 px, stroke 1.75, round caps), no emoji | n/a | ✓ | ✓ | one icon set for both (tested) |
+| Host state for decorations (e.g. the companion's mood) | ✓ | ✓ | ✓ | |
+| Host extras: settings pages, project actions (Develop a new analysis tool), to-do writing actions | n/a | — | ✓ | Qt widgets of the host |
+| One owner per data folder (engine and native windows respect each other) | ✓ | ✓ | ✓ | |
+| One-time copy of older stores (beta.7, classic assistant, older to-do file) | ✓ | ✓ | ✓ | originals never modified |
+| Standalone `agent-hub` app, applications-menu entry | n/a | ✓ | ✓ | `agent-hub install-desktop` |
+| `spm-agent-hub` launcher (private extension) | n/a | n/a | ✓ | unchanged |
+
+## New in 0.4
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Three modes (Direct, Local agent, Remote agent), chosen at first run | ✓ | ✓ | modes 2 and 3 are the same code |
+| Server mode `agent-hub serve`, background service (systemd / launchd / log-on task) | ✓ | ✓ | |
+| Installable web app (manifest, service worker, offline shell), web push with local VAPID keys | ✓ | ✓ | |
+| Worktree per chat in a repository, review card (diff, local-ci), Merge only when green, Open PR, Discard | ✓ | ✓ | |
+| Skill library (Agent Skills), import from folder / .zip / .skill / GitHub / chat, approval card, pinned hash | ✓ | ✓ | |
+| MCP tool servers and plain repositories detected from a GitHub URL | ✓ | ✓ | |
+| Move my setup to a server (export / import without secrets), shareable profile | ✓ | ✓ | |
+| Test connection, server guide with diagrams | ✓ | ✓ | |
+| Privacy scan (test and pre-push) | n/a | n/a | |

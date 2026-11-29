@@ -1,0 +1,39 @@
+# Agent Hub engine in Docker. The port is published on 127.0.0.1 only: nothing is reachable from the network.
+# Remote access: on the host, `sudo tailscale serve --bg --https=443 http://127.0.0.1:8765`, and put the host's
+# tailnet name in AGENT_HUB_SERVE_HOSTS below (e.g. myserver.tail1234.ts.net).
+#
+#   docker compose up -d
+#   docker compose exec agent-hub claude          # sign in to Claude Code (then codex login, pi)
+#   docker compose exec agent-hub agent-hub pair --qr
+services:
+  agent-hub:
+    build:
+      context: .
+      args:
+        AGENT_HUB_VERSION: "@VERSION@"
+      dockerfile_inline: |
+        FROM node:22-bookworm-slim
+        ARG AGENT_HUB_VERSION
+        RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv git ca-certificates curl \
+            && rm -rf /var/lib/apt/lists/*
+        RUN useradd --create-home --shell /bin/bash agenthub && python3 -m venv /opt/agent-hub
+        RUN curl -fsSL -o /tmp/agent_hub.whl \
+              "https://github.com/maxlpld/Agent-Hub/releases/download/v${AGENT_HUB_VERSION}/agent_hub-${AGENT_HUB_VERSION}-py3-none-any.whl" \
+            && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub.whl \
+            && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" && rm /tmp/agent_hub.whl
+        RUN npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent || true
+        ENV PATH=/opt/agent-hub/bin:$PATH AGENT_HUB_CONTAINER=1
+        USER agenthub
+        WORKDIR /home/agenthub
+        CMD ["agent-hub", "serve", "--container", "--port", "8765"]
+    image: agent-hub:@VERSION@
+    restart: unless-stopped
+    environment:
+      AGENT_HUB_SERVE_HOSTS: ""            # your tailnet name, comma separated
+    ports:
+      - "127.0.0.1:8765:8765"            # this machine only
+    volumes:
+      - agent-hub-home:/home/agenthub    # chats, settings, skills, agent sign-ins, ~/github
+
+volumes:
+  agent-hub-home:

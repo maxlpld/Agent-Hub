@@ -1,67 +1,87 @@
-# Install, update, uninstall, rollback (standalone)
+# Install, update, uninstall, rollback
 
-Agent Hub installs into its **own virtual environment**. It never touches an existing Pi, Ollama, Claude Code or
-Codex installation, their sign-ins, or `~/.pi`.
+Agent Hub installs into its **own environment**. It never touches an existing Pi, Ollama, Claude Code or Codex
+installation, their sign-ins, or `~/.pi`.
 
-## Get the wheel (private)
+Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web interface), `install.sh`,
+`docker-compose.yml`, `agent_hub.pin.json` (for hosts that vendor it) and `SHA256SUMS.txt`.
 
-From a private release of `maxlpld/Agent-Hub` (Releases › `agent_hub-<version>-py3-none-any.whl` and
-`agent_hub.pin.json`), with your GitHub account:
+## Desktop (Linux, macOS, Windows)
+
+With [pipx](https://pipx.pypa.io) (one command, its own environment):
 
 ```bash
-gh release download v0.2.1 -R maxlpld/Agent-Hub -p 'agent_hub-*.whl' -p 'agent_hub.pin.json'
-sha256sum agent_hub-*.whl          # compare with wheel_sha256 in agent_hub.pin.json
+pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.0/agent_hub-0.4.0-py3-none-any.whl
+agent-hub install-desktop          # Linux: applications-menu entry and icon
+agent-hub                          # first start: choose the mode, sign in, add models
 ```
 
-Or build it from a checkout: `python tools/build_dist.py` → `dist/`.
-
-## Install
-
-Linux / macOS:
+Without pipx:
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.2.1-py3-none-any.whl[all]"
-~/.local/share/agent-hub-venv/bin/agent-hub          # first start: optional welcome wizard
+~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.4.0-py3-none-any.whl[all]"
+~/.local/share/agent-hub-venv/bin/agent-hub
 ```
-
-Then Settings › Desktop Integration › *Create a launcher* adds “Agent Hub” to the applications menu and the
-`agent-hub` command (`~/.local/bin`).
 
 Windows (PowerShell):
 
 ```powershell
 py -3 -m venv "$env:LOCALAPPDATA\agent-hub-venv"
-& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.2.1-py3-none-any.whl[all]"
+& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.4.0-py3-none-any.whl[all]"
 & "$env:LOCALAPPDATA\agent-hub-venv\Scripts\agent-hub.exe"
 ```
 
-`[all]` adds offline voice (vosk, numpy), the OS keyring and psutil; omit it for a minimal install.
+`[all]` adds offline voice (vosk, numpy), the OS keyring and psutil. `agent-hub --web` opens the web interface
+in the app window, `agent-hub --native` the native one (Settings › General › Interface chooses the default).
+
+### Keep running after the window closes
+
+Settings › Mode & server › *Install the service*, or `agent-hub service install` (systemd user service on Linux,
+launchd agent on macOS, a log-on task on Windows). The app then connects to that engine.
+
+## Server (home server or VPS)
+
+See [SERVER_MODE.md](SERVER_MODE.md) for every step (Tailscale Serve, firewall, signing in to the agents,
+pairing the PC and the iPhone, backups).
+
+```bash
+curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh
+less install.sh
+sudo bash install.sh               # user "agenthub", /opt/agent-hub, systemd service on 127.0.0.1:8765
+```
+
+or Docker Compose: `docker compose up -d` with the release's `docker-compose.yml` (published on 127.0.0.1 only).
 
 ## Update
 
-```bash
-~/.local/share/agent-hub-venv/bin/pip install --force-reinstall "./agent_hub-<new>-py3-none-any.whl[all]"
-```
+* pipx: `pipx install --force <new wheel URL>`; venv: `pip install --force-reinstall "<new wheel>[all]"`.
+* Server: `sudo bash install.sh --update`, or `docker compose pull && docker compose up -d` (rebuilds with the
+  version in the compose file).
 
-Data (chats, projects, settings) is kept: it lives in the data folder, not in the environment.
+Data (chats, projects, settings, skills) is kept: it lives in the data folder, not in the environment.
 
 ## Uninstall
 
 ```bash
-rm -rf ~/.local/share/agent-hub-venv ~/.local/bin/agent-hub ~/.local/share/applications/agent-hub.desktop
+pipx uninstall agent-hub          # or: rm -rf ~/.local/share/agent-hub-venv
+agent-hub service remove          # if you installed the background service
+rm -f ~/.local/share/applications/agent-hub.desktop ~/.local/share/icons/hicolor/scalable/apps/agent-hub.svg
 ```
 
-Your data stays in `~/.local/share/agent-hub` (macOS `~/Library/Application Support/Agent Hub`, Windows
-`%APPDATA%\Agent Hub`); delete it only if you want to remove every chat. API keys are in the system keyring
-under `spm-studio-ai`.
+Server: `sudo systemctl disable --now agent-hub && sudo rm /etc/systemd/system/agent-hub.service && sudo rm -rf
+/opt/agent-hub /usr/local/bin/agent-hub` (the user `agenthub` and its home keep your data until you remove them).
+
+## Data folders
+
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Chats, projects, settings, skills, engine state | `~/.local/share/agent-hub` | `~/Library/Application Support/Agent Hub` | `%APPDATA%\Agent Hub` |
+| Secrets | system keyring (`spm-studio-ai`, `agent-hub`) — on a server without keyring: `hub/engine/vault.enc` + `vault.key` (owner only) | Keychain | Credential Manager |
+
+`AGENT_HUB_DATA=/path agent-hub` (or `--data /path`) uses another folder (portable install, tests).
 
 ## Rollback
 
-Install the previous wheel the same way (`pip install --force-reinstall` of the older file). The store format is
-backwards compatible within 0.x (new fields are ignored by older versions). Before a schema change, the data
-folder's `backups/` keeps copies of replaced files.
-
-## Data folder
-
-`AGENT_HUB_DATA=/path agent-hub` (or `agent-hub --data /path`) uses another folder (portable install, tests).
+Install the previous wheel the same way. The store format is backwards compatible within 0.x (new fields are
+ignored by older versions); the engine's own files (`hub/engine/`) are recreated when missing.

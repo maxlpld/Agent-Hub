@@ -160,7 +160,7 @@ def test_dispatch_never_marks_mail_done(org):
 
 
 def test_secrets_never_written_to_files(org, tmp_path):
-    org.mail.add_account({'preset': 'gmail', 'address': 'other@gmail.com'}, 'super-secret-app-password')
+    org.mail.add_account({'preset': 'gmail', 'address': 'other@example.net'}, 'super-secret-app-password')
     for path in (tmp_path / 'org').rglob('*'):
         if path.is_file():
             assert b'super-secret-app-password' not in path.read_bytes(), path

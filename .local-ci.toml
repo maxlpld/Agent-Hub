@@ -1,17 +1,21 @@
-# Local CI (~/github/tools/local-ci): the steps of .github/workflows/ci.yml (private repo: CI runs on this PC).
+# Local CI (~/github/tools/local-ci). Agent-Hub's GitHub workflows run only when started by hand (private repo).
 [ci]
 python = "python3"
-install = ["pip install -e '.[test]' numpy setuptools wheel"]
-test = ["python -m pytest -q -rfE -p no:cacheprovider"]
+install = ["pip install -e '.[test,server]' numpy setuptools wheel", "python -m playwright install chromium"]
+test = [
+  "python tools/build_web.py --check",
+  "python tools/privacy_scan.py",
+  "python -m pytest -q -rfEs -p no:cacheprovider",
+]
 [env]
 QT_QPA_PLATFORM = "offscreen"
 
-# ~/github/tools/release: the steps of .github/workflows/release.yml, run here.
+# ~/github/tools/release: build and publish locally (wheel with the built web interface, server files, checksums).
 [release]
-build = ["rm -rf dist", "python tools/build_dist.py"]
+build = ["rm -rf dist", "python tools/build_web.py", "python tools/build_dist.py", "python tools/privacy_scan.py dist/*.whl"]
 version = "python -c \"import re; print(re.search(r'__version__ = .(.+).', open('src/agent_hub/__init__.py').read()).group(1))\""
 tag = "v{version}"
-assets = ["dist/*.whl", "dist/agent_hub.pin.json"]
+assets = ["dist/*.whl", "dist/agent_hub.pin.json", "dist/install.sh", "dist/docker-compose.yml", "dist/SHA256SUMS.txt"]
 notes_section = "CHANGELOG.md"
 title = "Agent Hub {tag}"
 prerelease = false

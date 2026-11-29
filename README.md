@@ -1,57 +1,83 @@
 # Agent Hub
 
-An independent, general-purpose AI assistant for the desktop (Linux, macOS, Windows): chats and projects,
-several agents running at the same time, approval cards, economical brainstorming before execution, voice input,
-honest usage figures and local-model monitoring. It runs on its own or inside a host application
-(SPM Studio embeds it as a dockable panel).
+Your AI agents on your own engine: Claude Code, Codex, Pi, cloud APIs and local models, with chats and projects,
+several agents at the same time, approval cards, economical brainstorming, skills, a git worktree per chat, voice
+input, honest usage figures, a calendar, a to-do list and e-mail where nothing is ever sent without your click.
+One interface everywhere: the Agent Hub app, a browser, the iPhone (installable web app) and SPM Studio's docked
+panel. Linux, macOS, Windows.
 
-**Private repository.** `Agent-Hub` is a technical name, not a product brand.
+## Three ways to use it
+
+![The three modes side by side](docs/img/modes.svg)
+
+1. **Direct** — chat with a cloud API or a local model. Simple setup, no agent tools.
+2. **Local agent** — the full setup on your PC: Pi, Claude Code and Codex, cloud and local models, routing,
+   approvals, skills, worktrees.
+3. **Remote agent** — exactly the same, with the engine on your home server or a VPS; your PC and your iPhone are
+   only windows to it.
+
+## Server mode
+
+![How the server setup fits together](docs/img/server-overview.svg)
+
+The engine runs on the server: the agents, your chats and your skills live there, and the server talks to the
+cloud AIs with your own accounts. Closing your PC changes nothing: runs continue on the server, and you can follow
+them and approve from the iPhone. Nothing is exposed to the internet: the engine listens only on the server itself,
+and your devices reach it through Tailscale, a private network that only your own paired devices can join.
+
+Step by step (home server or VPS, Docker or not): [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — the same guide is in
+the app (Settings › Mode & server), with a *Test connection* button.
 
 ## What it does
 
 | | |
 |---|---|
-| Chats & projects | New / rename / pin / archive / delete / search / export; projects with working folder, instructions and memory notes; new chats proposed to the matching project |
-| Several agents at once | One panel per chat, single / side-by-side / grid layouts, live tab status (working, waiting for you, ready, error, queued) |
-| Backends | Pi (your own, or one set up by the host, with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, custom OpenAI-compatible endpoints — see [docs/PROVIDERS.md](docs/PROVIDERS.md) |
-| Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency (a Pro/Plus subscription runs one long job at a time by default); busy model → ask / switch / queue |
-| Permissions | Allowed folders, everywhere, or full access; otherwise Allow / Always allow / Deny cards (Claude Code permission-prompt MCP tool, Pi approval gate, Codex sandbox). Anything that would leave the computer on your behalf always asks, also with full access |
-| Brainstorming | Lightbulb button in the message box: economical model, **execution blocked by the engine**, running specification, budget, *Generate final prompt*, *Start execution* after approval |
-| Voice | Click the microphone (or hold F11): offline Vosk in English / French / German, optional cloud transcription with consent; text is inserted for editing, never sent automatically |
-| Usage | One ring per cloud account in the provider's colour: share of the limit window and reset time as reported by the provider (Claude Code, Codex, API headers), otherwise *not available from provider*; tokens and cost observed in Agent Hub |
-| Local monitoring | Tokens/s and time to first token from Ollama, GPU / VRAM / temperature / power (NVIDIA, AMD on Linux), CPU, RAM — measured or absent |
-| Calendar | Day / week / month / schedule, drag to create / move / resize, recurrence with exceptions, time zones, reminders, .ics import / export, subscriptions, optional Google / Microsoft / iCloud sync |
-| To-do | Lists, tags, priority, deadlines, repeat, subtasks, links, smart views, quick add in plain language; dated tasks appear in the calendar (linked both ways) |
-| E-mail | IMAP / SMTP or OAuth with your own client id; the assistant reads and drafts; **every message waits in the outbox for your Send click** — see [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
+| Chats & projects | New / rename / pin / archive / delete / search / export; projects with a working folder and instructions; new chats proposed to the matching project |
+| Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
+| Backends | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
+| Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency; busy model → ask / switch / queue |
+| Approvals | Allowed folders or full access; otherwise Allow / Always allow / Deny cards, answerable from any paired device. Anything that would leave on your behalf (e-mail, push, upload, post) always asks, also with full access |
+| Worktrees | A chat that changes a git repository works in its own worktree and branch; *Review changes* shows the diff and the local CI result; Merge only when green, or Open PR / Keep working / Discard |
+| Skills | One library in the open Agent Skills format for Claude Code, Codex and Pi (and matching instructions for chat models); add from a folder, a .zip / .skill file, a GitHub URL or by asking in a chat — always after an approval card that lists the files, pinned to the approved content |
+| Brainstorming | Economical model, execution blocked by the engine, running specification, budget, *Generate final prompt*, *Start execution* |
+| Voice | Hold F11 or press the microphone, also on the iPhone; offline (Vosk, en / fr / de) or a cloud service you allowed |
+| Usage | One ring per account: share of the limit window and reset time only as reported by the provider, otherwise "limit n/a" |
+| Calendar | Day / week / month / schedule, several calendars, recurrence, reminders (also as iPhone notifications), .ics, subscriptions, Google / Microsoft / iCloud sync |
+| To-do | Lists, tags, priority, deadlines, subtasks, smart views, quick add in plain language; dated tasks in the calendar |
+| E-mail | IMAP / SMTP or OAuth; the assistant reads and drafts; **every message waits in the outbox for your Send click** — [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
 | Keyboard | Everything (F1 lists the shortcuts) |
 
-## Install (standalone, no SPM Studio needed)
+## Install
 
-See [docs/INSTALL.md](docs/INSTALL.md). Short version (Linux / macOS):
+Desktop (the app window, with the engine inside):
 
 ```bash
-python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "agent-hub[all] @ file://$PWD/agent_hub-0.2.1-py3-none-any.whl"
-~/.local/share/agent-hub-venv/bin/agent-hub
+pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.0/agent_hub-0.4.0-py3-none-any.whl
+agent-hub install-desktop      # applications-menu entry and icon (Linux)
+agent-hub
 ```
+
+Server: `install.sh` (systemd service, its own user and venv) or `docker-compose.yml`, both on the releases page.
+Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Documentation
 
-* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, views, host contract, storage, single owner
+* [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — home server or VPS with Tailscale, pairing the PC and the iPhone
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, clients, events, security, storage, the web stack
+* [docs/API.md](docs/API.md) — the engine API (`/api/v1`, WebSocket events)
+* [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
 * [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Agent Hub (pinned version + hash)
-* [docs/PROVIDERS.md](docs/PROVIDERS.md) — capability matrix
-* [docs/INSTALL.md](docs/INSTALL.md) — install, update, uninstall, rollback
-* [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — future remote / iPhone / e-mail design (not implemented)
+* [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/INSTALL.md](docs/INSTALL.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Development
 
-CI runs on your computer (GitHub Actions minutes are not used): `python tools/ci_local.py` runs the same steps as
-`.github/workflows/ci.yml`; `python tools/install_hooks.py` makes every `git push` run it first and stop when it is red.
-
 ```bash
-python -m pip install -e ".[test]" numpy
+python -m pip install -e ".[test,server]" numpy && python -m playwright install chromium
+python tools/build_web.py           # icons, dist/ for the wheel, offline / emoji checks
 QT_QPA_PLATFORM=offscreen python -m pytest -q
-python tools/build_dist.py          # wheel + pin file (version, commit, wheel and tree SHA-256)
+python tools/privacy_scan.py        # no personal data in the repository (also a pre-push check)
+python tools/screenshots.py         # interface screenshots with sample data
+python tools/build_dist.py          # wheel, pin file, install.sh, docker-compose.yml, SHA256SUMS.txt
 ```
 
-MIT licence. Author: maxlpld.
+MIT licence.

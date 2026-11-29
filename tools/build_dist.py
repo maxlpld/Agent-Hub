@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / 'src' / 'agent_hub'
 SKIP = ('__pycache__', '.pyc')
+BUILT = ('web/dist',)            # built at release time from web/src: not part of the vendored tree
 
 
 def tree_sha256(folder: Path) -> str:
@@ -27,6 +28,8 @@ def tree_sha256(folder: Path) -> str:
         if p.is_dir() or any(s in str(p) for s in SKIP):
             continue
         rel = p.relative_to(folder).as_posix()
+        if rel.startswith(BUILT):
+            continue
         data = p.read_bytes()
         if p.suffix in ('.py', '.ts', '.svg', '.json', '.md', '.txt'):
             data = data.replace(b'\r\n', b'\n')         # same hash for a Windows (CRLF) checkout
@@ -55,6 +58,13 @@ def main() -> int:
            'wheel': wheel.name, 'wheel_sha256': hashlib.sha256(wheel.read_bytes()).hexdigest(),
            'tree_sha256': tree_sha256(PKG)}
     (dist / 'agent_hub.pin.json').write_text(json.dumps(pin, indent=1) + '\n', encoding='utf8')
+    for name in ('install.sh', 'docker-compose.yml'):                 # server files, version filled in
+        text = (ROOT / 'packaging' / name).read_text(encoding='utf8').replace('@VERSION@', __version__)
+        (dist / name).write_text(text, encoding='utf8')
+    (dist / 'install.sh').chmod(0o755)
+    assets = sorted(p for p in dist.iterdir() if p.is_file() and p.name != 'SHA256SUMS.txt')
+    (dist / 'SHA256SUMS.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
+                                                 for p in assets), encoding='utf8')
     print(json.dumps(pin, indent=1))
     return 0
 

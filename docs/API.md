@@ -1,0 +1,141 @@
+# Agent Hub engine API (v1)
+
+Base: the engine's address (`http://127.0.0.1:<port>` locally, `https://<server>.<tailnet>.ts.net` through
+Tailscale Serve). JSON in and out unless stated. Every route needs `Authorization: Bearer <device token>`
+except `GET /api/v1/hello` and `POST /api/v1/pair`. Routes marked *(engine computer)* accept only the engine
+computer's own device token. Errors: `{"error": "…"}` with 400 (bad input), 401 (no / wrong token), 403
+(refused — e.g. a changed message, a red CI, another device), 404, 409 (state conflict — e.g. a card already
+answered), 421 (unknown host name), 504.
+
+`tests/test_engine_api.py` checks that every route of the engine is listed here.
+
+## Pairing and devices
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/hello` | name, version, API version, host contract, epoch, push availability (no token) |
+| POST | `/api/v1/pair` | `{code, name}` → `{token, device}`; one-time code, rate limited (no token) |
+| GET | `/api/v1/me` | this device |
+| GET | `/api/v1/devices` | paired devices (name, kind, created, last seen — never the token) |
+| POST | `/api/v1/devices/pairing` | *(engine computer)* `{name?, base?}` → `{code, seconds, link, qr}` (QR as SVG) |
+| PATCH | `/api/v1/devices/{id}` | *(engine computer)* rename |
+| DELETE | `/api/v1/devices/{id}` | *(engine computer)* revoke (open streams of that device close) |
+
+## Live state
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/state` | `{epoch, seq, overall, runs: {chat: snapshot}, queue, interrupted, version, mode}` |
+| GET | `/api/v1/events?since=&epoch=&wait=` | long-poll fallback: events after `since` (`resync` true when some were lost) |
+| GET (WebSocket) | `/api/v1/stream` | first message `{"type":"auth","token":…,"since":n,"epoch":e}`; then `hello` and every event |
+
+Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (text), `run.info`, `run.model`,
+`run.activity`, `run.finished`, `run.final_prompt`, `chat.message`, `chats.changed`, `approval.asked` (card),
+`approval.answered` (id, choice, device), `route.asked` / `route.answered`, `budget.asked` / `budget.answered`,
+`tool.approval` / `tool.answered`, `tool.card`, `move.suggested`, `skill.approval` / `skill.answered`,
+`skills.changed`, `worktree.changed`, `worktree.review`, `organizer.changed`, `outbox.sent`, `admin.found`,
+`settings.changed`, `backends.changed`, `usage.changed`, `limits.changed`, `local.stats`, `devices.changed`,
+`notify` (kind, title, text), `overall`.
+
+## Projects and chats
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/projects` | projects |
+| POST | `/api/v1/projects` | `{name, instructions?, folder?}` |
+| PATCH | `/api/v1/projects/{id}` | name, instructions, folder, colour, icon, pinned, archived, order |
+| DELETE | `/api/v1/projects/{id}` | `?delete_chats` |
+| GET | `/api/v1/chats` | `?project=&q=&archived=1|all` |
+| POST | `/api/v1/chats` | `{project?, backend?, title?, mode?: "brainstorm"}` |
+| GET | `/api/v1/chats/{id}` | the chat with its messages and the run snapshot |
+| PATCH | `/api/v1/chats/{id}` | title, project, pinned, archived, backend, mode, budget |
+| DELETE | `/api/v1/chats/{id}` | (stop it first) |
+| POST | `/api/v1/chats/{id}/send` | `{text, backend?, attachments?: [{name, text}]}` |
+| POST | `/api/v1/chats/{id}/stop` · `/regenerate` · `/resume` · `/edit-last` · `/final-prompt` | |
+| POST | `/api/v1/chats/{id}/execute` | `{prompt, backend?}` → the new linked chat (brainstorming → execution) |
+| POST | `/api/v1/chats/{id}/approval` | `{card, choice: allow|always|deny}` (outbound: "always" counts as allow once) |
+| POST | `/api/v1/chats/{id}/route` | `{card, choice: alternative|queue|anyway}` |
+| POST | `/api/v1/chats/{id}/budget` | `{card, choice: continue|stop}` |
+| POST | `/api/v1/chats/{id}/tool` | `{card, allow}` (a change to the user's own event / to-do) |
+| POST | `/api/v1/chats/{id}/move` | `{project}` |
+| GET | `/api/v1/chats/{id}/worktree` | the chat's worktree (repo, path, branch, base, state, last CI) |
+| POST | `/api/v1/chats/{id}/worktree/{action}` | `review` (commit, merge base, CI → card) · `merge` (green only) · `pr` · `keep` · `discard` · `venv` |
+| GET | `/api/v1/worktrees` | every chat worktree |
+
+## Models, usage, settings
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/backends` | models and agents found on the engine computer |
+| POST | `/api/v1/backends/refresh` | detect again |
+| GET | `/api/v1/usage` | observed usage and provider-reported limits (`null` = nothing reported) |
+| GET | `/api/v1/settings` | every setting (no secrets) |
+| PUT | `/api/v1/settings` | change settings (keys with key / token / secret / password are refused) |
+| GET | `/api/v1/providers` | provider catalogue and direct connections (`has_key`, never the key) |
+| POST | `/api/v1/providers` | `{provider, model, label?, base?, api_key?}` (the key goes to the keyring / vault) |
+| DELETE | `/api/v1/providers/{id}` | |
+
+## Skills and tool servers
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/skills` | installed skills, waiting approval cards, agent skill folders, MCP servers |
+| POST | `/api/v1/skills/prepare` | `{source}` (folder, .zip / .skill path, GitHub or git URL) or a .zip body → approval card |
+| POST | `/api/v1/skills/approve` | `{id, hash}` — installs exactly the content that was shown |
+| POST | `/api/v1/skills/reject` | `{id}` |
+| PATCH | `/api/v1/skills/{name}` | `{enabled}` |
+| DELETE | `/api/v1/skills/{name}` | uninstall |
+| POST | `/api/v1/skills/{name}/update` | fetch again; a change returns a new approval card |
+
+## Calendar, to-do, e-mail
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/calendar/calendars` | |
+| POST | `/api/v1/calendar/calendars` | `{name, color?}` |
+| PATCH | `/api/v1/calendar/calendars/{id}` | name, colour, visible, order |
+| POST | `/api/v1/calendar/subscriptions` | `{url, name?}` (read-only iCal / webcal) |
+| GET | `/api/v1/calendar/events` | `?start=&end=` → occurrences |
+| POST | `/api/v1/calendar/events` | event fields (title, start, end, all_day, calendar, rrule, reminders, location, description) |
+| PATCH | `/api/v1/calendar/events/{id}` | fields + `instance`, `scope: this|following|all` |
+| DELETE | `/api/v1/calendar/events/{id}` | `?instance=&scope=this` |
+| GET | `/api/v1/calendar/search` | `?q=` |
+| GET | `/api/v1/calendar/ics` | export (`text/calendar`), `?calendar=` |
+| POST | `/api/v1/calendar/ics` | import (`text/calendar` body), `?name=` |
+| GET | `/api/v1/todo/lists` | lists, counts, tags |
+| POST | `/api/v1/todo/lists` | `{name, color?, icon?}` |
+| GET | `/api/v1/todo/tasks` | `?view=today|upcoming|overdue|completed|open|list:<id>&q=&tag=&sort=` |
+| POST | `/api/v1/todo/tasks` | task fields |
+| POST | `/api/v1/todo/quick` | `{text, list?}` natural-language quick add |
+| PATCH | `/api/v1/todo/tasks/{id}` | fields, or `{done}`, or `{subtask, subtask_done}` |
+| DELETE | `/api/v1/todo/tasks/{id}` | |
+| GET | `/api/v1/mail/accounts` | (no passwords) |
+| GET | `/api/v1/mail/messages` | `?account=&folder=&q=&cached=0|1` |
+| GET | `/api/v1/outbox` | waiting items with their digest |
+| POST | `/api/v1/outbox/{id}/send` | `{digest}` of the message shown on the card — the only way anything is sent |
+| PATCH | `/api/v1/outbox/{id}` | edit (the digest changes: review again) |
+| DELETE | `/api/v1/outbox/{id}` | discard |
+| GET | `/api/v1/reminders/summary` | missed / upcoming / overdue counts at start |
+
+## Notifications and voice
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/push/key` | the engine's VAPID public key |
+| POST | `/api/v1/push/subscribe` | `{subscription, kinds?}` for this device |
+| DELETE | `/api/v1/push/subscribe` | this device |
+| POST | `/api/v1/push/test` | |
+| GET | `/api/v1/voice/status` | offline engine and model present, language, cloud consent |
+| POST | `/api/v1/voice/transcribe` | body: 16-bit mono PCM (`?rate=16000`) or WAV → `{text}` |
+
+## Moving a setup, profiles, diagnostics, service
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/export` | .zip of chats, projects, settings, skills, calendar, to-do — no secrets, no machine identity |
+| POST | `/api/v1/import` | *(engine computer)* the .zip; existing chats / projects are kept |
+| GET | `/api/v1/profile` | shareable profile (routing, skill list, project templates), personal values stripped |
+| POST | `/api/v1/profile` | apply a profile |
+| GET | `/api/v1/diagnose` | checks: engine, local-only, Tailscale, Serve, Funnel off, names, agents, push |
+| GET | `/api/v1/service` | background service installed? |
+| POST | `/api/v1/service` | *(engine computer)* `{enable}` |

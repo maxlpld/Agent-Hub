@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.4.0 — your own engine: app, browser, iPhone, server
+
+- **One engine for every window.** Agent Hub now runs as an engine that the app window, SPM Studio's panel, a
+  browser and the iPhone all show at the same time, with the same live chats, replies and approval cards. Runs
+  belong to the engine: closing every window never stops them, and after a restart a cut-off reply is marked
+  *interrupted* with a Resume button.
+- **New web interface**, the same everywhere (app window, SPM Studio panel, browser, iPhone), in the familiar line
+  icons, light and dark, fully usable with the keyboard, working offline on this computer. The native interface
+  is kept and stays the default until the web interface covers every feature (Settings › General › Interface).
+- **iPhone**: add the page to the home screen and it opens like an app; notifications for approval cards,
+  finished replies, calendar reminders and to-do deadlines; approve from the phone; voice input with the phone's
+  microphone.
+- **Three modes**, chosen at first start: Direct (a cloud API or a local model), Local agent (everything on your PC)
+  and Remote agent (the same on your home server or a VPS). The server guide in the app explains every step, with
+  a *Test connection* button; "Move my setup to a server" exports chats, projects and settings without any secret.
+- **Server mode**: `agent-hub serve`, an installer for Linux servers (`install.sh`) and a Docker Compose file. The
+  engine listens on the machine itself only; your devices reach it through Tailscale. Every device is paired once
+  with a code or a QR code and can be revoked.
+- **Keep running in the background** after closing the window (systemd, launchd or a Windows log-on task).
+- **Worktrees**: a chat that changes a git repository works in its own copy and branch, so several agents can work
+  on the same project at once. *Review changes* shows the diff and the local CI result; Merge is possible only
+  when CI is green; Open PR, Keep working and Discard are on the same card.
+- **Skills**: one library for Claude Code, Codex and Pi in the open Agent Skills format. Add a skill from a folder,
+  a .zip / .skill file, a GitHub address or by asking in a chat; an approval card lists the files and scripts
+  first, and the exact approved content is pinned (updates ask again). A GitHub address can also add a tool server
+  (disabled until you enable it) or clone a project into `~/github`.
+- **Shareable profile** (routing, skill list, project templates) with personal values removed automatically.
+- **Privacy scan** as a test and a check before every push: no home paths, addresses, tokens or private names.
+- Unchanged and still enforced in the engine: nothing is sent on your behalf (e-mail or anything else) without
+  your click, whichever device you use; usage limits only as reported by the provider.
+
 ## 0.3.1 — robustness
 
 - Delayed actions (banner hiding, stopping an agent, calendar scrolling, the event popup after a search) are tied
