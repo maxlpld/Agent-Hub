@@ -1,4 +1,4 @@
-# Local CI (~/github/tools/local-ci). Agent-Hub's GitHub workflows run only when started by hand (private repo).
+# Local CI (~/github/tools/local-ci): the steps of .github/workflows/ci.yml, run here before every push (public repo).
 [ci]
 python = "python3"
 install = ["pip install -e '.[test,server]' numpy setuptools wheel", "python -m playwright install chromium"]
@@ -10,7 +10,8 @@ test = [
 [env]
 QT_QPA_PLATFORM = "offscreen"
 
-# ~/github/tools/release: build and publish locally (wheel with the built web interface, server files, checksums).
+# Public since 0.4: releases are built by .github/workflows/release.yml from a tag. This section mirrors its build
+# steps for a local dry run (~/github/tools/release --dry-run refuses to publish a public repository).
 [release]
 build = ["rm -rf dist", "python tools/build_web.py", "python tools/build_dist.py", "python tools/privacy_scan.py dist/*.whl"]
 version = "python -c \"import re; print(re.search(r'__version__ = .(.+).', open('src/agent_hub/__init__.py').read()).group(1))\""
