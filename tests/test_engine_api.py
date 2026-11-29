@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture
 def hub(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path / 'home'))           # Path.home() on Windows
     (tmp_path / 'home').mkdir()
     from agent_hub.engine.runner import start
     handle = start(tmp_path / 'data', detect=False, ticker=False)
@@ -216,6 +217,7 @@ def test_reconnect_receives_what_was_missed(hub):
 
 def test_restart_restores_chats_and_interrupted_runs_resume(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path / 'home'))
     from agent_hub.engine.runner import start
     handle = start(tmp_path / 'data', detect=False, ticker=False)
     install_fake(handle.engine)

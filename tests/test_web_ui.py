@@ -12,8 +12,18 @@ import pytest
 from engine_helpers import Api, install_fake
 
 ROOT = Path(__file__).resolve().parents[1]
-REAL_HOME = os.environ.get('LOCAL_CI_REAL_HOME') or str(Path.home())
-os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(Path(REAL_HOME) / '.cache' / 'ms-playwright'))
+
+
+def _default_browsers() -> str:
+    """Playwright's own browser folder for this OS, fixed now — the fixtures change HOME afterwards."""
+    if sys.platform == 'win32':
+        return str(Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'ms-playwright')
+    if sys.platform == 'darwin':
+        return str(Path.home() / 'Library' / 'Caches' / 'ms-playwright')
+    return str(Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'ms-playwright')
+
+
+os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', _default_browsers())
 
 
 def _browser():
@@ -33,6 +43,7 @@ def _browser():
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path / 'home'))
     from agent_hub.engine.runner import start
     handle = start(tmp_path / 'data', detect=False, ticker=False)
     install_fake(handle.engine)

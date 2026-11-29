@@ -7,6 +7,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+# tests never read or write the system keyring (a CI keychain may block, and your secrets stay out of reach)
+os.environ['PYTHON_KEYRING_BACKEND'] = 'keyring.backends.fail.Keyring'
 
 
 @pytest.fixture(autouse=True)
