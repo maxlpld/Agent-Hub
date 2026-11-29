@@ -31,7 +31,8 @@ def tree_sha256(folder: Path) -> str:
         if rel.startswith(BUILT):
             continue
         data = p.read_bytes()
-        if p.suffix in ('.py', '.ts', '.svg', '.json', '.md', '.txt'):
+        if p.suffix in ('.py', '.ts', '.svg', '.json', '.md', '.txt', '.js', '.css', '.html', '.webmanifest', '.toml',
+                        '.yml', '.desktop', '.sh'):
             data = data.replace(b'\r\n', b'\n')         # same hash for a Windows (CRLF) checkout
         h.update(rel.encode() + b'\0' + data + b'\0')
     return h.hexdigest()
