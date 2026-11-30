@@ -286,6 +286,7 @@ class SectionsMixin:
                  'npm install -g @openai/codex, then run codex login.'))
         for title, what, state, install in rows:
             box = QGroupBox(title)
+            box.setObjectName('hubSection')
             b = QVBoxLayout(box)
             b.addWidget(QLabel(what))
             b.addWidget(status_line('not installed' not in state, state))
@@ -370,8 +371,18 @@ class SectionsMixin:
                                 here / 'src' / 'img' / 'server-overview.svg') if p.exists()), None)
         if svg is not None:
             try:
+                import re
+                from PySide6.QtCore import QByteArray
                 from PySide6.QtSvgWidgets import QSvgWidget
-                pic = QSvgWidget(str(svg))
+                from . import theme
+                t = theme.tokens()
+                text = svg.read_text(encoding='utf8')
+                # Qt's SVG renderer knows no CSS variables or media queries: the theme's colours are written in
+                text = re.sub(r'@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}', '', text)
+                text = re.sub(r'var\(--([a-z-]+),\s*(#[0-9A-Fa-f]{3,8})\)',
+                              lambda m: str(t.get(m.group(1).replace('-', '_')) or m.group(2)), text)
+                pic = QSvgWidget()
+                pic.load(QByteArray(text.encode('utf8')))
                 ratio = pic.renderer().defaultSize()
                 pic.setMinimumHeight(220)
                 pic.setMaximumHeight(int(560 * ratio.height() / max(1, ratio.width())) + 40)

@@ -227,8 +227,8 @@ class HubWidget(QWidget):
         self.layout_button = icon_button('layout-' + (self.mode if self.mode in ('single', 'columns', 'grid')
                                                       else 'single'),
                                          'Layout: click to cycle one chat → side by side → grid (Ctrl+\\); '
-                                         'the arrow opens the menu')
-        self.layout_button.setPopupMode(self.layout_button.ToolButtonPopupMode.MenuButtonPopup)
+                                         'hold or right-click for the menu')
+        self.layout_button.setPopupMode(self.layout_button.ToolButtonPopupMode.DelayedPopup)
         layout_menu = _QMenu(self.layout_button)
         self.layout_actions = {}
         for mode, label in (('single', 'One chat at a time'), ('columns', 'Side by side'), ('grid', 'Grid')):
@@ -237,6 +237,9 @@ class HubWidget(QWidget):
             self.layout_actions[mode] = act
         self.layout_button.setMenu(layout_menu)
         self.layout_button.clicked.connect(self.cycle_mode)
+        self.layout_button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.layout_button.customContextMenuRequested.connect(
+            lambda pos: layout_menu.exec(self.layout_button.mapToGlobal(pos)))
         row.addWidget(self.layout_button)
         self.secondary.append(self.layout_button)
         self.layout_buttons = {}                  # (0.4: three buttons; one cycling button since 0.5)

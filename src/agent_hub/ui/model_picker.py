@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePo
 
 from . import theme
 
-KIND_ICONS = {'auto': 'sparkle', 'pi': 'ai', 'claude-code': 'code', 'codex': 'code', 'ollama': 'laptop',
+KIND_ICONS = {'auto': 'compare', 'pi': 'ai', 'claude-code': 'code', 'codex': 'code', 'ollama': 'laptop',
               'api': 'cloud', 'local': 'laptop'}
 SECTION_TITLES = {'auto': '', 'agents': 'Agents', 'cloud': 'Cloud models', 'local': 'Local models',
                   'other': 'Other'}

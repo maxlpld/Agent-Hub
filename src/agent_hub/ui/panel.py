@@ -297,7 +297,7 @@ class ChatPanel(QFrame):
         model.blockSignals(True)
         model.clear()
         model.add('Auto', 'auto', short='Auto', tip='Chosen by task size, routing profile and free capacity',
-                  section='auto', icon='sparkle')
+                  section='auto', icon='compare')
         order = {'agents': 0, 'cloud': 1, 'local': 2}
         backends = [scheduler.describe(dict(b)) for b in self.core.backends]
         for b in sorted(backends, key=lambda b: order.get(b['section'], 3)):

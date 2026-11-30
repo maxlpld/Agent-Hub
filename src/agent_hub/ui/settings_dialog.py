@@ -140,6 +140,8 @@ class SettingsDialog(SectionsMixin, QDialog):
         self.extra_pages = []                    # (title, widget, save(conf) | None)
         self.setWindowTitle('Agent Hub settings')
         self.setObjectName('hubSettings')
+        from . import theme
+        self.setStyleSheet(theme.stylesheet() + theme.settings_stylesheet())
         self.resize(980, 700)
         root = QHBoxLayout(self)
         root.setSpacing(14)
@@ -390,12 +392,10 @@ class SettingsDialog(SectionsMixin, QDialog):
 
     # ---------------------------------------------------------------- appearance
     def _appearance(self):
+        from .settings_sections import action_row
         page = QWidget()
         v = QVBoxLayout(page)
-        if self.host.name != 'standalone':
-            v.addWidget(_hint(f'Inside {html.escape(self.host.label)} the hub follows its active theme and Theme '
-                              'Studio profiles live (chats keep running when the theme changes).'))
-        form = QFormLayout()
+        v.setContentsMargins(0, 0, 0, 0)
         self.theme = QComboBox()
         self.theme.addItem('Light', 'light')
         self.theme.addItem('Dark', 'dark')
@@ -403,24 +403,28 @@ class SettingsDialog(SectionsMixin, QDialog):
         if cur not in ('light', 'dark'):
             self.theme.addItem(Path(cur).name, cur)
         self.theme.setCurrentIndex(max(0, self.theme.findData(cur)))
-        imp = QPushButton('Import a theme file (SPM Studio / Theme Studio JSON)…')
+        inside = (f'Inside {self.host.label} Agent Hub follows its theme live. ' if self.host.name != 'standalone'
+                  else '')
+        action_row(v, 'Theme', inside + 'Light, dark or an imported theme file for the standalone window.', self.theme)
+        files = QWidget()
+        fl = QHBoxLayout(files)
+        fl.setContentsMargins(0, 0, 0, 0)
+        imp = QPushButton('Import…')
+        imp.setToolTip('Import a theme file (SPM Studio / Theme Studio JSON). Themes use semantic tokens (background, '
+                       'surface, foreground, accent, muted, sidebar, input, border, selection, warning, danger, '
+                       'success, radius, font_family, font_size, and hub_* tokens); missing tokens get defaults.')
         imp.clicked.connect(self._import_theme)
-        exp = QPushButton('Export the current theme…')
+        exp = QPushButton('Export…')
+        exp.setToolTip('Export the current theme as a JSON file.')
         exp.clicked.connect(self._export_theme)
-        form.addRow('Standalone theme', self.theme)
-        form.addRow('', imp)
-        form.addRow('', exp)
+        fl.addWidget(imp)
+        fl.addWidget(exp)
+        action_row(v, 'Theme files', 'SPM Studio / Theme Studio JSON files.', files)
         self.scale = QSpinBox()
         self.scale.setRange(70, 200)
         self.scale.setSuffix(' %')
         self.scale.setValue(self.conf['font_scale'])
-        form.addRow('Text size', self.scale)
-        v.addLayout(form)
-        v.addWidget(_hint('Themes use semantic tokens (background, surface, foreground, accent, muted, sidebar, '
-                          'input, border, selection, warning, danger, success, radius, font_family, font_size, and '
-                          'hub_* tokens such as hub_user_bubble, hub_code_bg, hub_status_running, hub_graph_1). '
-                          'Older themes get defaults for missing tokens.'))
-        v.addStretch(1)
+        action_row(v, 'Text size', 'Size of the text in Agent Hub.', self.scale)
         return page
 
     def _import_theme(self):

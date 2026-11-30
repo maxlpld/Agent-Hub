@@ -290,7 +290,7 @@ class UsagePopover(QFrame):
         cost = [r['cost_usd_week'] for r in summary if r['cost_usd_week'] is not None]
         estimated = any(r['estimated'] for r in summary)
         models = sorted({m for r in summary for m in r['models']})
-        rows.append('<hr>')
+        rows.append('')
         rows.append(f"<b>Observed in Agent Hub</b> (this computer, including Pi's use of this account)"
                     f"{' — partly estimated from text length' if estimated else ''}")
         rows.append(f"Last 5 h: {human(tokens5)} tokens, {turns5} replies · last 7 days: {human(tokensw)} tokens")

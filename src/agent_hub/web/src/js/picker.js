@@ -4,7 +4,7 @@
 import { h, icon, popover } from './ui.js';
 import { providerColor } from './usage.js';
 
-const KIND_ICONS = { auto: 'sparkle', pi: 'ai', 'claude-code': 'code', codex: 'code', ollama: 'laptop', api: 'cloud', fake: 'ai' };
+const KIND_ICONS = { auto: 'compare', pi: 'ai', 'claude-code': 'code', codex: 'code', ollama: 'laptop', api: 'cloud', fake: 'ai' };
 const SECTIONS = [['auto', ''], ['agents', 'Agents'], ['cloud', 'Cloud models'], ['local', 'Local models'], ['other', 'Other']];
 
 function describe(b) {
@@ -29,7 +29,7 @@ export class ModelPicker {
   set value(v) { this.current = v || 'auto'; this.render(); }
 
   set(backends, current) {
-    this.items = [{ key: 'auto', label: 'Auto', short: 'Auto', section: 'auto', icon: 'sparkle', color: '',
+    this.items = [{ key: 'auto', label: 'Auto', short: 'Auto', section: 'auto', icon: 'compare', color: '',
       tip: 'Chosen by task size, routing profile and free capacity', model: '' }]
       .concat(backends.map(describe));
     const order = { auto: 0, agents: 1, cloud: 2, local: 3, other: 4 };

@@ -56,11 +56,22 @@ class EngineLink:
         if self.remote:
             self.url = self.remote
             return self
-        from .engine.runner import connect_local, start_embedded
-        found = connect_local()
-        if found:
-            self.url, self.token = found['url'], found['token']
+        from .engine.runner import open_shared, start_embedded
+        shared = open_shared()                       # one engine per data folder: connect when one runs
+        if shared['mode'] == 'incompatible':
+            raise RuntimeError(shared['message'])
+        if shared['mode'] == 'connect':
+            self.url, self.token = shared['url'], shared['token']
             return self
+        from .engine.lock import owner
+        from .engine.runner import data_root
+        if owner(data_root()):                       # a native window owns the folder: ask it to hand it over
+            import time
+            from .instance import InstanceGuard
+            if InstanceGuard(data_root()).request_handoff():
+                end = time.time() + 10
+                while owner(data_root()) and time.time() < end:
+                    time.sleep(0.1)
         self.handle = start_embedded()
         self.dispatcher = _UiDispatcher()               # host hooks (handle_reply, assistant_state) on the GUI thread
         self.handle.engine.ui = self.dispatcher.run.emit
@@ -243,6 +254,7 @@ class Bridge(QObject):
 class HubWebView(QWidget):
     """The web interface in a widget. ``link`` decides where it comes from."""
     toggleDockRequested = Signal()
+    handedOff = Signal()                 # our engine gave the data folder to a newer Agent Hub: reconnect to it
 
     def __init__(self, link: EngineLink, parent=None, theme=None):
         super().__init__(parent)
@@ -250,6 +262,8 @@ class HubWebView(QWidget):
         from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
         from PySide6.QtWebEngineWidgets import QWebEngineView
         self.link = link
+        self.handedOff.connect(self._after_handoff)
+        self._watch_handoff()
         self._theme = theme
         self.page_ready = False
         self.pending_asks = []
@@ -310,6 +324,28 @@ class HubWebView(QWidget):
     def reconnect(self, remote: str):
         self.link.close()
         self.link = EngineLink(remote).open()
+        self._watch_handoff()
+        self.load()
+
+    def _watch_handoff(self):
+        handle = getattr(self.link, 'handle', None)
+        if handle is not None:
+            handle.on_handoff.append(self.handedOff.emit)     # from the engine's thread: queued to the GUI
+
+    def _after_handoff(self, tries: int = 0):
+        """Find the newer engine that took the data folder and show its pages (same chats, settings, skills)."""
+        from .engine.runner import connect_local
+        found = connect_local()
+        if found is None and tries < 40:
+            QTimer.singleShot(250, self, lambda: self._after_handoff(tries + 1))
+            return
+        self.link.handle = None
+        self.link = EngineLink(self.link.remote)
+        if found is not None:
+            self.link.url, self.link.token = found['url'], found['token']
+        else:
+            self.link.open()
+            self._watch_handoff()
         self.load()
 
     def theme_tokens(self) -> dict:

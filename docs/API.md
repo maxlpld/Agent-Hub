@@ -73,6 +73,7 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | GET | `/api/v1/accounts` | sign-in states of Claude Code, Codex and Pi (names and states only, never a secret) and one plain line each |
 | POST | `/api/v1/accounts/refresh` | look again for agents, sign-ins and local models, and refresh the usage rings |
 | GET | `/api/v1/updates/check` | the latest Agent Hub release: version, newer, changelog, wheel and checksum file |
+| POST | `/api/v1/engine/handoff` | this computer only: a newer Agent Hub asks for the data folder; accepted only when no agent is working (the windows reconnect to the newer engine) |
 | POST | `/api/v1/updates/install` | this computer only: download the wheel, verify its SHA-256, install it (pipx / pip) |
 | GET | `/api/v1/badges` | sidebar badges: `calendar` (events left today), `todo` (due today or overdue), `mail` (unread + drafts waiting) |
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |

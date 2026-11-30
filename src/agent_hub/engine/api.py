@@ -76,6 +76,7 @@ class Api:
         r('POST', '/api/v1/accounts/refresh', self.refresh_accounts)
         r('GET', '/api/v1/updates/check', self.updates_check)
         r('POST', '/api/v1/updates/install', self.updates_install, local=True)
+        r('POST', '/api/v1/engine/handoff', self.engine_handoff, local=True)
         r('PUT', '/api/v1/settings', self.put_settings)
         r('GET', '/api/v1/providers', self.providers)
         r('POST', '/api/v1/providers', self.add_provider)
@@ -486,6 +487,16 @@ class Api:
                     pass
         self.engine.loop.call_soon(lambda: self.engine.events.publish('limits.changed'))
         return self.accounts(q)
+
+    def engine_handoff(self, q):
+        """A newer Agent Hub on this computer asks for the data folder. Only when nothing runs; else it connects."""
+        busy = self.call(lambda: [r.chat_id for r in self.engine.runs.values() if r.busy or r.state == 'queued'])
+        handle = getattr(self.engine, 'handle', None)
+        if busy or handle is None:
+            return {'ok': False, 'reason': 'agents are working' if busy else 'this engine cannot hand over'}
+        self.engine.events.publish('engine.handoff')
+        handle.handoff()
+        return {'ok': True}
 
     def updates_check(self, q):
         from .. import updates
