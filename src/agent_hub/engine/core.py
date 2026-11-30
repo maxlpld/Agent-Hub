@@ -23,7 +23,7 @@ from .. import settings as hubsettings
 from ..agents.security import atomic_json
 from ..host import current as current_host
 from ..textsafe import merge_final, plain
-from .. import mentions
+from .. import mentions, usage_refresh
 from ..limits import Limits, from_claude, from_codex, from_headers
 from ..store import Store
 from ..usage import Ledger
@@ -518,7 +518,8 @@ class Run(Owner):
             self.publish('chat.message', message=message)
         try:
             self.engine.ledger.record(chat=self.chat_id, project=(chat or {}).get('project', ''), backend=key,
-                                      group=meta['group'], account=meta['account'],
+                                      group=usage_refresh.account_group(self.backend_info, meta['actual_model']),
+                                      account=meta['account'],
                                       model=meta['actual_model'] or meta['model'], usage=meta.get('usage'),
                                       prompt_text=self.turn.get('prompt', ''), reply_text=text,
                                       duration_s=meta['duration_s'], mode=meta['mode'], stats=meta.get('stats'))
@@ -791,6 +792,7 @@ class Engine:
             self._restore_runs()
             if detect:
                 self.refresh_backends()
+                self.auto_refresh_usage()
         self.loop.run_sync(init)
 
     def call(self, fn, *args, timeout: float = 30.0):
@@ -866,6 +868,33 @@ class Engine:
             self.ai_conf = {}
         self.backends = scheduler.detect_backends(self.ai_conf) if self._detect else list(self.backends)
         self.events.publish('backends.changed')
+        if self._detect:
+            self._warm_accounts()
+
+    def _warm_accounts(self):
+        """Sign-in states (for the setup context and the rings of Pi's accounts), read in the background."""
+        import os
+        import threading
+        from .. import setup_info
+        if os.environ.get('AGENT_HUB_NO_AUTO_REFRESH'):
+            return
+        backends, conf = list(self.backends), dict(self.ai_conf)
+
+        def work():
+            try:
+                setup_info.accounts(backends, conf, refresh=True)
+                self.loop.call_soon(lambda: self.events.publish('backends.changed'))
+            except Exception:
+                pass
+        threading.Thread(target=work, name='accounts', daemon=True).start()
+
+    def auto_refresh_usage(self) -> list[str]:
+        """Rings older than 3 hours are refreshed in the background when Settings › Routing & usage allows it."""
+        try:
+            return usage_refresh.auto_refresh(self.conf, self.limits, list(self.backends), on_done=lambda:
+                                              self.loop.call_soon(lambda: self.events.publish('limits.changed')))
+        except Exception:
+            return []
 
     def refresh_github(self):
         from .. import github

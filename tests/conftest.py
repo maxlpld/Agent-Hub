@@ -9,6 +9,8 @@ sys.path.insert(0, str(ROOT / 'src'))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 # tests never read or write the system keyring (a CI keychain may block, and your secrets stay out of reach)
 os.environ['PYTHON_KEYRING_BACKEND'] = 'keyring.backends.fail.Keyring'
+# tests never send the automatic usage refresh request with a real Claude Code (tests call it explicitly)
+os.environ['AGENT_HUB_NO_AUTO_REFRESH'] = '1'
 
 
 @pytest.fixture(autouse=True)

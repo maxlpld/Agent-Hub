@@ -98,7 +98,43 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
     from .textsafe import plain
     for b in out:                                # labels may come from a host, Ollama or a user's connection
         b['label'] = plain(b['label'], 80) or LABELS.get(b['kind'], b['kind'])
+        describe(b)
     return out
+
+
+SECTIONS = (('agents', 'Agents'), ('cloud', 'Cloud models'), ('local', 'Local models'))
+
+
+def describe(b: dict) -> dict:
+    """Adds what the model picker shows: ``short`` (pill text), ``section`` and a one-line ``description``."""
+    kind, group = b.get('kind', ''), b.get('group', '')
+    if b.get('tools'):
+        section = 'agents'
+    else:
+        section = 'local' if group == 'local' else 'cloud'
+    if kind == 'pi':
+        short = 'Pi'
+        desc = (b.get('note') or 'routes each request to the accounts signed in to Pi') if b.get('managed') else \
+            'Agent with your own Pi setup; routes to the accounts signed in to Pi'
+    elif kind == 'claude-code':
+        short, desc = 'Claude Code', 'Agent; uses your Claude sign-in (subscription or key)'
+    elif kind == 'codex':
+        short, desc = 'Codex', 'Agent; uses your ChatGPT / OpenAI sign-in'
+    elif kind == 'ollama':
+        short = str(b.get('model') or b['label']).replace(':', ' ')
+        desc = 'Runs on this computer, free; chat only'
+    elif kind == 'api':
+        model = str(b.get('model') or '')
+        short = model.split('/')[-1][:28] or b['label']
+        desc = ('Runs on this computer; chat only' if group == 'local' else
+                f"{(b.get('connection') or {}).get('label') or b.get('provider', 'API')} key, billed per token; "
+                'chat only')
+    else:
+        short, desc = b['label'], b.get('note', '')
+    b.setdefault('short', short)
+    b.setdefault('section', section)
+    b.setdefault('description', desc)
+    return b
 
 
 def find(backends: list[dict], key: str) -> dict | None:

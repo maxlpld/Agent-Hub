@@ -80,6 +80,7 @@ DEFAULTS = {
     'todo_on_calendar': True,
     'mail_poll': True,                     # background checks only when an account is connected
     'usage_rings': True,                   # per-account usage indicators in the sidebar
+    'usage_auto_refresh': True,            # at start, refresh rings older than 3 h (one tiny Claude request)
     # ---- 0.4: one engine for every client (app window, SPM Studio panel, browser, iPhone)
     'mode': '',                            # '' (first run not done) · direct · local · remote
     'interface': 'native',                 # native (Qt widgets) · web (the engine's web interface)

@@ -21,7 +21,7 @@ from . import settings as hubsettings
 from .host import current as current_host
 from .store import Store
 from .textsafe import merge_final, plain
-from . import mentions
+from . import mentions, usage_refresh
 from .usage import Ledger, estimate_tokens
 from .limits import Limits, from_claude, from_codex, from_headers
 
@@ -769,7 +769,8 @@ class ChatRun(QObject):
             self.core.store.add_message(self.chat_id, 'note', 'Error: ' + self.error_text)
         try:
             self.core.ledger.record(chat=self.chat_id, project=(chat or {}).get('project', ''), backend=key,
-                                    group=meta['group'], account=meta['account'],
+                                    group=usage_refresh.account_group(self.backend_info, meta['actual_model']),
+                                    account=meta['account'],
                                     model=meta['actual_model'] or meta['model'], usage=meta.get('usage'),
                                     prompt_text=self.turn.get('prompt', ''), reply_text=text,
                                     duration_s=meta['duration_s'], mode=meta['mode'], stats=meta.get('stats'))
@@ -963,6 +964,11 @@ class ChatRun(QObject):
             pass
 
 
+class _Relay(QObject):
+    """Carries a result from a worker thread to the GUI thread (queued signal)."""
+    result = Signal(dict)
+
+
 # ====================================================================== the hub
 class HubCore(QObject):
     stateChanged = Signal(str, str)     # chat id, state
@@ -998,6 +1004,7 @@ class HubCore(QObject):
         self.approval_server.request.connect(self._mcp_request)
         self.stateChanged.connect(lambda *_: self._emit_overall())
         self.refresh_backends()
+        self.auto_refresh_usage()
 
     # ---- organizer (calendar, to-do, e-mail) — created on first use
     @property
@@ -1054,6 +1061,53 @@ class HubCore(QObject):
             self.ai_conf = {}
         self.backends = scheduler.detect_backends(self.ai_conf)
         self.backendsChanged.emit()
+        self._warm_accounts()
+
+    def _warm_accounts(self):
+        """Sign-in states (for the setup context and the rings of Pi's accounts), read in the background."""
+        import os
+        import threading
+        from . import setup_info
+        if os.environ.get('AGENT_HUB_NO_AUTO_REFRESH'):
+            return
+        relay = _Relay(self)
+        relay.result.connect(lambda _r: self.backendsChanged.emit())
+        self._relays = [r for r in getattr(self, '_relays', [])][-8:] + [relay]
+        backends, conf = list(self.backends), dict(self.ai_conf)
+
+        def work():
+            try:
+                setup_info.accounts(backends, conf, refresh=True)
+                relay.result.emit({})
+            except RuntimeError:
+                pass
+        threading.Thread(target=work, name='accounts', daemon=True).start()
+
+    def auto_refresh_usage(self) -> list[str]:
+        """Rings older than 3 hours are refreshed in the background when Settings › Routing & usage allows it."""
+        try:
+            return usage_refresh.auto_refresh(self.conf, self.limits, list(self.backends),
+                                              on_done=self.limitsChanged.emit)
+        except Exception:
+            return []
+
+    def refresh_usage(self, group: str, done=None):
+        """Refresh one ring in a background thread; ``done(result)`` is called on the GUI thread."""
+        import threading
+        backends = list(self.backends)
+        relay = _Relay(self)
+        if done:
+            relay.result.connect(done)
+        relay.result.connect(lambda _r: self.limitsChanged.emit())
+        self._relays = [r for r in getattr(self, '_relays', []) if r is not None] + [relay]
+
+        def work():
+            try:
+                result = usage_refresh.refresh(group, self.limits, backends)
+            except Exception as exc:
+                result = {'ok': False, 'reason': str(exc)[:200], 'observed': None}
+            relay.result.emit(result)
+        threading.Thread(target=work, name='usage-refresh', daemon=True).start()
 
     def refresh_github(self):
         from . import github

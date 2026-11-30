@@ -106,10 +106,7 @@ export function menu(anchor, items) {
       onclick: () => { m.remove(); it.onclick(); } }, it.icon ? icon(it.icon) : null, h('span', {}, it.label),
       it.hint ? h('kbd', {}, it.hint) : null)));
   document.body.append(m);
-  const r = anchor.getBoundingClientRect();
-  const w = m.offsetWidth, hgt = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
-  m.style.top = (r.bottom + hgt + 8 > innerHeight ? Math.max(8, r.top - hgt - 4) : r.bottom + 4) + 'px';
+  placeInView(m, anchor.getBoundingClientRect());
   const away = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', away, true); } };
   setTimeout(() => document.addEventListener('pointerdown', away, true));
   m.addEventListener('keydown', (e) => {
@@ -122,6 +119,42 @@ export function menu(anchor, items) {
   const first = m.querySelector('.menu-item');
   if (first) first.focus();
   return m;
+}
+
+// A popover anchored to an element: wraps its text, sizes to its content up to a sensible width, and is placed
+// (and kept) inside the window at any size and zoom. Closes on Escape or a click elsewhere.
+export function popover(anchor, content, opts = {}) {
+  document.querySelectorAll('.popover').forEach((p) => p.remove());
+  const box = h('div', { class: 'popover', role: opts.role || 'dialog', 'aria-label': opts.label || null, tabindex: '-1' }, content);
+  document.body.append(box);
+  const place = () => placeInView(box, anchor.getBoundingClientRect(), opts.above);
+  place();
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
+  if (ro) ro.observe(box);
+  const close = () => { box.remove(); if (ro) ro.disconnect(); document.removeEventListener('pointerdown', away, true);
+    removeEventListener('resize', place); };
+  const away = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target)) close(); };
+  setTimeout(() => document.addEventListener('pointerdown', away, true));
+  addEventListener('resize', place);
+  box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { close(); anchor.focus(); } });
+  box.close = close;
+  box.place = place;
+  (box.querySelector('button, select, input, [tabindex="0"]') || box).focus();
+  return box;
+}
+
+// Position ``el`` (position: fixed) next to the rectangle ``r`` and inside the viewport.
+export function placeInView(el, r, above = false) {
+  const margin = 8;
+  el.style.maxWidth = Math.min(420, innerWidth - 2 * margin) + 'px';
+  el.style.maxHeight = (innerHeight - 2 * margin) + 'px';
+  const w = el.offsetWidth, hgt = el.offsetHeight;
+  const below = r.bottom + 6, top = r.top - hgt - 6;
+  let y = above ? (top >= margin ? top : below) : (below + hgt <= innerHeight - margin ? below : top);
+  y = Math.max(margin, Math.min(y, innerHeight - hgt - margin));
+  const x = Math.max(margin, Math.min(r.left, innerWidth - w - margin));
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
 }
 
 export function escapeHtml(s) {

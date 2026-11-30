@@ -68,9 +68,9 @@ def test_usage_rings_reported_and_not_available(qt, hub):
     w = HubWindow(hub)
     rings = w.hub.usage_rings
     keys = [a['key'] for a in accounts(hub)]
-    assert keys == ['api:openai', 'claude-code'.replace('claude-code', 'anthropic')]
+    assert keys == ['anthropic', 'api:openai']                         # subscriptions first, then API keys
     claude = rings.indicators['anthropic']
-    assert claude.ring.fraction is None and 'n/a' in claude.reset.text()         # nothing reported yet
+    assert claude.ring.fraction is None and claude.reset.text() == 'not reported yet'   # nothing reported yet
     hub.record_limits({'group': 'anthropic', 'source': 'reported by Anthropic (Claude Code rate-limit event)',
                        'info': {'status': 'allowed', 'unifiedWindows': {
                            'five_hour': {'utilization': 0.64, 'resetsAt': int(time.time()) + 7200},
@@ -83,7 +83,7 @@ def test_usage_rings_reported_and_not_available(qt, hub):
     assert '64% used' in text and '26% used' in text and 'Weekly' in text and 'reported by Anthropic' in text
     api = rings.indicators['api:openai']
     pop2 = UsagePopover(hub, api.account)
-    assert 'not available from provider' in pop2.body.text()
+    assert 'not reported yet' in pop2.body.text() and 'per-minute limits' in pop2.body.text()   # with the reason
     w.close()
 
 

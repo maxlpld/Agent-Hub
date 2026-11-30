@@ -68,6 +68,7 @@ class Api:
         r('GET', '/api/v1/backends', self.backends)
         r('POST', '/api/v1/backends/refresh', self.refresh_backends)
         r('GET', '/api/v1/usage', self.usage)
+        r('POST', '/api/v1/usage/refresh', self.refresh_usage)
         r('GET', '/api/v1/settings', lambda q: self.call(lambda: dict(self.engine.conf)))
         r('PUT', '/api/v1/settings', self.put_settings)
         r('GET', '/api/v1/providers', self.providers)
@@ -433,22 +434,32 @@ class Api:
 
     def usage(self, q):
         from ..limits import human_reset
+        from .. import setup_info, usage_refresh
 
         def get():
             rows = self.engine.ledger.summary()
-            groups = sorted({b['group'] for b in self.engine.backends} | {r['group'] for r in rows})
+            rings = usage_refresh.ring_keys(self.engine.backends, setup_info.cached())
             limits = {}
-            for g in groups:
-                keys = [g] if g != 'api' else ['api:' + str(b.get('provider', '')) for b in self.engine.backends
-                                               if b['group'] == 'api']
-                for k in keys:
-                    entry = self.engine.limits.get(k)
-                    if entry:
-                        for w in entry.get('windows', {}).values():
-                            w['resets_in'] = human_reset(w.get('resets_at'))
-                    limits[k] = entry            # None: the provider reported nothing ("limit n/a")
-            return {'usage': rows, 'limits': limits}
+            for k in rings:
+                entry = self.engine.limits.get(k)
+                if entry:
+                    for w in entry.get('windows', {}).values():
+                        w['resets_in'] = human_reset(w.get('resets_at'))
+                    entry['updated'] = usage_refresh.human_age(entry.get('observed'))
+                limits[k] = entry                # None: the provider reported nothing yet
+            return {'usage': rows, 'limits': limits, 'rings': rings,
+                    'reasons': {k: usage_refresh.REASONS.get(k.split(':')[0], '') for k in rings},
+                    'refreshable': [k for k in rings if k in ('anthropic', 'openai')]}
         return self.call(get)
+
+    def refresh_usage(self, q):
+        """Refresh one ring now (Claude: one tiny Claude Code request; Codex: its logs). Runs off the engine loop."""
+        from .. import usage_refresh
+        group = str(q.get('group', ''))
+        backends = self.call(lambda: list(self.engine.backends))
+        result = usage_refresh.refresh(group, self.engine.limits, backends)
+        self.engine.loop.call_soon(lambda: self.engine.events.publish('limits.changed'))
+        return dict(result, updated=usage_refresh.human_age(result.get('observed')))
 
     SECRET_KEYS = re.compile(r'(?i)(key|token|secret|password)')
 

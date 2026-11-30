@@ -165,6 +165,18 @@ def icon(name: str, color: str | None = None):
     return ic
 
 
+def pixmap(name: str, size: int = 16, color_token: str | None = None):
+    """QPixmap of a line icon in a theme colour (for labels), sharp at the screen's scaling."""
+    from PySide6.QtGui import QGuiApplication
+    from . import theme
+    color = theme.tokens().get(color_token) if color_token else None
+    app = QGuiApplication.instance()
+    ratio = app.devicePixelRatio() if app else 1.0
+    pm = icon(name, color).pixmap(size, size) if ratio <= 1 else icon(name, color).pixmap(int(size * ratio))
+    pm.setDevicePixelRatio(max(1.0, ratio))
+    return pm
+
+
 def set_icon(widget, name: str, color_token: str | None = None):
     """Give a button a themed icon that follows later theme changes (see ``refresh``)."""
     from . import theme

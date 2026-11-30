@@ -68,7 +68,8 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 |---|---|---|
 | GET | `/api/v1/backends` | models and agents found on the engine computer |
 | POST | `/api/v1/backends/refresh` | detect again |
-| GET | `/api/v1/usage` | observed usage and provider-reported limits (`null` = nothing reported) |
+| GET | `/api/v1/usage` | observed usage, provider-reported limits (`null` = nothing reported yet, with `reasons`), one ring per cloud account (`rings`; Pi has none) |
+| POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |
 | PUT | `/api/v1/settings` | change settings (keys with key / token / secret / password are refused) |
 | GET | `/api/v1/providers` | provider catalogue and direct connections (`has_key`, never the key) |

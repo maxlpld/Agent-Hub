@@ -197,6 +197,9 @@ QPushButton#hubSend:disabled {{ background: {t['border']}; color: {t['muted']}; 
 #hubMeta {{ color: {t['subtle']}; }}
 #hubStrip {{ background: {t['surface_alt']}; border-top: 1px solid {t['border']}; }}
 #hubModeBadge {{ color: {t['accent_fg']}; background: {t['warning']}; border-radius: 6px; padding: 1px 6px; }}
+QToolButton#hubModelPill {{ border: 1px solid {t['border']}; border-radius: 13px; padding: 3px 10px 3px 8px;
+                           background: {t['surface']}; color: {t['text']}; }}
+QToolButton#hubModelPill:hover, QToolButton#hubModelPill:focus {{ background: {t['surface_alt']}; }}
 """
 
 
