@@ -86,6 +86,7 @@ class _Row(QFrame):
         col.setContentsMargins(0, 0, 0, 0)
         name = QLabel(item['label'])
         name.setObjectName('hubPickerName')
+        name.setWordWrap(True)
         col.addWidget(name)
         if item.get('tip'):
             desc = QLabel(item['tip'])
@@ -157,7 +158,9 @@ class PickerPopup(QFrame):
         fm = QFontMetrics(self.font())
         widest = max([fm.horizontalAdvance(it['label']) for it in items] + [fm.horizontalAdvance(it.get('tip', ''))
                                                                               * 0.86 for it in items] + [160])
-        self._width = int(min(420, widest + 80))
+        screen = (parent.screen() if parent is not None else None) or QGuiApplication.primaryScreen()
+        avail = screen.availableGeometry().width() if screen else 1024
+        self._width = int(max(200, min(420, avail - 40, widest + 80)))
         body.setFixedWidth(self._width)
         body.adjustSize()
         self._height = body.sizeHint().height() + 14

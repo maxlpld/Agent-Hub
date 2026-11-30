@@ -77,9 +77,38 @@ def main(argv=None) -> int:
     window.show()
     from PySide6.QtCore import QTimer
     QTimer.singleShot(300, lambda: maybe_run(core, window.hub))
+    if core.conf.get('update_check_at_start', True) and not os.environ.get('AGENT_HUB_NO_AUTO_REFRESH'):
+        check_updates_later(window.hub)
     code = app.exec()
     guard.release()
     return code
+
+
+def check_updates_later(hub):
+    """Settings › Updates › Check at start: one look at the GitHub releases, in the background; a newer version is
+    announced in the banner (nothing is downloaded without a click)."""
+    import threading
+    from PySide6.QtCore import QObject, Signal
+
+    class Relay(QObject):
+        found = Signal(str)
+    relay = Relay(hub)
+    relay.found.connect(lambda version: hub.show_banner(f'Agent Hub {version} is available: Settings › Updates '
+                                                        'shows what is new and installs it.'))
+    hub._update_relay = relay
+
+    def work():
+        from . import updates
+        try:
+            release = updates.check()
+        except Exception:
+            return
+        if release.get('newer'):
+            try:
+                relay.found.emit(release['version'])
+            except RuntimeError:
+                pass
+    threading.Thread(target=work, name='update-check', daemon=True).start()
 
 
 if __name__ == '__main__':

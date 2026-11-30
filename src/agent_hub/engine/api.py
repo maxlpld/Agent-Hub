@@ -499,7 +499,10 @@ class Api:
         return {'ok': True}
 
     def updates_check(self, q):
+        import os
         from .. import updates
+        if q.q('auto') and os.environ.get('AGENT_HUB_NO_AUTO_REFRESH'):     # tests: no automatic network checks
+            return {'version': '', 'newer': False, 'notes': '', 'error': '', 'current': updates.current_version()}
         return dict(updates.check(), current=updates.current_version())
 
     def updates_install(self, q):

@@ -169,6 +169,7 @@ function layout() {
   views.settings = new SettingsView(state, { menuButton, reload: async () => { await loadAll(); renderNav(); renderChatList(); } });
   document.addEventListener('keydown', globalKeys);
   renderBanner();
+  setTimeout(checkUpdates, 3000);
 }
 
 export function menuButton() {
@@ -382,6 +383,20 @@ async function renderRings() {
   try {
     const u = await api.get('/api/v1/usage');
     put(els.rings, usageRings(u, state.backends));
+  } catch {}
+}
+
+// Settings › Updates › Check at start (standalone, on the engine computer): once a day, a banner when newer.
+async function checkUpdates() {
+  if (state.settings.update_check_at_start === false || !(state.device && state.device.kind === 'local')) return;
+  if (bridge()) { try { const hu = JSON.parse(await call('hostUpdate')); if (hu && hu.host) return; } catch {} }
+  const today = new Date().toISOString().slice(0, 10);
+  if (safeGet('agent-hub-update-check') === today) return;
+  try { localStorage.setItem('agent-hub-update-check', today); } catch {}
+  try {
+    const r = await api.get('/api/v1/updates/check?auto=1');
+    if (r.newer) els.banner.append(h('div', { class: 'banner' }, icon('download'), h('span', {}, `Agent Hub ${r.version} is available. `),
+      h('a', { href: '#/settings/updates' }, 'See what is new')));
   } catch {}
 }
 
