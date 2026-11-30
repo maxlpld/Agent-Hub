@@ -186,7 +186,18 @@ class UsagePopover(QFrame):
         self.setStyleSheet(f"#hubPopover {{ background: {t['surface']}; border: 1px solid {t['border']}; "
                            f"border-radius: 10px; }} QLabel {{ color: {t['text']}; }} "
                            f"QLabel#hubMeta {{ color: {t['muted']}; }}")
-        lay = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(1, 1, 1, 1)
+        from PySide6.QtWidgets import QScrollArea
+        self.scroll = QScrollArea()                 # taller than the screen (small screen, 200 %): it scrolls
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet('QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }')
+        self.inner = QWidget()
+        self.scroll.setWidget(self.inner)
+        outer.addWidget(self.scroll)
+        lay = QVBoxLayout(self.inner)
         lay.setContentsMargins(14, 12, 14, 12)
         lay.setSpacing(6)
         head = QHBoxLayout()
@@ -229,8 +240,8 @@ class UsagePopover(QFrame):
         return max(220, min(self.MAX_W, avail - 60))
 
     def sizeHint(self):
-        hint = super().sizeHint()
-        return QSize(self._width + 30, hint.height())
+        return QSize(self._width + 32 + self.scroll.verticalScrollBar().sizeHint().width(),
+                     self.inner.sizeHint().height() + 4)
 
     def refresh_now(self):
         if self.refresh_button is not None:
@@ -305,6 +316,7 @@ class UsagePopover(QFrame):
         if page:
             rows.append(f"<a href='{page}'>The provider's own usage page</a>")
         self.body.setText('<br>'.join(rows))
+        self.inner.adjustSize()
         self.adjustSize()
         if self.isVisible() and getattr(self, '_anchor', None) is not None:
             from .model_picker import place_on_screen

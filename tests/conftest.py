@@ -23,8 +23,11 @@ def isolated(tmp_path, monkeypatch):
     host.set_host(host.Host())
     from agent_hub.agents.security import CredentialStore
     CredentialStore._volatile = {}
+    from agent_hub import setup_info
+    setup_info.reset_cache()                      # sign-in states never leak from one test to the next
     yield
     host.set_host(host.Host())
+    setup_info.reset_cache()
 
 
 def pytest_runtest_logstart(nodeid, location):
