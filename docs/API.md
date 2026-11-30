@@ -69,6 +69,12 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | GET | `/api/v1/backends` | models and agents found on the engine computer |
 | POST | `/api/v1/backends/refresh` | detect again |
 | GET | `/api/v1/usage` | observed usage, provider-reported limits (`null` = nothing reported yet, with `reasons`), one ring per cloud account (`rings`; Pi has none) |
+| GET | `/api/v1/settings/layout` | settings pages (one-sentence intros) and every option's label and help, for the search; `?host=<label>` adds the host page |
+| GET | `/api/v1/accounts` | sign-in states of Claude Code, Codex and Pi (names and states only, never a secret) and one plain line each |
+| POST | `/api/v1/accounts/refresh` | look again for agents, sign-ins and local models, and refresh the usage rings |
+| GET | `/api/v1/updates/check` | the latest Agent Hub release: version, newer, changelog, wheel and checksum file |
+| POST | `/api/v1/updates/install` | this computer only: download the wheel, verify its SHA-256, install it (pipx / pip) |
+| GET | `/api/v1/badges` | sidebar badges: `calendar` (events left today), `todo` (due today or overdue), `mail` (unread + drafts waiting) |
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |
 | PUT | `/api/v1/settings` | change settings (keys with key / token / secret / password are refused) |

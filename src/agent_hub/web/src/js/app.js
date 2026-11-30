@@ -1,6 +1,6 @@
 // Agent Hub web interface: one page for the app window, SPM Studio's panel, browsers and the iPhone web app.
 import { api, ApiError } from './api.js';
-import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain } from './ui.js';
+import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark } from './ui.js';
 import { initBridge, bridge, call, applyHostTheme } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView } from './calendar.js';
@@ -13,7 +13,7 @@ import { shortcutsHelp } from './keys.js';
 
 export const state = {
   projects: [], chats: [], runs: {}, backends: [], settings: {}, device: null, hello: null,
-  view: 'chat', chatId: '', page: '', query: '', collapsed: {}, connected: false,
+  view: 'chat', chatId: '', page: '', query: '', collapsed: {}, connected: false, unread: {}, badges: {},
 };
 const views = {};
 let reloadTimer = null;
@@ -70,6 +70,13 @@ export async function loadAll() {
   state.settings = settings;
   state.backends = backends.backends;
   state.runs = st.runs;
+  loadBadges();
+}
+
+// Calendar, To-do and Email badges: events left today, tasks due today or overdue, unread mail + waiting drafts.
+async function loadBadges() {
+  try { state.badges = await api.get('/api/v1/badges'); } catch { state.badges = {}; }
+  if (els.nav) renderNav();
 }
 
 // ---------------------------------------------------------------- screens without the main layout
@@ -179,13 +186,14 @@ function toggleSidebar() {
 }
 
 function renderNav() {
-  const counts = state.todoCounts || {};
+  const counts = state.badges || {};
+  const tips = { calendar: 'event(s) left today', todo: 'task(s) due today or overdue', mail: 'unread message(s) and draft(s) waiting' };
   const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (state.view === view ? ' active' : ''),
     type: 'button', title: `${label} (${key})`, onclick: () => { location.hash = '#/' + view; } },
-    icon(ic), h('span', {}, label), count ? h('span', { class: 'count' }, count) : null);
-  put(els.nav, 
-    item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2'),
-    item('todo', 'To-do', 'todo', 'Ctrl+3', counts.today || ''), item('mail', 'E-mail', 'mail', 'Ctrl+4'),
+    icon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
+  put(els.nav,
+    item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
+    item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
     item('settings', 'Settings', 'gear', 'Ctrl+,'));
 }
 
@@ -218,7 +226,7 @@ function chatItem(c) {
   const el = h('button', { class: 'chat-item' + (state.chatId === c.id && state.view === 'chat' ? ' active' : ''),
     type: 'button', 'data-chat': c.id, title: c.title,
     onclick: () => openChat(c.id), oncontextmenu: (e) => { e.preventDefault(); chatMenu(el, c); } },
-    h('span', { class: 'dot ' + st, title: st }), c.mode === 'brainstorm' ? icon('brainstorm') : null,
+    statusMark(st, !!state.unread[c.id]), c.mode === 'brainstorm' ? icon('brainstorm') : null,
     h('span', { class: 'title' }, c.title || 'New chat'));
   return el;
 }
@@ -298,6 +306,7 @@ function route() {
   const view = ['chat', 'calendar', 'todo', 'mail', 'settings'].includes(parts[0]) ? parts[0] : 'chat';
   state.view = view;
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
+  if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
   state.page = view === 'settings' ? (parts[1] || '') : '';
   els.app.classList.remove('drawer');
   renderNav();
@@ -352,6 +361,7 @@ function onEvent(e) {
   if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); });
   if (e.type === 'backends.changed') api.get('/api/v1/backends').then((b) => { state.backends = b.backends; });
   if (['usage.changed', 'limits.changed'].includes(e.type)) renderRings();
+  if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed'].includes(e.type)) loadBadges();
   const shown = e.data && e.data.chat && e.data.chat === state.chatId && state.view === 'chat';
   if (e.type === 'notify' && document.visibilityState === 'visible' && e.kind !== 'run_finished' && !shown) {
     toast(e.title + (e.text ? ' — ' + e.text : ''));
@@ -362,8 +372,9 @@ function onEvent(e) {
 }
 
 function updateDot(chatId, st) {
-  const dot = els.chatList && els.chatList.querySelector(`[data-chat="${chatId}"] .dot`);
-  if (dot) { dot.className = 'dot ' + st; dot.title = st; }
+  if (st === 'done' && !(state.view === 'chat' && state.chatId === chatId && document.hasFocus())) state.unread[chatId] = true;
+  const mark = els.chatList && els.chatList.querySelector(`[data-chat="${chatId}"] .mark`);
+  if (mark) mark.replaceWith(statusMark(st, !!state.unread[chatId]));
 }
 
 async function renderRings() {

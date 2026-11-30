@@ -99,6 +99,8 @@ DEFAULTS = {
     'push_run_finished': True,             # … finished runs
     'push_reminder': True,                 # … calendar reminders and to-do deadlines
     'mcp_servers': [],                     # tool servers added from an approval card (disabled until enabled)
+    # ---- 0.5
+    'update_check_at_start': True,         # standalone app: look at the GitHub releases once at start
 }
 PROFILES = ('eco', 'balanced', 'performance', 'local', 'manual')
 

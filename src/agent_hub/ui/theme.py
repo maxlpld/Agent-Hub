@@ -151,6 +151,15 @@ def _is_dark(color: str) -> bool:
     return (0.299 * r + 0.587 * g + 0.114 * b) < 128
 
 
+def _close(t: dict) -> str:
+    """The line ``close`` icon in the muted text colour, as a file for the tab bar's style sheet."""
+    try:
+        from .svg_icons import icon_file
+        return icon_file('close', str(t.get('muted', '#6F6A62')))
+    except Exception:
+        return ''
+
+
 def stylesheet(t: dict | None = None) -> str:
     """Hub-scoped QSS (object names start with ``hub``); never changes the host's own widgets."""
     t = t or tokens()
@@ -197,6 +206,16 @@ QPushButton#hubSend:disabled {{ background: {t['border']}; color: {t['muted']}; 
 #hubMeta {{ color: {t['subtle']}; }}
 #hubStrip {{ background: {t['surface_alt']}; border-top: 1px solid {t['border']}; }}
 #hubModeBadge {{ color: {t['accent_fg']}; background: {t['warning']}; border-radius: 6px; padding: 1px 6px; }}
+QTabBar#hubTabs::close-button {{ image: url({_close(t)}); subcontrol-position: right; border-radius: 5px;
+                                 padding: 2px; margin: 2px 2px 2px 4px; width: 12px; height: 12px; background: transparent; }}
+QTabBar#hubTabs::close-button:hover {{ background: {t['surface_alt']}; }}
+QTabBar#hubTabs::close-button:pressed {{ background: {t['border']}; }}
+QToolButton#hubSideLink {{ border: none; border-radius: 6px; padding: 4px 6px; text-align: left; color: {t['text']}; }}
+QToolButton#hubSideLink:hover, QToolButton#hubSideLink:focus {{ background: {t['surface']}; }}
+QLabel#hubBadge {{ background: {t['surface']}; color: {t['muted']}; border: 1px solid {t['border']};
+                  border-radius: 8px; padding: 0 6px; min-width: 10px; }}
+#hubToolbar QComboBox#hubProfile {{ border: 1px solid {t['border']}; border-radius: 13px; padding: 2px 10px;
+                                   background: {t['surface']}; color: {t['text']}; }}
 QToolButton#hubModelPill {{ border: 1px solid {t['border']}; border-radius: 13px; padding: 3px 10px 3px 8px;
                            background: {t['surface']}; color: {t['text']}; }}
 QToolButton#hubModelPill:hover, QToolButton#hubModelPill:focus {{ background: {t['surface_alt']}; }}

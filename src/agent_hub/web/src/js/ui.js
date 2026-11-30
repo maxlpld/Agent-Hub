@@ -30,6 +30,22 @@ export function plain(text, limit = 0) {
   return limit ? out.slice(0, limit) : out;
 }
 
+// Status mark of a chat (tabs, sidebar, header): idle or read → nothing; running → a subtle line spinner (muted);
+// waiting for you → the line warning icon (accent); error → the line warning icon (error colour); queued → the line
+// clock icon (muted); a finished reply not read yet → a small accent dot (the only dot).
+export function statusMark(st, unread = false) {
+  const titles = { running: 'Working', approval: 'Needs your answer', error: 'Error', interrupted: 'Interrupted',
+    queued: 'Waiting for a free model', done: 'Reply ready' };
+  const el = document.createElement('span');
+  el.className = 'mark mark-' + (st === 'interrupted' ? 'error' : st) + (st === 'done' && unread ? ' unread' : '');
+  el.setAttribute('aria-hidden', 'true');
+  if (st === 'running') el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="7" opacity=".25"/><path d="M12 5a7 7 0 0 1 7 7"/></svg>';
+  else if (st === 'approval' || st === 'error' || st === 'interrupted') el.append(icon('warning'));
+  else if (st === 'queued') el.append(icon('clock'));
+  if ((st === 'done' && unread) || titles[st] && st !== 'done') el.title = titles[st];
+  return el;
+}
+
 export function icon(name, cls = '') {
   const span = document.createElement('span');
   span.className = 'icon ' + cls;

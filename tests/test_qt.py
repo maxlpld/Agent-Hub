@@ -383,12 +383,21 @@ def test_instance_guard(qt, tmp_path):
 
 
 def test_settings_dialog_builds_every_page(qt, hub):
-    from agent_hub.ui.settings_dialog import PAGES, SettingsDialog
+    from agent_hub import settings_layout
+    from agent_hub.ui.settings_dialog import SettingsDialog
     d = SettingsDialog(hub)
-    assert len(PAGES) == 15 and d.nav.count() == len(d.pages) == 19      # + Calendar, To-do, E-mail, Assistant
-    for name in ('Calendar', 'To-do', 'E-mail accounts', 'Assistant & Organizer'):
-        assert name in d.pages
+    titles = [p['title'] for p in settings_layout.PAGES]
+    assert d.pages == titles and d.nav.count() == 11                 # standalone: no host page
+    assert [d.organizer_tabs.tabText(i) for i in range(d.organizer_tabs.count())] == \
+        ['Calendar', 'To-do', 'Email', 'Assistant']
+    for title in ('Calendar', 'To-do', 'E-mail accounts', 'Assistant & Organizer'):
+        assert title in [t for t, _p, _s in d.extra_pages]
     d.search.setText('consent')
-    assert not d.nav.item(PAGES.index('Voice & Transcription')).isHidden()
+    assert not d.nav.item(titles.index('Voice')).isHidden()
+    assert not d.results.isHidden() and 'Voice' in d.results.item(0).text()
+    d.search.clear()
+    for old, new in (('Pi Agent', 'Agents'), ('AI Providers', 'AI accounts'), ('Calendar', 'Calendar, To-do, Email'),
+                     ('Desktop Integration', 'General'), ('Updates & Diagnostics', 'Updates')):
+        assert d.select(old) and d.pages[d.nav.currentRow()] == new, old
     d._save()
     assert hub.conf['routing_profile'] == 'balanced'

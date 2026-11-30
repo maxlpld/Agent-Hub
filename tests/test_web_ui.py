@@ -66,7 +66,8 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page.wait_for_selector('.sidebar .brand')
         page.keyboard.press('Control+n')
         page.wait_for_selector('.composer textarea')
-        page.select_option('.composer select', 'fake')
+        page.click('.composer .model-pill')                              # 0.5: the model picker is a pill + list
+        page.click('.picker-row[data-key="fake"]')
         page.fill('.composer textarea', 'hello from the browser')
         page.keyboard.press('Enter')
         page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
@@ -85,7 +86,7 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page.wait_for_selector('.task >> text=Buy sample holders')
         page.keyboard.press('Control+,')
         page.wait_for_selector('.settings-nav')
-        page.click('.settings-nav >> text=Devices')
+        page.click('.settings-nav >> text=Mode & server')                # 0.5: paired devices are in Mode & server
         page.click('text=Pair a new device')
         page.wait_for_selector('.code-big')
         assert not errors, errors

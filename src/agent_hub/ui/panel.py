@@ -428,7 +428,7 @@ class ChatPanel(QFrame):
 
     def _state(self, state: str):
         from ..icons import state_icon
-        self.dot.setPixmap(state_icon(state, 0, True).pixmap(14, 14))
+        self.dot.setPixmap(state_icon(state, 0, False).pixmap(14, 14))   # an open chat is read
         self.dot.setToolTip(state_text(state))
         busy = state in ('running', 'approval', 'queued')
         self.composer.set_busy(busy)

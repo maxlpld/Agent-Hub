@@ -165,6 +165,20 @@ def icon(name: str, color: str | None = None):
     return ic
 
 
+def icon_file(name: str, color: str) -> str:
+    """Path of an SVG file of a line icon in ``color`` (for style sheets, e.g. the tab close button)."""
+    import hashlib
+    import tempfile
+    from pathlib import Path
+    folder = Path(tempfile.gettempdir()) / 'agent-hub-icons'
+    folder.mkdir(parents=True, exist_ok=True)
+    text = svg(name, color)
+    path = folder / f"{name}-{hashlib.sha1(text.encode()).hexdigest()[:10]}.svg"
+    if not path.exists():
+        path.write_text(text, encoding='utf8')
+    return path.as_posix()
+
+
 def pixmap(name: str, size: int = 16, color_token: str | None = None):
     """QPixmap of a line icon in a theme colour (for labels), sharp at the screen's scaling."""
     from PySide6.QtGui import QGuiApplication

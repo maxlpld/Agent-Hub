@@ -162,6 +162,78 @@ class Bridge(QObject):
         for text, send in pending:
             self.askAssistant.emit(text, send)
 
+    # ---- 0.5: the host's own settings page and update action (contract 1.2), shown in the web settings
+    @Slot(result=str)
+    def hostPages(self) -> str:
+        host = current_host()
+        if host.name == 'standalone':
+            return json.dumps({'label': '', 'pages': [], 'integrations': []})
+        try:
+            pages = [{'title': e[0], 'place': e[3] if len(e) > 3 else 'host'} for e in host.settings_pages() or []]
+        except Exception:
+            pages = []
+        try:
+            integ = [{'label': i.get('label', ''), 'status': i.get('status', '')} for i in host.integrations() or []]
+        except Exception:
+            integ = []
+        return json.dumps({'label': host.label, 'pages': pages, 'integrations': integ})
+
+    @Slot(str)
+    def openHostPage(self, title: str):
+        """Open one of the host's settings pages (a Qt widget) in a dialog; its saver runs on Save."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QScrollArea, QVBoxLayout
+        try:
+            entry = next(e for e in current_host().settings_pages() or [] if e[0] == title)
+        except (StopIteration, Exception):
+            return
+        dialog = QDialog(self.view.window())
+        dialog.setWindowTitle(title)
+        dialog.resize(760, 620)
+        lay = QVBoxLayout(dialog)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        try:
+            page = entry[1](dialog)
+        except Exception as exc:
+            from PySide6.QtWidgets import QLabel
+            page = QLabel(f'This page could not be built: {exc}')
+        scroll.setWidget(page)
+        lay.addWidget(scroll, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Close)
+        saver = entry[2] or getattr(page, 'save', None)
+
+        def save():
+            if saver is not None:
+                try:
+                    saver({})
+                except Exception:
+                    pass
+            dialog.accept()
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(dialog.reject)
+        lay.addWidget(buttons)
+        dialog.exec()
+
+    @Slot(result=str)
+    def hostUpdate(self) -> str:
+        host = current_host()
+        if host.name == 'standalone':
+            return json.dumps({})
+        try:
+            action = host.update_action() or {}
+        except Exception:
+            action = {}
+        return json.dumps({'host': host.label, 'label': host.label, 'action': action.get('label', '')})
+
+    @Slot()
+    def openHostUpdate(self):
+        try:
+            action = current_host().update_action() or {}
+            if action.get('open'):
+                action['open'](self.view.window())
+        except Exception:
+            pass
+
     @Slot(str)
     def openExternal(self, url: str):
         if url.startswith(('https://', 'http://')):

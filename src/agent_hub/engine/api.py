@@ -68,8 +68,14 @@ class Api:
         r('GET', '/api/v1/backends', self.backends)
         r('POST', '/api/v1/backends/refresh', self.refresh_backends)
         r('GET', '/api/v1/usage', self.usage)
+        r('GET', '/api/v1/badges', self.badges)
         r('POST', '/api/v1/usage/refresh', self.refresh_usage)
         r('GET', '/api/v1/settings', lambda q: self.call(lambda: dict(self.engine.conf)))
+        r('GET', '/api/v1/settings/layout', self.settings_layout)
+        r('GET', '/api/v1/accounts', self.accounts)
+        r('POST', '/api/v1/accounts/refresh', self.refresh_accounts)
+        r('GET', '/api/v1/updates/check', self.updates_check)
+        r('POST', '/api/v1/updates/install', self.updates_install, local=True)
         r('PUT', '/api/v1/settings', self.put_settings)
         r('GET', '/api/v1/providers', self.providers)
         r('POST', '/api/v1/providers', self.add_provider)
@@ -451,6 +457,57 @@ class Api:
                     'reasons': {k: usage_refresh.REASONS.get(k.split(':')[0], '') for k in rings},
                     'refreshable': [k for k in rings if k in ('anthropic', 'openai')]}
         return self.call(get)
+
+    def settings_layout(self, q):
+        """Pages, intros and every option's label and help (for the settings search); ``?host=`` adds the host page."""
+        from .. import settings_layout
+        host = str(q.q('host', ''))[:80]
+        return settings_layout.layout(host, host_page=bool(host))
+
+    def accounts(self, q):
+        """Sign-in states (no secrets): one plain line per account family, and the states themselves."""
+        from .. import setup_info
+        backends = self.call(lambda: list(self.engine.backends))
+        acc = setup_info.cached() or setup_info.accounts(backends, self.engine.ai_conf)
+        return {'lines': setup_info.summary_lines(acc), 'accounts': {k: v for k, v in acc.items()
+                                                                     if k in ('claude', 'codex', 'pi')}}
+
+    def refresh_accounts(self, q):
+        """Look again for agents, sign-ins and local models, and refresh the usage rings."""
+        from .. import setup_info, usage_refresh
+        self.call(self.engine.refresh_backends, timeout=60)
+        backends = self.call(lambda: list(self.engine.backends))
+        setup_info.accounts(backends, self.engine.ai_conf, refresh=True)
+        for group in ('anthropic', 'openai'):
+            if any(b.get('group') == group for b in backends):
+                try:
+                    usage_refresh.refresh(group, self.engine.limits, backends)
+                except Exception:
+                    pass
+        self.engine.loop.call_soon(lambda: self.engine.events.publish('limits.changed'))
+        return self.accounts(q)
+
+    def updates_check(self, q):
+        from .. import updates
+        return dict(updates.check(), current=updates.current_version())
+
+    def updates_install(self, q):
+        """Download the latest wheel, verify its SHA-256 against the release's SHA256SUMS.txt, install it."""
+        from .. import updates
+        release = updates.check()
+        if release.get('error') or not release.get('newer'):
+            return {'ok': False, 'error': release.get('error') or 'Already up to date.', 'version': release.get('version')}
+        try:
+            wheel = updates.download(release, self.engine.root / 'updates')
+        except Exception as exc:
+            return {'ok': False, 'error': str(exc), 'version': release['version']}
+        ok, log = updates.install(wheel)
+        return {'ok': ok, 'error': '' if ok else log[-600:], 'version': release['version']}
+
+    def badges(self, q):
+        """Sidebar badges: events left today, tasks due today or overdue, unread mail and drafts waiting."""
+        from ..organizer.badges import counts
+        return counts(self.engine.organizer)
 
     def refresh_usage(self, q):
         """Refresh one ring now (Claude: one tiny Claude Code request; Codex: its logs). Runs off the engine loop."""
