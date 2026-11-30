@@ -1,6 +1,6 @@
 // Agent Hub web interface: one page for the app window, SPM Studio's panel, browsers and the iPhone web app.
 import { api, ApiError } from './api.js';
-import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put } from './ui.js';
+import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain } from './ui.js';
 import { initBridge, bridge, call, applyHostTheme } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView } from './calendar.js';
@@ -335,10 +335,10 @@ function onEvent(e) {
       if (e.state === 'running') run.partial = '';
       updateDot(chat, e.state);
       if (bridge()) call('assistantState', e.state);
-    } else if (e.type === 'run.delta') run.partial = (run.partial || '') + e.text;
-    else if (e.type === 'run.info') run.info = e.text;
-    else if (e.type === 'run.model') run.model = e.label;
-    else if (e.type === 'run.activity') (run.activity ||= []).push(e.text);
+    } else if (e.type === 'run.delta') run.partial = e.reset ? (e.text || '') : (run.partial || '') + e.text;
+    else if (e.type === 'run.info') run.info = plain(e.text);
+    else if (e.type === 'run.model') run.model = plain(e.label);
+    else if (e.type === 'run.activity') (run.activity ||= []).push(plain(e.text));
   }
   if (['chats.changed'].includes(e.type)) {
     clearTimeout(state._chatsTimer);

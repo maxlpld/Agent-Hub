@@ -20,6 +20,16 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Text from external tools (status, activity, tool names, model labels) without emoji or pictographic symbols.
+const PICTO = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu;
+export function plain(text, limit = 0) {
+  const raw = String(text ?? '');
+  let out = raw.replace(PICTO, '');
+  if (out !== raw) out = out.replace(/^[\s|·:-]+/, '');
+  out = out.replace(/[ \t]{2,}/g, ' ').trim();
+  return limit ? out.slice(0, limit) : out;
+}
+
 export function icon(name, cls = '') {
   const span = document.createElement('span');
   span.className = 'icon ' + cls;

@@ -95,6 +95,9 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
                             'note': 'billed per token'})
     except Exception:
         pass
+    from .textsafe import plain
+    for b in out:                                # labels may come from a host, Ollama or a user's connection
+        b['label'] = plain(b['label'], 80) or LABELS.get(b['kind'], b['kind'])
     return out
 
 
@@ -153,11 +156,12 @@ def _ordered(backends: list[dict], size: str, need_tools: bool, conf: dict) -> l
 
 
 def plan(requested: str, backends: list[dict], running: dict, conf: dict, size: str = 'large',
-         need_tools: bool = True, busy_names: dict | None = None) -> dict:
+         need_tools: bool = True, busy_names: dict | None = None, explicit: bool = False) -> dict:
     """Decide how to run a request.
 
     Returns ``{'action': 'run' | 'ask' | 'queue', 'backend': key or '', 'alternative': key or '',
-    'reason': text}``. ``requested`` is ``'auto'`` or a backend key.
+    'reason': text}``. ``requested`` is ``'auto'`` or a backend key. ``explicit``: the user named the backend for
+    this message (``@claude`` …): it is never replaced by another model — when busy the message waits for it.
     """
     busy_names = busy_names or {}
     profile = conf.get('routing_profile', 'balanced')
@@ -175,6 +179,18 @@ def plan(requested: str, backends: list[dict], running: dict, conf: dict, size: 
     if not backends:
         return {'action': 'queue', 'backend': '', 'alternative': '',
                 'reason': 'No model is set up yet: open Settings › AI assistant… first.'}
+    if explicit and requested != 'auto':
+        chosen = find(backends, requested)
+        if chosen is None:
+            return {'action': 'queue', 'backend': '', 'alternative': '',
+                    'reason': f'{requested} is not available here' + (f' (routing profile “{profile}”)'
+                                                                      if profile == 'local' else '') + '.'}
+        if capacity(chosen, running, conf) > 0:
+            return {'action': 'run', 'backend': chosen['key'], 'alternative': '', 'reason': ''}
+        busy = busy_names.get(chosen['group'], '')
+        return {'action': 'queue', 'backend': chosen['key'], 'alternative': '',
+                'reason': f"{chosen['label']} is already working" + (f' on “{busy}”' if busy else '') +
+                '; your message waits for it.'}
     if requested == 'auto' or (not find(backends, requested) and profile != 'local'):
         order = _ordered(backends, size, need_tools, conf) or backends
         for b in order:

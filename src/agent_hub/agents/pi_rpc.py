@@ -22,6 +22,7 @@ class PiRpcBackend(QObject):
     status = Signal(str)
     stopped = Signal()
     activity = Signal(str)
+    retext = Signal(str, str)   # (streamed, final): the end of the shown text is replaced
 
     def __init__(self, executable:str, workspace:Path, session:Path,
                  coding:bool=False, session_id:str="default", parent=None, system_append=None, env=None):
@@ -135,6 +136,7 @@ class PiRpcBackend(QObject):
         if result is None:return
         kind,value=result
         if kind=='text':self.text.emit(value)
+        elif kind=='replace':self.retext.emit(*value)
         elif kind=='log' and value.startswith(('Running tool','Tool finished')):
             self.activity.emit(value);self.log.emit(value)
         elif kind=='log':self.log.emit(redact(value))
