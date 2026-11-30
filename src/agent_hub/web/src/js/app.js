@@ -420,6 +420,8 @@ function globalKeys(e) {
   else if (mod && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail'][+e.key - 1]; }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); const f = document.querySelector('.topbar .full-access'); if (f) f.click(); }
   else if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
     const items = [...els.chatList.querySelectorAll('.chat-item')];
