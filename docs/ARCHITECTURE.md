@@ -80,9 +80,16 @@
 * Per-machine identity, generated on first run: `engine/local-token`, `engine/devices.json` (hashes),
   `engine/vapid.pem`, `serve_hosts` / `remote_url` settings. None of it is exported.
 
+## One engine per data folder (0.5)
+
+The standalone app and a host app (SPM Studio) use the same data folder. `engine.runner.open_shared()` connects to an
+engine already running for it (background service or the other app); an older idle engine hands the folder over
+(`POST /api/v1/engine/handoff`) and its windows reconnect to the newer one; a busy one keeps serving both.
+`instance.acquire_shared()` does the same for native windows, which hand the folder over when no agent is working.
+
 ## Host contract
 
-`agent_hub.host.CONTRACT = (1, 1)` (see INTEGRATION_CONTRACT.md). SPM Studio checks it before embedding and
+`agent_hub.host.CONTRACT = (1, 2)` (see INTEGRATION_CONTRACT.md). SPM Studio checks it before embedding and
 falls back to a clear message (and keeps working) when the versions are incompatible.
 
 ## Native interface (unchanged since 0.3)

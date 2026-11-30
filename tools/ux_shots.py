@@ -258,8 +258,9 @@ def web(out: Path):
 
                 def open_ring():
                     if page.query_selector('.ring'):
-                        if mobile and page.query_selector('.menu-toggle'):
-                            page.click('.menu-toggle')
+                        toggle = page.query_selector('.menu-toggle')
+                        if toggle and toggle.is_visible():
+                            toggle.click()
                             page.wait_for_timeout(300)
                         page.click('.ring')
                 snap('usage-popover', f"#/chat/{c1['id']}", '.msg.assistant', action=open_ring)

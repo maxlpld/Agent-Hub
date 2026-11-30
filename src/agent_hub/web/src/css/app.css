@@ -405,3 +405,5 @@ pre.code code { display: block; padding: 10px 12px; background: none; white-spac
 .agent-box h3 { margin-top: 0; }
 .warn-text { color: var(--error); }
 .release-notes .notes-text { white-space: pre-wrap; font: inherit; margin: 0; }
+
+.topbar > .row { flex-wrap: nowrap; align-items: center; gap: 6px; flex: none; }

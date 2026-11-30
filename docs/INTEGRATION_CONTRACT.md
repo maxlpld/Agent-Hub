@@ -39,5 +39,12 @@ if guard.acquire():
   chat, done)` (the host acts on its own request tags in a reply and may send a follow-up), `extra_instructions(kind)`
   (instructions for chat-only models), `settings_pages()` (extra pages of the settings window), `project_actions(
   project)` (project context-menu entries), `notify(title, text)` (desktop notifications), `display_text(text)`.
+* **1.2 additions** (Agent Hub 0.5, all optional): `update_action()` → `{'label', 'open': callable(parent)}`: inside
+  the host, Settings › Updates says that Agent Hub comes with the host and shows this action instead of installing
+  anything. `settings_pages()` entries may carry a fourth element, the placement: `'host'` (default — one settings
+  page named after the host, shown only inside it) or `'agents'` (under Agents › Pi, e.g. the host's own Pi
+  setup). Hosts keep the shared data folder (`data_dir` not overridden) so the standalone app and the host use the
+  same chats, accounts, settings, skills and one engine; older host-specific locations go in `legacy_data_dirs()`
+  (copied once, never moved).
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.

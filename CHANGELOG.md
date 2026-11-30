@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.0 — it works with your real tools, clearer settings, a calmer look
+
+- **Every backend answers for real**, checked on a real computer with Pi, Claude Code, Codex and a local Ollama model,
+  in both interfaces. Each reply shows which backend and which model answered (Codex now shows its model too).
+- **The assistant knows its own setup.** Every backend gets a short, current note: which accounts are connected
+  (Claude subscription, ChatGPT / Codex, Pi's own accounts, API keys, local models), which backend answers, the
+  routing profile, the permissions mode and the skills. "Are you connected to my Claude subscription?" now gets a
+  correct answer. No key, token or e-mail address is ever in it.
+- **Ask another AI from the chat**: start a message with `@claude`, `@codex`, `@pi` or `@local` (the message box
+  completes them), or write "ask Claude …". That one message goes to that AI, in the same chat, and the reply says
+  who answered. A model you name is never replaced by the router.
+- **No more doubled replies.** Some models stream a draft and then the final answer; the draft is now replaced by
+  the final answer instead of being shown in front of it.
+- **No emoji from other tools.** Status lines, tool names and model names passed through by Pi or its router are
+  shown without emoji or symbols.
+- **Usage rings for cloud accounts only.** Pi has no ring any more (it is a router); when Pi uses your Claude or
+  ChatGPT account, that use counts in that account's ring. Each ring has a Refresh button ("updated 3 min ago");
+  for Claude it sends one tiny request to read the 5-hour and weekly windows. Old values (more than 3 hours) are
+  refreshed when Agent Hub opens; you can turn that off. When a provider reports nothing you see "not reported
+  yet" and why, never a made-up number.
+- **Settings, rebuilt** like SPM Studio's: General, AI accounts, Agents, Routing & usage, Permissions, Mode & server,
+  Skills, Calendar · To-do · Email, Voice, Updates and About — each with one plain sentence at the top — plus one
+  page named after the host app when Agent Hub runs inside one. Every option is still there and keeps its value;
+  the search finds any option, also by its help text.
+- **Updates page** in the standalone app: your version, the latest release with its changes, download with a
+  checksum check, install, restart; optionally a check when the app starts. Inside SPM Studio, Agent Hub comes with
+  SPM Studio and the page shows SPM Studio's update button.
+- **One engine for Agent Hub and SPM Studio**, whichever you installed first: they use the same folder (chats,
+  accounts, settings, skills) and connect to the engine that already runs instead of starting a second one. The
+  newer engine serves both; an older one hands over when nothing is running. A window of one app hands the chats to
+  the other when you open it there (unless agents are working).
+- **Calmer look.** No coloured status blobs: a thin spinner while working, a line warning icon when a chat waits for
+  you (accent colour) or failed (red), a small dot for a reply you have not read. Tab close buttons are a small line
+  cross. Fewer toolbar icons: Calendar, To-do and Email moved to the sidebar with counts; help is in the More menu;
+  the layout is one button. The model selector is a clean pill with a grouped list. Popups wrap their text and stay
+  on screen at any size and scaling.
+- Fixes found on the way: saving the settings without changes could change the default to-do list; the lock of the
+  data folder could be taken from a running engine; a new engine could not be found by other apps until a window
+  asked it for a token.
+
 ## 0.4.5 — questions from the host application, with earlier chats
 
 - A question sent by the host application (SPM Studio's editors) right as the web panel opens now always lands in

@@ -310,6 +310,7 @@ function route() {
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
   state.page = view === 'settings' ? (parts[1] || '') : '';
   els.app.classList.remove('drawer');
+  document.querySelectorAll('.popover, .menu').forEach((p) => (p.close ? p.close() : p.remove()));   // nothing stays over the new page
   renderNav();
   renderChatList();
   clear(els.view);

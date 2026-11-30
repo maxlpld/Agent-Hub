@@ -38,9 +38,24 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Routing profiles (Eco, Balanced, Performance, Local only, Manual) | ✓ | ✓ | ✓ | |
 | Model per chat, default model | ✓ | ✓ | ✓ | |
 | Per reply: model, provider colour, tokens (reported / estimated), cost, duration | ✓ | ✓ | ✓ | |
+| Which backend and model answered, shown on every reply | ✓ | ✓ | ✓ | 0.5 (Codex: from its config) |
+| `@claude` / `@codex` / `@pi` / `@local` and "ask Claude …" hand one message to that backend (autocomplete); never re-routed | ✓ | ✓ | ✓ | 0.5 |
+| Setup self-knowledge for every backend (accounts, active backend, routing, permissions, skills; no secrets) | ✓ | ✓ | ✓ | 0.5 |
+| Final message replaces the streamed one (never shown twice); external text without emoji | ✓ | ✓ | ✓ | 0.5 |
+| Model picker: pill with icon + short name, grouped list (Agents / Cloud / Local) with descriptions | n/a | ✓ | ✓ | 0.5 |
 | Local monitoring strip (CPU / GPU, tokens per second) | ✓ | — | ✓ | engine publishes `local.stats`; web shows no strip yet |
 | GitHub through `gh` (own account; fork + PR elsewhere) | ✓ | ◐ | ✓ | web: used by agents and "Open PR"; the status page is native |
 | Host integrations (Consensus, Zotero) status | n/a | — | ✓ | SPM Studio's own settings page |
+
+## Settings, updates and shared engine (0.5)
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Settings pages: General, AI accounts, Agents, Routing & usage, Permissions, Mode & server, Skills, Calendar · To-do · Email, Voice, Updates, About (+ host page) | ✓ | ✓ | ✓ | one structure (`settings_layout`) |
+| Settings search by label and help text | ✓ | ✓ | ✓ | |
+| Updates page: check, changelog, SHA-256 verified download, install, restart; check at start | ✓ | ✓ | ✓ | inside a host: the host's update action |
+| Calendar / To-do / Email in the sidebar with badges | ✓ | ✓ | ✓ | `/api/v1/badges` |
+| One shared data folder and engine with the host app (connect, newer engine serves both, handover) | ✓ | ✓ | ✓ | |
 
 ## Approvals and security
 
@@ -76,7 +91,8 @@ interface stays the default and the web interface is chosen in Settings › Gene
 
 | Feature | Engine | Web | Native | Note |
 |---|---|---|---|---|
-| Usage rings per account, provider colour, only provider-reported limits ("limit n/a" otherwise) | ✓ | ✓ | ✓ | |
+| Usage rings per cloud account (no Pi ring; Pi's use counts in the account it used), provider colour, only provider-reported limits ("not reported yet" with the reason otherwise) | ✓ | ✓ | ✓ | 0.5 |
+| Refresh in the ring popover ("updated 3 min ago"); automatic refresh of values older than 3 hours (setting) | ✓ | ✓ | ✓ | 0.5 |
 | Usage details: 5-hour and weekly windows, reset times, tokens / cost observed | ✓ | ✓ | ✓ | |
 
 ## Calendar

@@ -41,7 +41,7 @@ the app (Settings › Mode & server), with a *Test connection* button.
 | Skills | One library in the open Agent Skills format for Claude Code, Codex and Pi (and matching instructions for chat models); add from a folder, a .zip / .skill file, a GitHub URL or by asking in a chat — always after an approval card that lists the files, pinned to the approved content |
 | Brainstorming | Economical model, execution blocked by the engine, running specification, budget, *Generate final prompt*, *Start execution* |
 | Voice | Hold F11 or press the microphone, also on the iPhone; offline (Vosk, en / fr / de) or a cloud service you allowed |
-| Usage | One ring per account: share of the limit window and reset time only as reported by the provider, otherwise "limit n/a" |
+| Usage | One ring per cloud account (Claude, ChatGPT, API keys; Pi has none, its use counts in the account it used): share of the limit window and reset time only as reported by the provider, otherwise "not reported yet" with the reason and a Refresh button |
 | Calendar | Day / week / month / schedule, several calendars, recurrence, reminders (also as iPhone notifications), .ics, subscriptions, Google / Microsoft / iCloud sync |
 | To-do | Lists, tags, priority, deadlines, subtasks, smart views, quick add in plain language; dated tasks in the calendar |
 | E-mail | IMAP / SMTP or OAuth; the assistant reads and drafts; **every message waits in the outbox for your Send click** — [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
@@ -52,7 +52,7 @@ the app (Settings › Mode & server), with a *Test connection* button.
 Desktop (the app window, with the engine inside):
 
 ```bash
-pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.4.5/agent_hub-0.4.5-py3-none-any.whl
+pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.5.0/agent_hub-0.5.0-py3-none-any.whl
 agent-hub install-desktop      # applications-menu entry and icon (Linux)
 agent-hub
 ```
