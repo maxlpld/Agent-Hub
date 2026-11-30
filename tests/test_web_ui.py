@@ -66,6 +66,7 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page.wait_for_selector('.sidebar .brand')
         page.keyboard.press('Control+n')
         page.wait_for_selector('.composer textarea')
+        page.wait_for_selector('.chat .topbar h1 >> text=New chat')      # the new chat is open (not still loading)
         page.click('.composer .model-pill')                              # 0.5: the model picker is a pill + list
         page.click('.picker-row[data-key="fake"]')
         page.fill('.composer textarea', 'hello from the browser')

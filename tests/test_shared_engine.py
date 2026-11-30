@@ -217,7 +217,7 @@ def test_a_native_window_hands_the_folder_over_when_idle(home, busy):
     root = home / 'shared'
     root.mkdir()
     script = home / 'owner.py'
-    script.write_text(OWNER)
+    script.write_text(OWNER, encoding='utf8')
     env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
     proc = subprocess.Popen([sys.executable, str(script), str(ROOT / 'src'), str(root), 'busy' if busy else 'idle'],
                             stdout=subprocess.PIPE, text=True, env=env)
@@ -252,7 +252,7 @@ def test_a_native_app_connects_to_a_running_engine(home):
     root = home / 'shared'
     root.mkdir()
     script = home / 'engine.py'
-    script.write_text(ENGINE)
+    script.write_text(ENGINE, encoding='utf8')
     proc = subprocess.Popen([sys.executable, str(script), str(ROOT / 'src'), str(root)], stdout=subprocess.PIPE,
                             text=True, env=dict(os.environ))
     try:

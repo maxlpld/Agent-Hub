@@ -36,6 +36,11 @@ class InstanceGuard(QObject):
         self.server = None
 
     def acquire(self) -> bool:
+        # A live owner first (an engine of another app, the background service or a native window): on some
+        # systems Qt treats a lock written by another program as stale and would take it over.
+        from .engine.lock import owner
+        if owner(self.root) and not self.lock.isLocked():
+            return False
         if not self.lock.tryLock(150):
             # removeStaleLockFile() removes the file whatever its state: only when its process is really gone
             # (an engine of another app or the background service holds it the same way)

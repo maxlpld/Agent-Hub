@@ -16,7 +16,7 @@ CHANGED = {
     'replace_classic': False, 'layout': 'grid', 'sidebar': False, 'send_with_enter': False,
     'routing_profile': 'eco', 'brainstorm_backend': 'codex', 'brainstorm_research': True,
     'brainstorm_max_tool_calls': 7, 'brainstorm_budget_tokens': 12345, 'voice_backend': 'cloud',
-    'voice_language': 'fr', 'voice_device': '', 'voice_cloud_consent': True, 'voice_cloud_connection': '',
+    'voice_language': 'fr', 'voice_device': 'usb-mic-7', 'voice_cloud_consent': True, 'voice_cloud_connection': 'c9',
     'voice_shortcut': 'F10', 'monitor': False, 'monitor_interval_ms': 2000, 'usage_warn_tokens_5h': 50000,
     'open_mode': 'window', 'detached_close': 'redock', 'standalone_theme': 'dark', 'font_scale': 120,
     'assistant_organizer': False, 'assistant_mail': False, 'assistant_reminders': False,
@@ -63,6 +63,7 @@ def test_native_settings_keep_every_value_when_saved(tmp_path):
     root.mkdir()
     (root / 'settings.json').write_text(json.dumps(CHANGED))
     core = HubCore(root)
+    core.backends = []                  # nothing detected here (as on a CI runner): chosen models are still kept
     try:
         before = settings.load(root)
         for key, value in CHANGED.items():

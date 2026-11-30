@@ -67,7 +67,7 @@ NATIVE = textwrap.dedent('''
 def test_native_popovers_wrap_and_stay_on_screen(tmp_path, scale):
     pytest.importorskip('PySide6')
     script = tmp_path / 'pop.py'
-    script.write_text(NATIVE)
+    script.write_text(NATIVE, encoding='utf8')
     env = dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_SCALE_FACTOR=scale, AGENT_HUB_DATA=str(tmp_path / 'd'))
     done = subprocess.run([sys.executable, str(script), str(ROOT / 'src'), str(tmp_path / 'hub')],
                           capture_output=True, text=True, env=env, timeout=120)

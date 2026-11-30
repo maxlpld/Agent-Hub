@@ -674,6 +674,8 @@ class SettingsDialog(SectionsMixin, QDialog):
         self.default_backend.addItem('Auto — choose by task size and free capacity', 'auto')
         for b in self.core.backends:
             self.default_backend.addItem(b['label'], b['key'])
+        if self.default_backend.findData(current) < 0:          # kept even when that model is not found right now
+            self.default_backend.addItem(f'{current} (not available now)', current)
         self.default_backend.setCurrentIndex(max(0, self.default_backend.findData(current)))
 
     def _suggest_local(self):
@@ -747,6 +749,8 @@ class SettingsDialog(SectionsMixin, QDialog):
         self.bs_backend.addItem('Auto — local conversational model, else a cheap API, else an agent read-only', 'auto')
         for b in self.core.backends:
             self.bs_backend.addItem(b['label'], b['key'])
+        if self.bs_backend.findData(self.conf['brainstorm_backend']) < 0:
+            self.bs_backend.addItem(f"{self.conf['brainstorm_backend']} (not available now)", self.conf['brainstorm_backend'])
         self.bs_backend.setCurrentIndex(max(0, self.bs_backend.findData(self.conf['brainstorm_backend'])))
         form.addRow('Brainstorming model', self.bs_backend)
         self.bs_research = QCheckBox('Allow bounded read-only research (reading files, web search)')
@@ -789,6 +793,8 @@ class SettingsDialog(SectionsMixin, QDialog):
         from ..voice import speech
         for dev_id, desc in speech.input_devices():
             self.voice_dev.addItem(desc, dev_id)
+        if self.conf['voice_device'] and self.voice_dev.findData(self.conf['voice_device']) < 0:
+            self.voice_dev.addItem(f"{self.conf['voice_device']} (not connected now)", self.conf['voice_device'])
         self.voice_dev.setCurrentIndex(max(0, self.voice_dev.findData(self.conf['voice_device'])))
         form.addRow('Microphone', self.voice_dev)
         self.voice_key = QLineEdit(self.conf['voice_shortcut'])
@@ -798,6 +804,9 @@ class SettingsDialog(SectionsMixin, QDialog):
         for c in ss.load_ai()['connections']:
             if ss.PROVIDERS.get(c['provider'], {}).get('wire') == 'openai':
                 self.voice_conn.addItem(c['label'], c['id'])
+        if self.conf['voice_cloud_connection'] and self.voice_conn.findData(self.conf['voice_cloud_connection']) < 0:
+            self.voice_conn.addItem(f"{self.conf['voice_cloud_connection']} (not found now)",
+                                    self.conf['voice_cloud_connection'])
         self.voice_conn.setCurrentIndex(max(0, self.voice_conn.findData(self.conf['voice_cloud_connection'])))
         form.addRow('Cloud connection', self.voice_conn)
         self.voice_consent = QCheckBox('I consent to sending recordings to this connection for transcription')
