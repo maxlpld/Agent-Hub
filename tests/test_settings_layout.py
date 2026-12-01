@@ -4,6 +4,7 @@ when the new settings window is saved."""
 from __future__ import annotations
 
 import json
+import urllib.parse
 
 import pytest
 
@@ -49,7 +50,11 @@ def test_every_stored_key_is_listed_on_a_page_and_found_by_the_search():
     # help texts (tooltips) are searched too
     assert any(e['key'] == 'usage_auto_refresh' for e in settings_layout.search('tiny amount'))
     assert any(e['key'] == 'full_access' for e in settings_layout.search('octopus'))
-    assert all(len(p['intro'].split('. ')) == 1 and p['intro'].endswith('.') for p in settings_layout.PAGES)
+    # one plain sentence per page; the Agents page uses the owner's wording (a sentence that introduces the cards)
+    agents = 'Agents are AI programs that can use tools and work on your files. Agent Hub can use these:'
+    assert settings_layout.page('agents')['intro'] == agents
+    assert all(len(p['intro'].split('. ')) == 1 and p['intro'].endswith('.') for p in settings_layout.PAGES
+               if p['key'] != 'agents')
 
 
 def test_native_settings_keep_every_value_when_saved(tmp_path):
@@ -94,8 +99,15 @@ def test_web_settings_layout_and_values_survive(tmp_path, monkeypatch):
         from agent_hub import settings
         assert set(settings.DEFAULTS) <= keys
         assert 'host' not in [p['key'] for p in layout['pages']]
-        hosted = api.get('/api/v1/settings/layout?host=Host%20App')
-        assert any(p['key'] == 'host' and p['title'] == 'Host App' for p in hosted['pages'])
+        # 0.6: a host's pages are named by what they contain (never after the host), with the host's icon
+        assert all(p['title'] != 'Host App' for p in api.get('/api/v1/settings/layout?host=Host%20App')['pages'])
+        pages = urllib.parse.quote(json.dumps([{'title': 'Literature', 'icon': 'book', 'intro': 'Papers.'},
+                                               {'title': 'Pi setup', 'place': 'agents'}]))
+        hosted = api.get('/api/v1/settings/layout?pages=' + pages)
+        lit = [p for p in hosted['pages'] if p.get('host')]
+        assert [(p['title'], p['icon'], p['intro']) for p in lit] == [('Literature', 'book', 'Papers.')]
+        keys = [p['key'] for p in hosted['pages']]
+        assert keys.index(lit[0]['key']) == keys.index('updates') - 1
         conf = api.get('/api/v1/settings')
         for key, value in CHANGED.items():
             if key in ('listen_everywhere', 'listen_everywhere_acknowledged'):
