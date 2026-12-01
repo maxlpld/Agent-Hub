@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 — a crash fix
+
+- Closing a window while the local monitoring strip was reading a slow sensor could stop the whole program
+  (inside a host app too). The reading now finishes on its own first.
+
 ## 0.6.1 — small fixes
 
 - Web interface: the chevron of the "Advanced" parts turns when they open, and the settings search field keeps its

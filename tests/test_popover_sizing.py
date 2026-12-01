@@ -140,3 +140,36 @@ def test_web_popovers_menus_and_picker_never_cut_text(tmp_path, monkeypatch):
         browser.close()
         pw.stop()
         handle.stop()
+
+
+def test_monitor_sampler_survives_its_window(tmp_path, monkeypatch):
+    """A monitoring thread still reading a slow sensor when its window is destroyed must not abort the program
+    (seen in SPM Studio's test run: 'QThread: Destroyed while thread is still running')."""
+    pytest.importorskip('PySide6')
+    import time as _time
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from agent_hub import monitor
+    from agent_hub.ui import widgets
+    monkeypatch.setattr(monitor, 'sample', lambda base: (_time.sleep(2.0), {})[1])     # slower than the wait
+
+    class Core:
+        conf = {'monitor': True, 'monitor_interval_ms': 100}
+        ai_conf = {}
+        backends = [{'key': 'ollama:x', 'group': 'local'}]
+    strip = widgets.MonitorStrip.__new__(widgets.MonitorStrip)
+    widgets.QFrame.__init__(strip)
+    strip.core, strip.sampler, strip._loaded = Core(), None, False
+    sampler = widgets._Sampler(100, 'http://127.0.0.1:9')
+    strip.sampler = sampler
+    strip.destroyed.connect(lambda *_a, s=sampler: widgets._retire(s))
+    sampler.start()
+    _time.sleep(0.2)
+    strip.deleteLater()
+    app.processEvents()
+    from PySide6.QtCore import QCoreApplication, QEvent
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert sampler in widgets._RUNNING_SAMPLERS or sampler.isFinished()
+    sampler.wait(5000)
+    app.processEvents()
+    assert sampler.isFinished()
