@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.6.0 — clearer settings, easy skill installs, updates inside SPM Studio
+
+- **Pages named by what they contain.** Inside SPM Studio, the page that held Consensus and Zotero was called
+  "SPM Studio"; it is now "Literature", with the book icon. A host app's pages appear only inside that host, never
+  named after it. The confusing "Connections · From … · One source of truth" box is gone: the Literature page is
+  the one place for those connections.
+- **Tidier settings pages.** Flat sections (a title, then its content; no box inside a box), an "&" in a title is
+  shown instead of disappearing, "Advanced" parts open and close with a chevron, buttons and text sit on one grid,
+  and plain buttons, lists and check boxes follow the light or dark theme.
+- **Add a skill by pasting what the skills website shows**: a GitHub address (repository, folder or SKILL.md page),
+  `owner/repo`, an install command such as `npx skills add owner/repo --skill name` or `/plugin marketplace add
+  owner/repo`, or the text of a SKILL.md. Commands are only read, never run: Agent Hub does the same install
+  itself. Also "Import file" (.zip / .skill), "Import folder" and drag and drop. Before anything is installed you see
+  a preview: name, description, source, every file (scripts marked), the commit or content it is pinned to, and
+  which agents get it; a repository with several skills shows a checklist. Installed skills are listed with an
+  on/off switch, "Check for update" (shows the changes before replacing anything) and Remove. Asking in a chat to
+  install a skill shows the same preview, in the app window too.
+- **"Check for update" of a skill** from a repository with several skills no longer reports a change every time.
+- **Agents page, understandable at a glance**: one sentence on what an agent is, then one card each for Pi, Claude
+  Code and Codex with what it does, its status ("Installed and signed in", "Installed, not signed in", "Not
+  installed") and one button that fits (Install help, Sign in, Test). Paths, the host's Pi setup, Pi's router and
+  the other details are in each card's "Advanced" part; nothing was removed.
+- **Updates inside SPM Studio.** Agent Hub can now be updated on its own, without waiting for an SPM Studio
+  release. The Updates page shows the version that comes with SPM Studio and the one in use; "Check for Agent Hub
+  updates" downloads a newer release, checks its checksum, wheel hash and files, and keeps it in your user folder
+  (never in SPM Studio's install folder). SPM Studio uses the newest version that fits it at its next start, falls
+  back to its own copy if that version fails (and says so), and "Return to the bundled version" or "Use the previous
+  version" go back. "Check for SPM Studio updates" is still there. The standalone app updates as before.
+- **English only.** Agent Hub's own interface no longer names SPM Studio anywhere (a host's name comes from the
+  host), and a test flags French words in the interface.
+- For hosts: host contract 1.3 (page icons and intros, `agent_hub_versions()`, `versions.py`); see
+  docs/INTEGRATION_CONTRACT.md.
+
 ## 0.5.0 — it works with your real tools, clearer settings, a calmer look
 
 - **Every backend answers for real**, checked on a real computer with Pi, Claude Code, Codex and a local Ollama model,

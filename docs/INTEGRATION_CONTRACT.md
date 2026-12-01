@@ -46,5 +46,17 @@ if guard.acquire():
   setup). Hosts keep the shared data folder (`data_dir` not overridden) so the standalone app and the host use the
   same chats, accounts, settings, skills and one engine; older host-specific locations go in `legacy_data_dirs()`
   (copied once, never moved).
+* **1.3 additions** (Agent Hub 0.6, all optional): `settings_pages()` entries may carry a fifth and sixth element,
+  an icon name (line icon set, e.g. `'book'`) and a one-sentence intro. Every entry not placed under Agents is its
+  own settings page, **named by what it contains** (e.g. "Literature"), with that icon, shown only inside the host;
+  a page is never named after the host. `agent_hub_versions()` → `{'bundled', 'host_version', 'active', 'source':
+  'bundled' | 'user' | 'standalone', 'note', 'needs': (major, minor), 'restart': callable | None}`: Agent Hub can
+  then be updated on its own inside the host. Its Updates page shows both versions, installs a checked release into
+  the user's `<data>/versions/<version>/` folder (never into the host's install folder) and offers "Return to the
+  bundled version" and "Use the previous version". The host calls `agent_hub/versions.py` (standard library only,
+  loaded by path before anything imports `agent_hub`): `activate(bundled_package, needs)` loads the newest copy that
+  fits the host contract (bundled, user-installed or the standalone app) and falls back to the bundled one, with a
+  one-line note, when that copy fails. `integrations()` is no longer shown in the settings (the host's own page
+  shows those connections).
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.
