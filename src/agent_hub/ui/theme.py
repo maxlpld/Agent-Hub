@@ -245,7 +245,8 @@ QLabel#hubHeading {{ font-size: 17px; font-weight: 600; color: {t['text']}; }}
 #hubSettings QCheckBox::indicator:checked {{ background: {t['accent']}; border-color: {t['accent']};
     image: url({_icon_file('check', dict(t, muted=t['accent_fg'], text=t['accent_fg']))}); }}
 #hubSettings QCheckBox::indicator:disabled {{ background: {t['surface_alt']}; border-color: {t['border']}; }}
-#hubSettings QLabel {{ color: {t['text']}; }}
+#hubSettings QLabel, #hubSettings QToolButton {{ color: {t['text']}; }}
+#hubSettings QLabel#hint {{ color: {t['muted']}; }}
 #hubSettings QToolTip {{ background: {t['surface']}; color: {t['text']}; border: 1px solid {t['border']}; }}
 #hubSettings QPushButton[primary="true"] {{ background: {t['accent']}; color: {t['accent_fg']};
     border: 1px solid {t['accent']}; border-radius: 6px; padding: 5px 14px; }}
