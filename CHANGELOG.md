@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 — small fixes
+
+- Web interface: the chevron of the "Advanced" parts turns when they open, and the settings search field keeps its
+  width on a narrow screen (it was squeezed to a small box).
+- Skills: on Windows only a script's file type marks it as a script in the preview (every file was marked).
+
 ## 0.6.0 — clearer settings, easy skill installs, updates inside SPM Studio
 
 - **Pages named by what they contain.** Inside SPM Studio, the page that held Consensus and Zotero was called
