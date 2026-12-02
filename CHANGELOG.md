@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.7.0 — calendar fixed, meeting links and reminders, a calmer to-do panel, clearer settings
+
+- **Creating events works again.** The event editor crashed as soon as it opened, so the Create button, clicking
+  or dragging in the calendar, the `c` key and double-clicking a day did nothing, and existing events could not be
+  edited. All of them work, and each has a test.
+- **"This and following events" works** when you change the time in the editor (it stopped with an error).
+- **Event types**, chosen at the top of the editor: Event, Task, Meeting, Out of office and Focus time. A Task is a
+  to-do with that date, linked both ways with its calendar entry.
+- **Video calls.** Paste any meeting link into the new "Video call" field. Links of Zoom, Microsoft Teams, Google
+  Meet, Webex, Jitsi, Whereby, GoTo Meeting, Skype, Slack huddles and Discord are recognised and named, also in the
+  location, the description and imported .ics files (URL, LOCATION, DESCRIPTION, X-GOOGLE-CONFERENCE and the
+  Microsoft Teams fields). Any other link is shown as "Meeting link".
+- **Meeting reminders.** A few minutes before a meeting (5 by default, Settings › Calendar), a small window appears
+  on top of everything, also when Agent Hub is minimised: title, time, "starts in 5 min", and Join, Snooze (1, 5 or
+  10 min), Open event and Dismiss. Join opens the meeting in its desktop app when it is installed and in your
+  browser otherwise. Each event can set its own time or turn it off. A reminder missed while the app was closed is
+  shown once at the next start, and the phone gets the same reminder as a notification with Join.
+- **Undo** after deleting, moving or changing an event (native and web).
+- **To-do: the detail panel appears only when you ask for it**: double-click a task, press Enter or Ctrl+E, choose
+  Edit in its menu, or add a task with details (Shift+Enter). Esc, its close icon or a click on empty space hide it
+  again, and the list takes the full width. Its width is remembered.
+- **To-do fixes:** an empty deadline or start date reads "No date" instead of "Sat 1 Jan 2000"; the panel no longer
+  cuts off the time field and the Delete button; the title field says "Task name"; tags are listed with their counts
+  right under the lists, or a hint says how to add one.
+- **Clearer settings.** One word per idea everywhere (see docs/GLOSSARY.md): engine, server, device, account,
+  agent, model, routing, approval, full access. Every page starts with one short sentence; options have short
+  names and one line saying what they change; ports, addresses and paths are under "Advanced"; long explanations
+  moved to "Learn more". Calendar, To-do and Email have a page each.
+- **Mode & server:** "Where the AI runs" with three plain choices (Cloud only, This computer, My server). The server
+  address sits beside "Test connection", the port is under Advanced, and you can pair a phone or PC right there
+  (code and QR code) and revoke devices. The diagram was redrawn so no label touches a box or a line.
+- Dark mode: lists in the settings, the to-do panel and the event editor follow the theme.
+
 ## 0.6.2 — a crash fix
 
 - Closing a window while the local monitoring strip was reading a slow sensor could stop the whole program
