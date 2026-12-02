@@ -864,7 +864,7 @@ class Api:
             conn = next((c for c in ss.load_ai().get('connections', []) if c['id'] == conf.get('voice_cloud_connection')),
                         None)
             if conn is None:
-                raise ValueError('choose the cloud transcription connection in Settings › Voice')
+                raise ValueError('choose the cloud account in Settings › Voice')
             text = speech.transcribe_cloud(pcm, conn.get('base') or ss.PROVIDERS[conn['provider']]['base'],
                                            ss.api_key(conn), lang)
         else:

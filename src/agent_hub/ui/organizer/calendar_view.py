@@ -1119,6 +1119,7 @@ class CalendarWindow(QMainWindow):
         return side
 
     def apply_theme(self):
+        self.setPalette(theme.palette())          # plain controls follow light / dark too
         r = int(theme.tokens().get('hub_radius', 12))
         self.setStyleSheet(theme.stylesheet() + f"""
 #calRoot {{ background: {t('window')}; color: {t('text')}; }}

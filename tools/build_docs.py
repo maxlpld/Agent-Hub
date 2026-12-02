@@ -30,14 +30,15 @@ def render() -> str:
             lines += [f"### {step['title']}", '']
             for item in step['body']:
                 lines += ['```sh', item['code'], '```', ''] if 'code' in item else [item['text'], '']
-    lines += ['## The modes', '',
-              '1. **Direct**: chat with a cloud API or a local model. Simple setup, no agent tools.',
-              '2. **Local agent**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, router, '
-              'approvals, skills, worktrees).',
-              '3. **Remote agent**: exactly mode 2, with the engine on a home server or VPS; the local app is only a client.',
-              '', 'Modes 2 and 3 are the same code; only the place where the engine runs differs. "Move my local setup '
-              'to a server" (Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do '
-              'without any secret; on the server you sign in to Claude, Codex and Pi again.', '']
+    lines += ['## Where the AI runs', '',
+              '1. **Cloud only (no agents)**: chat with a cloud API or a local model. Simple setup, no agents or file '
+              'tools.',
+              '2. **This computer**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, routing, '
+              'approvals, skills, worktrees), with the engine running in the background.',
+              '3. **My server**: the same, with the engine on a home server or VPS; this app is then one of its devices.',
+              '', 'Choices 2 and 3 run the same engine in a different place. "Move my local setup to a server" '
+              '(Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any '
+              'secret; on the server you sign in to Claude, Codex and Pi again.', '']
     return '\n'.join(lines).rstrip() + '\n'
 
 

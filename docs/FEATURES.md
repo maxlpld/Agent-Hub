@@ -3,7 +3,7 @@
 Every feature Agent Hub has, wherever it lived before 0.4 (this repository, the public SPM Studio, the private
 SPM Studio extension, `docs/AGENT_HUB_INVENTORY.md` of the extension). Each must keep working.
 
-Columns: **Engine** — available through the engine / API (`/api/v1`), so in every client and on a server.
+Columns: **Engine** — available through the engine / API (`/api/v1`), so in every window, on every device and on a server.
 **Web** — in the web interface (app window, SPM Studio panel, browser, iPhone). **Native** — in the native Qt
 interface (kept; "Native interface" in Settings › General). ✓ works · ◐ partly (see note) · — not there · n/a.
 
@@ -24,7 +24,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Attach text files (several, drag and drop, paste) | ✓ | ✓ | ✓ | |
 | Attach the active scan's metadata (host context) | ✓ | ✓ | ✓ | through the bridge in SPM Studio |
 | Runs survive closed windows; restart → "interrupted" + Resume | ✓ | ✓ | — | new in 0.4 (engine) |
-| Same live state for several clients (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
+| Same live state for several devices and windows (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
 
 ## Agents, models and routing
 
@@ -38,9 +38,9 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Routing profiles (Eco, Balanced, Performance, Local only, Manual) | ✓ | ✓ | ✓ | |
 | Model per chat, default model | ✓ | ✓ | ✓ | |
 | Per reply: model, provider colour, tokens (reported / estimated), cost, duration | ✓ | ✓ | ✓ | |
-| Which backend and model answered, shown on every reply | ✓ | ✓ | ✓ | 0.5 (Codex: from its config) |
-| `@claude` / `@codex` / `@pi` / `@local` and "ask Claude …" hand one message to that backend (autocomplete); never re-routed | ✓ | ✓ | ✓ | 0.5 |
-| Setup self-knowledge for every backend (accounts, active backend, routing, permissions, skills; no secrets) | ✓ | ✓ | ✓ | 0.5 |
+| Which agent and model answered, shown on every reply | ✓ | ✓ | ✓ | 0.5 (Codex: from its config) |
+| `@claude` / `@codex` / `@pi` / `@local` and "ask Claude …" hand one message to that agent or model (autocomplete); never re-routed | ✓ | ✓ | ✓ | 0.5 |
+| Setup self-knowledge for every agent and model (accounts, active agent or model, routing, permissions, skills; no secrets) | ✓ | ✓ | ✓ | 0.5 |
 | Final message replaces the streamed one (never shown twice); external text without emoji | ✓ | ✓ | ✓ | 0.5 |
 | Model picker: pill with icon + short name, grouped list (Agents / Cloud / Local) with descriptions | n/a | ✓ | ✓ | 0.5 |
 | Local monitoring strip (CPU / GPU, tokens per second) | ✓ | — | ✓ | engine publishes `local.stats`; web shows no strip yet |
@@ -130,7 +130,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 
 | Feature | Engine | Web | Native | Note |
 |---|---|---|---|---|
-| Accounts: IMAP / SMTP presets, app passwords, OAuth (Gmail, Microsoft 365) | ✓ | ◐ | ✓ | set up in the native settings; then usable from every client |
+| Accounts: IMAP / SMTP presets, app passwords, OAuth (Gmail, Microsoft 365) | ✓ | ◐ | ✓ | set up in the native settings; then usable from every device |
 | Read, search, summarise, draft with the assistant | ✓ | ✓ | ✓ | |
 | Outbox card: full message, Edit, Send (click), Discard | ✓ | ✓ | ✓ | |
 | Administrative e-mails → to-do + form card (fill the PDF, draft the reply) | ✓ | ◐ | ✓ | web: the to-do and a card; the form is native |
@@ -157,7 +157,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 
 | Feature | Engine | Web | Note |
 |---|---|---|---|
-| Three modes (Direct, Local agent, Remote agent), chosen at first run | ✓ | ✓ | modes 2 and 3 are the same code |
+| Three modes (Cloud only, This computer, My server), chosen at first run | ✓ | ✓ | modes 2 and 3 are the same code |
 | Server mode `agent-hub serve`, background service (systemd / launchd / log-on task) | ✓ | ✓ | |
 | Installable web app (manifest, service worker, offline shell), web push with local VAPID keys | ✓ | ✓ | |
 | Worktree per chat in a repository, review card (diff, local-ci), Merge only when green, Open PR, Discard | ✓ | ✓ | |

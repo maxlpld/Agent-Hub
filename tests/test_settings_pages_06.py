@@ -101,7 +101,7 @@ def test_standalone_shows_no_host_pages(app, tmp_path):
     core = HubCore(tmp_path / 'hub')
     try:
         d = SettingsDialog(core)
-        assert not any(k.startswith('host') for k in d.page_keys) and d.nav.count() == 11
+        assert not any(k.startswith('host') for k in d.page_keys) and d.nav.count() == 13
         d.close()
     finally:
         core.shutdown()
@@ -128,7 +128,7 @@ def test_agents_page_cards_and_every_older_option_is_reachable(app, tmp_path, mo
         d = SettingsDialog(core)
         page = d.stack.widget(d.page_keys.index('agents')).widget()
         texts = [w.text() for w in page.findChildren(QLabel)]
-        assert 'Agents are AI programs that can use tools and work on your files. Agent Hub can use these:' in texts
+        assert 'Agents are AI programs that use tools and work on your files.' in texts
         cards = d.agent_cards
         assert list(cards) == ['pi', 'claude', 'codex']
         assert [cards[k]['status'].text() for k in cards] == ['Not installed', 'Installed and signed in',
@@ -144,7 +144,7 @@ def test_agents_page_cards_and_every_older_option_is_reachable(app, tmp_path, mo
         buttons = [b.text() for b in pi_adv.findChildren(QPushButton)]
         assert any(t.startswith(('Set up Pi in', 'Install Pi')) for t in buttons) and 'Look again' in buttons
         assert 'pi setup page' in [w.text() for w in pi_adv.findChildren(QLabel)]           # the host's Pi setup
-        assert any('Recommended profile' in w.text() for w in pi_adv.findChildren(QLabel))
+        assert any(w.text().startswith('Recommended:') for w in pi_adv.findChildren(QLabel))      # 0.7 wording
         assert d.worktrees_box is not None and set(d.wt_fields) == {'worktrees_root', 'repos_root', 'ci_command'}
         assert d.findChild(type(pi_adv), 'hubWorktreesAdvanced') is not None
         assert d.gh_in.text() == 'Sign in with GitHub…' and d.gh_out.text() == 'Sign out'

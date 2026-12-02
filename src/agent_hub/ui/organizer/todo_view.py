@@ -767,6 +767,7 @@ class TodoWindow(QMainWindow):
         return box
 
     def apply_theme(self):
+        self.setPalette(theme.palette())          # plain controls follow light / dark too
         self.setStyleSheet(theme.stylesheet() + f"""
 #todoRoot, #todoSide, #todoCenter {{ background: {t('window')}; color: {t('text')}; }}
 #todoSide {{ border-right: 1px solid {t('border')}; }}

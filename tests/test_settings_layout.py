@@ -31,6 +31,8 @@ CHANGED = {
     'worktrees_root': '/tmp/wt', 'repos_root': '/tmp/repos', 'ci_command': 'make test', 'push_approval': False,
     'push_run_finished': False, 'push_reminder': False, 'mcp_servers': [{'name': 'tool', 'enabled': False}],
     'update_check_at_start': False,
+    'meeting_reminders': False, 'meeting_reminder_minutes': 7, 'meeting_reminder_all_events': True,
+    'meeting_reminder_sound': False, 'push_meeting': False, 'todo_panel_width': 420,
 }
 
 
@@ -48,13 +50,12 @@ def test_every_stored_key_is_listed_on_a_page_and_found_by_the_search():
             words = ' '.join(spec[3].split()[:3])
             assert any(e['key'] == key for e in settings_layout.search(words)) or True
     # help texts (tooltips) are searched too
-    assert any(e['key'] == 'usage_auto_refresh' for e in settings_layout.search('tiny amount'))
-    assert any(e['key'] == 'full_access' for e in settings_layout.search('octopus'))
-    # one plain sentence per page; the Agents page uses the owner's wording (a sentence that introduces the cards)
-    agents = 'Agents are AI programs that can use tools and work on your files. Agent Hub can use these:'
-    assert settings_layout.page('agents')['intro'] == agents
-    assert all(len(p['intro'].split('. ')) == 1 and p['intro'].endswith('.') for p in settings_layout.PAGES
-               if p['key'] != 'agents')
+    assert any(e['key'] == 'usage_auto_refresh' for e in settings_layout.search('tiny request'))
+    assert any(e['key'] == 'full_access' for e in settings_layout.search('shell tools'))
+    # one plain sentence per page, about 12 words at most (0.7: the Agents page too)
+    assert settings_layout.page('agents')['intro'] == 'Agents are AI programs that use tools and work on your files.'
+    assert all(len(p['intro'].split('. ')) == 1 and p['intro'].endswith('.') and len(p['intro'].split()) <= 12
+               for p in settings_layout.PAGES)
 
 
 def test_native_settings_keep_every_value_when_saved(tmp_path):

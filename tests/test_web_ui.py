@@ -88,7 +88,7 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page.keyboard.press('Control+,')
         page.wait_for_selector('.settings-nav')
         page.click('.settings-nav >> text=Mode & server')                # 0.5: paired devices are in Mode & server
-        page.click('text=Pair a new device')
+        page.click('text=Pair a device')
         page.wait_for_selector('.code-big')
         assert not errors, errors
     finally:

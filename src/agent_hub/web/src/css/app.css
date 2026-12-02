@@ -460,3 +460,5 @@ pre.code code { display: block; padding: 10px 12px; background: none; white-spac
 .vc-hint svg { width: 16px; height: 16px; flex: none; }
 .toast.with-action { display: flex; align-items: center; gap: 10px; }
 .toast.with-action .btn { color: inherit; border-color: currentColor; background: transparent; }
+.address-row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.address-row input { flex: 1 1 220px; min-width: 0; }

@@ -44,7 +44,7 @@ def test_web_agents_cards_and_skill_preview(tmp_path, monkeypatch):
         page.goto(f'{handle.url}/#/settings/agents')
         page.wait_for_selector('.agent-card')
         assert page.locator('.agent-card').count() == 3
-        assert page.locator('.page-intro').inner_text().startswith('Agents are AI programs that can use tools')
+        assert page.locator('.page-intro').inner_text().startswith('Agents are AI programs that use tools')
         assert [x.strip() for x in page.locator('.agent-card h3').all_inner_texts()] == ['Pi', 'Claude Code', 'Codex']
         assert page.locator('.agent-card details.collapsible[open]').count() == 0          # Advanced: collapsed
         assert page.locator('details.collapsible summary', has_text='worktrees').count() == 1

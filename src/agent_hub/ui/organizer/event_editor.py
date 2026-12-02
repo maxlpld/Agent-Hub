@@ -163,6 +163,16 @@ class EventEditor(QDialog):
         self.deleted = False
         self.result_fields = None
         self.setObjectName('hubEventEditor')
+        self.setPalette(theme.palette())
+        r = int(theme.tokens().get('hub_radius', 12))
+        tk = theme.tokens()
+        self.setStyleSheet(theme.stylesheet() + f"""
+QDialog#hubEventEditor {{ background: {tk.get('window')}; color: {tk.get('text')}; }}
+QToolButton#hubKind {{ border: 1px solid {tk.get('border')}; border-radius: {r}px; padding: 4px 10px;
+    background: {tk.get('surface')}; color: {tk.get('text')}; }}
+QToolButton#hubKind:checked {{ background: {tk.get('selection')}; font-weight: 600; }}
+QToolButton#hubKind:disabled {{ color: {tk.get('subtle')}; }}
+""")
         self.setWindowTitle('Edit event' if event else 'New event')
         self.resize(580, 680)
         ev = dict(event or {})

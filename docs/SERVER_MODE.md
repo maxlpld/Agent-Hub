@@ -4,11 +4,17 @@
 
 ![How the server setup fits together](img/server-overview.svg)
 
-The Agent Hub engine runs on the server: the agents (Claude Code, Codex, Pi), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts. Closing your PC changes nothing: runs continue on the server, and you can follow them and approve from the iPhone. Nothing is exposed to the internet: the engine listens only on the server itself, and your devices reach it through Tailscale, a private network that only your own paired devices can join.
+Your server runs the agents, so they keep working when your PC is off. Your phone and PC reach it through Tailscale, a private network. Nothing is open to the internet.
 
 ![The three modes side by side](img/modes.svg)
 
 ## What happens where
+
+The Agent Hub engine runs on the server: the agents (Claude Code, Codex, Pi), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts.
+
+Closing your PC changes nothing: runs continue on the server, and you can follow them and approve from the iPhone.
+
+Nothing is exposed to the internet: the engine listens only on the server itself, and your devices reach it through Tailscale, a private network that only your own paired devices can join.
 
 In mode 3 the agents work on the server's files: repositories are cloned on the server under `~/github`, and each chat that changes one works in its own worktree there.
 
@@ -62,7 +68,7 @@ sudo tailscale serve --bg --https=443 http://127.0.0.1:8765
 tailscale serve status
 ```
 
-The service starts the engine with `--tailscale`, so it accepts this machine's tailnet name (Settings › Mode & server › Tailscale names).
+The service starts the engine with `--tailscale`, so it accepts this machine's tailnet name (Settings › Mode & server › Advanced › Tailscale names).
 
 ### 5. Firewall
 
@@ -76,7 +82,7 @@ On the server, create a one-time code (valid five minutes):
 sudo -iu agenthub agent-hub pair --qr
 ```
 
-PC: in the Agent Hub app or SPM Studio, Settings › Mode & server › Connect to an Agent Hub server, give the address (https://<server>.<tailnet>.ts.net) and type the code.
+PC: in the Agent Hub app or SPM Studio, Settings › Mode & server: choose My server, give the address (https://<server>.<tailnet>.ts.net), press Connect and type the code.
 
 iPhone: with the Tailscale app connected, scan the QR code (or open the address and type the code), then Share › Add to Home Screen. Open it from the home screen and turn on Settings › Notifications.
 
@@ -162,7 +168,7 @@ Also close every port in the VPS provider's own firewall, if it has one.
 sudo -iu agenthub agent-hub pair --qr
 ```
 
-PC: Settings › Mode & server › Connect to an Agent Hub server. iPhone: scan the code with the Tailscale app connected, then Share › Add to Home Screen, and turn on notifications.
+PC: Settings › Mode & server › My server, then Connect. iPhone: scan the code with the Tailscale app connected, then Share › Add to Home Screen, and turn on notifications.
 
 ### 7. Updating
 
@@ -183,10 +189,10 @@ Copy the archive to a private place (it contains your chats and the encrypted se
 
 Settings › Mode & server › Test connection.
 
-## The modes
+## Where the AI runs
 
-1. **Direct**: chat with a cloud API or a local model. Simple setup, no agent tools.
-2. **Local agent**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, router, approvals, skills, worktrees).
-3. **Remote agent**: exactly mode 2, with the engine on a home server or VPS; the local app is only a client.
+1. **Cloud only (no agents)**: chat with a cloud API or a local model. Simple setup, no agents or file tools.
+2. **This computer**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, routing, approvals, skills, worktrees), with the engine running in the background.
+3. **My server**: the same, with the engine on a home server or VPS; this app is then one of its devices.
 
-Modes 2 and 3 are the same code; only the place where the engine runs differs. "Move my local setup to a server" (Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any secret; on the server you sign in to Claude, Codex and Pi again.
+Choices 2 and 3 run the same engine in a different place. "Move my local setup to a server" (Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any secret; on the server you sign in to Claude, Codex and Pi again.

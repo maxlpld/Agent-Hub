@@ -387,16 +387,14 @@ def test_settings_dialog_builds_every_page(qt, hub):
     from agent_hub.ui.settings_dialog import SettingsDialog
     d = SettingsDialog(hub)
     titles = [p['title'] for p in settings_layout.PAGES]
-    assert d.pages == titles and d.nav.count() == 11                 # standalone: no host page
-    assert [d.organizer_tabs.tabText(i) for i in range(d.organizer_tabs.count())] == \
-        ['Calendar', 'To-do', 'Email', 'Assistant']
-    for title in ('Calendar', 'To-do', 'E-mail accounts', 'Assistant & Organizer'):
-        assert title in [t for t, _p, _s in d.extra_pages]
-    d.search.setText('consent')
+    assert d.pages == titles and d.nav.count() == 13                 # standalone: no host page (0.7: 13 pages)
+    # 0.7: Calendar, To-do and Email are pages of their own (the assistant's options are on them)
+    assert [t for t, _p, _s in d.extra_pages][:3] == ['Calendar', 'To-do', 'Email']
+    d.search.setText('cloud audio')
     assert not d.nav.item(titles.index('Voice')).isHidden()
     assert not d.results.isHidden() and 'Voice' in d.results.item(0).text()
     d.search.clear()
-    for old, new in (('Pi Agent', 'Agents'), ('AI Providers', 'AI accounts'), ('Calendar', 'Calendar, To-do, Email'),
+    for old, new in (('Pi Agent', 'Agents'), ('AI Providers', 'AI accounts'), ('Calendar', 'Calendar'), ('E-mail', 'Email'),
                      ('Desktop Integration', 'General'), ('Updates & Diagnostics', 'Updates')):
         assert d.select(old) and d.pages[d.nav.currentRow()] == new, old
     d._save()

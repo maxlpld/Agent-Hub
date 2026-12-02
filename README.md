@@ -10,11 +10,11 @@ panel. Linux, macOS, Windows.
 
 ![The three modes side by side](docs/img/modes.svg)
 
-1. **Direct** — chat with a cloud API or a local model. Simple setup, no agent tools.
-2. **Local agent** — the full setup on your PC: Pi, Claude Code and Codex, cloud and local models, routing,
+1. **Cloud only (no agents)** — chat with a cloud API or a local model. Simple setup, no agents or file tools.
+2. **This computer** — the full setup on your PC: Pi, Claude Code and Codex, cloud and local models, routing,
    approvals, skills, worktrees.
-3. **Remote agent** — exactly the same, with the engine on your home server or a VPS; your PC and your iPhone are
-   only windows to it.
+3. **My server** — exactly the same, with the engine on your home server or a VPS; your PC and your iPhone are
+   its devices.
 
 ## Server mode
 
@@ -34,7 +34,7 @@ the app (Settings › Mode & server), with a *Test connection* button.
 |---|---|
 | Chats & projects | New / rename / pin / archive / delete / search / export; projects with a working folder and instructions; new chats proposed to the matching project |
 | Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
-| Backends | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
+| Agents and models | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
 | Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency; busy model → ask / switch / queue |
 | Approvals | Allowed folders or full access; otherwise Allow / Always allow / Deny cards, answerable from any paired device. Anything that would leave on your behalf (e-mail, push, upload, post) always asks, also with full access |
 | Worktrees | A chat that changes a git repository works in its own worktree and branch; *Review changes* shows the diff and the local CI result; Merge only when green, or Open PR / Keep working / Discard |
@@ -63,7 +63,7 @@ Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md
 ## Documentation
 
 * [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — home server or VPS with Tailscale, pairing the PC and the iPhone
-* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, clients, events, security, storage, the web stack
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, devices, events, security, storage, the web stack
 * [docs/API.md](docs/API.md) — the engine API (`/api/v1`, WebSocket events)
 * [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
 * [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Agent Hub (pinned version + hash)

@@ -1,6 +1,6 @@
-# Provider capability matrix
+# Accounts, agents and models
 
-| Backend | Connection | Chat | Agent tools | Approvals | Model discovery | Usage reported | Quota / reset |
+| Agent or model | Sign-in | Chat | Agent tools | Approvals | Model discovery | Usage reported | Quota / reset |
 |---|---|---|---|---|---|---|---|
 | Pi (own or host-managed) | Pi's own accounts (OAuth / API keys in `~/.pi`) | ✓ | ✓ files, shell, extensions | ✓ approval gate (`pi -e`) | Pi / router config | ✓ per message (`message_end.usage`) | not available |
 | Claude Code | its own sign-in (Pro/Max subscription or API) | ✓ | ✓ | ✓ permission-prompt MCP tool; plan mode in brainstorming | from Claude Code | ✓ `result.usage`, cost | not available |
