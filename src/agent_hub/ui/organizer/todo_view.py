@@ -1222,9 +1222,8 @@ class TodoWindow(QMainWindow):
         add('Ctrl+4', lambda: self.select_view('completed'))
         add('Ctrl+W', self.close)
         add('Ctrl+E', lambda: self.open_details())
-        esc = QShortcut(QKeySequence('Escape'), self)
-        esc.setContext(Qt.ShortcutContext.WindowShortcut)
-        esc.activated.connect(self.close_details)
+        # Esc is handled in keyPressEvent, not as a shortcut: a window shortcut would also catch Esc meant for
+        # another window of the app whenever this one is still the active window
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -1240,6 +1239,9 @@ class TodoWindow(QMainWindow):
             self.pri_filter.setVisible(not compact)
 
     def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_Escape and self.details.isVisible():
+            self.close_details()
+            return
         if self.tasks.hasFocus() and self.tasks.currentItem() is not None:
             task = self.tasks.currentItem().data(ROLE)
             if e.key() == Qt.Key.Key_Space:
