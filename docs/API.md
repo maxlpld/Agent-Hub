@@ -103,10 +103,12 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/calendar/calendars` | `{name, color?}` |
 | PATCH | `/api/v1/calendar/calendars/{id}` | name, colour, visible, order |
 | POST | `/api/v1/calendar/subscriptions` | `{url, name?}` (read-only iCal / webcal) |
-| GET | `/api/v1/calendar/events` | `?start=&end=` → occurrences |
-| POST | `/api/v1/calendar/events` | event fields (title, start, end, all_day, calendar, rrule, reminders, location, description) |
+| GET | `/api/v1/calendar/events` | `?start=&end=` → occurrences, each with `link` (the detected meeting link or null) |
+| POST | `/api/v1/calendar/events` | event fields (title, start, end, all_day, calendar, rrule, reminders, location, description, `kind: event|meeting|task|ooo|focus`, `conference`, `meeting_reminder`); `kind: task` creates a linked to-do |
 | PATCH | `/api/v1/calendar/events/{id}` | fields + `instance`, `scope: this|following|all` |
-| DELETE | `/api/v1/calendar/events/{id}` | `?instance=&scope=this` |
+| DELETE | `/api/v1/calendar/events/{id}` | `?instance=&scope=this|following|all` → `{deleted, undo}` |
+| POST | `/api/v1/calendar/restore` | `{undo}` from a DELETE: puts the event (and its to-do) back |
+| POST | `/api/v1/calendar/link` | `{conference, location, description}` → `{link}`: the meeting link the editor shows |
 | GET | `/api/v1/calendar/search` | `?q=` |
 | GET | `/api/v1/calendar/ics` | export (`text/calendar`), `?calendar=` |
 | POST | `/api/v1/calendar/ics` | import (`text/calendar` body), `?name=` |

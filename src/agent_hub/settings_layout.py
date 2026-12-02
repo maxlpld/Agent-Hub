@@ -95,6 +95,7 @@ SETTINGS = {
                                                                                   'ready.'),
     'push_reminder': ('general', 'Notifications', 'Notify: reminders and deadlines',
                       'Calendar reminders and to-do deadlines.'),
+    'push_meeting': ('general', 'Notifications', 'Notify: meetings', 'Phone notification before a meeting, with Join.'),
     # ---- AI accounts
     'default_backend': ('routing', 'Profiles', 'New chats use', 'Auto, or a fixed model for every new chat.'),
     # ---- Routing & usage
@@ -175,9 +176,17 @@ SETTINGS = {
     'calendar_notifications': ('organizer', 'Calendar', 'Desktop notifications for reminders', ''),
     'calendar_start_summary': ('organizer', 'Calendar', 'Summary at start', 'Missed and upcoming reminders when '
                                                                             'Agent Hub opens.'),
+    'meeting_reminders': ('organizer', 'Calendar', 'Remind me before meetings',
+                          'A small window with Join appears on top before each meeting.'),
+    'meeting_reminder_minutes': ('organizer', 'Calendar', 'Reminder time', 'Minutes before; each event can set its own.'),
+    'meeting_reminder_all_events': ('organizer', 'Calendar', 'Also for events without a link',
+                                    'Timed events without a video call get the reminder too.'),
+    'meeting_reminder_sound': ('organizer', 'Calendar', 'Play a sound', 'A short sound when the reminder appears.'),
     'todo_default_list': ('organizer', 'To-do', 'Default list', ''),
     'todo_show_completed': ('organizer', 'To-do', 'Show completed tasks', ''),
     'todo_on_calendar': ('organizer', 'To-do', 'Tasks with a date on the calendar', ''),
+    'todo_panel_width': ('organizer', 'To-do', 'Detail panel width', 'Drag the edge of the detail panel to change it.',
+                         'window'),
     'mail_poll': ('organizer', 'Email', 'Check for new e-mail in the background', 'Only when an account is '
                                                                                   'connected.'),
     # ---- Voice

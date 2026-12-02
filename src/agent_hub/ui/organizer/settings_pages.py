@@ -92,6 +92,7 @@ class CalendarPage(QWidget):
         self.summary.setChecked(bool(conf.get('calendar_start_summary', True)))
         f.addRow(self.summary)
         lay.addWidget(box)
+        lay.addWidget(self._meetings_box(conf))
         box = QGroupBox('Import, export and subscriptions')
         v = QVBoxLayout(box)
         row = QHBoxLayout()
@@ -349,7 +350,50 @@ class CalendarPage(QWidget):
         self.jobs.append(_Job(self, work, lambda r, err: (self.sync_status.setText(err or f'Done: {r}'),
                                                           self.org.changed('calendar'), self.fill())))
 
+    def _meetings_box(self, conf: dict):
+        from ...organizer.reminders import MEETING_CHOICES, meeting_settings
+        current = meeting_settings(conf)
+        box = QGroupBox('Meeting reminders')
+        f = QFormLayout(box)
+        self.meet_on = QCheckBox('Remind me before meetings')
+        self.meet_on.setToolTip('A small window on top with Join, a few minutes before each meeting')
+        self.meet_on.setChecked(current['on'])
+        f.addRow(self.meet_on)
+        row = QHBoxLayout()
+        self.meet_minutes = QComboBox()
+        for m in MEETING_CHOICES:
+            self.meet_minutes.addItem('At the start' if m == 0 else f'{m} min before', m)
+        self.meet_minutes.addItem('Custom', -2)
+        self.meet_custom = QSpinBox()
+        self.meet_custom.setRange(0, 1440)
+        self.meet_custom.setSuffix(' min before')
+        self.meet_custom.setValue(current['minutes'])
+        idx = self.meet_minutes.findData(current['minutes'])
+        self.meet_minutes.setCurrentIndex(idx if idx >= 0 else self.meet_minutes.count() - 1)
+        self.meet_minutes.currentIndexChanged.connect(
+            lambda _i: self.meet_custom.setVisible(self.meet_minutes.currentData() == -2))
+        self.meet_custom.setVisible(self.meet_minutes.currentData() == -2)
+        row.addWidget(self.meet_minutes)
+        row.addWidget(self.meet_custom)
+        row.addStretch(1)
+        f.addRow('When', row)
+        self.meet_all = QCheckBox('Also for events without a link')
+        self.meet_all.setChecked(current['all_events'])
+        f.addRow(self.meet_all)
+        self.meet_sound = QCheckBox('Play a sound')
+        self.meet_sound.setChecked(current['sound'])
+        f.addRow(self.meet_sound)
+        f.addRow(_hint('Each event can set its own time in its editor.'))
+        return box
+
+    def meeting_minutes(self) -> int:
+        value = self.meet_minutes.currentData()
+        return self.meet_custom.value() if value == -2 else int(value)
+
     def save(self, conf: dict):
+        conf.update(meeting_reminders=self.meet_on.isChecked(), meeting_reminder_minutes=self.meeting_minutes(),
+                    meeting_reminder_all_events=self.meet_all.isChecked(),
+                    meeting_reminder_sound=self.meet_sound.isChecked())
         conf.update(calendar_week_start=self.week.currentData(), calendar_default_view=self.view.currentData(),
                     calendar_day_start=self.day_start.value(), calendar_work_start=self.work_start.value(),
                     calendar_work_end=max(self.work_start.value() + 1, self.work_end.value()),
