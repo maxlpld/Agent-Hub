@@ -783,6 +783,15 @@ class TodoWindow(QMainWindow):
 #todoQuick {{ border: 1px solid {t('border')}; border-radius: 10px; padding: 8px 12px; background: {t('surface')}; }}
 #todoNotes {{ background: {t('surface')}; border: 1px solid {t('border')}; border-radius: 10px; padding: 8px; }}
 """)
+        QTimer.singleShot(0, self, self._even_header)
+
+    def _even_header(self):
+        """The search field as high as the sort and filter lists beside it, whatever the host's style adds."""
+        try:
+            height = max(self.sort.sizeHint().height(), self.pri_filter.sizeHint().height())
+            self.search.setFixedHeight(height)
+        except RuntimeError:
+            pass
 
     # ---- navigation
     def fill_side(self):

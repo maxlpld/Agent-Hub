@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 — two small to-do fixes
+
+- Esc closes the to-do detail panel only when you press it in the to-do window; it no longer catches Esc meant for
+  another window of the app.
+- The to-do search field is as high as the lists beside it, also inside a host app with its own style.
+
 ## 0.7.0 — calendar fixed, meeting links and reminders, a calmer to-do panel, clearer settings
 
 - **Creating events works again.** The event editor crashed as soon as it opened, so the Create button, clicking
