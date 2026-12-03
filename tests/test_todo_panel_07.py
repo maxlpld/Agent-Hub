@@ -127,16 +127,22 @@ def test_panel_width_is_remembered(qt, win, tmp_path):
     from agent_hub import settings as hubsettings
     from agent_hub.host import current
     from agent_hub.ui.organizer.todo_view import TodoWindow
+    from PySide6.QtWidgets import QApplication
+    room = QApplication.primaryScreen().availableGeometry().width() - 40
+    win.resize(min(1280, room), 800)             # a window that fits the screen, so its size is really applied
+    pump(qt, 0.1)
     win.open_details(win.org.todo.tasks()[0]['id'])
+    pump(qt, 0.05)
     sizes = win.split.sizes()
     win.split.setSizes([sizes[0], sum(sizes) - sizes[0] - 430, 430])
     win._panel_moved(0, 2)
     win._save_width.timeout.emit()
     assert hubsettings.load(current().data_dir())['todo_panel_width'] == win.split.sizes()[2]
     again = TodoWindow(win.org)
-    again.resize(1280, 800)
+    again.resize(win.size())                     # the same size as the first window (CI screens can be smaller)
     again.show()
     again.select_view('all')
+    pump(qt, 0.1)                                # the window is laid out before the user opens a task
     again.open_details(win.org.todo.tasks()[0]['id'])
     pump(qt, 0.05)
     assert abs(again.split.sizes()[2] - win.split.sizes()[2]) <= 2
