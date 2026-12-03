@@ -135,6 +135,9 @@ def test_panel_width_is_remembered(qt, win, tmp_path):
     pump(qt, 0.05)
     sizes = win.split.sizes()
     win.split.setSizes([sizes[0], sum(sizes) - sizes[0] - 430, 430])
+    pump(qt, 0.05)
+    if win.split.sizes()[2] < win.details.minimumWidth() + 20:
+        pytest.skip('screen too small to widen the panel (Windows CI screens are 1024 px)')
     win._panel_moved(0, 2)
     win._save_width.timeout.emit()
     assert hubsettings.load(current().data_dir())['todo_panel_width'] == win.split.sizes()[2]
