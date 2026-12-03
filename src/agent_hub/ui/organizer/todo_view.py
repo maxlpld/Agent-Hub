@@ -866,8 +866,10 @@ class TodoWindow(QMainWindow):
         minimum = self.details.fit_width()
         sizes = self.split.sizes()
         total = sum(sizes)
+        center = self.split.widget(1)
+        room = center.minimumWidth() or center.minimumSizeHint().width()   # what the list itself needs
         width = min(max(self.panel_width, minimum),
-                    max(minimum, total - (sizes[0] if self.side.isVisible() else 0) - 260))
+                    max(minimum, total - (sizes[0] if self.side.isVisible() else 0) - room))
         if sizes[2] != width:
             self.split.setSizes([sizes[0], max(0, total - sizes[0] - width), width])
 
