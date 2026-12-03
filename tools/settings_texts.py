@@ -48,6 +48,8 @@ def collect(dialog) -> list[dict]:
             for j in range(w.count()):
                 add('choice', w.itemText(j), w.toolTip() if j == 0 else '')
         for w in page.findChildren(QLineEdit):
+            if w.objectName() == 'hubPath':           # a value (a folder path), not a text to review
+                continue
             add('placeholder', w.placeholderText(), w.toolTip())
         for w in page.findChildren(QTabWidget):
             for j in range(w.count()):
