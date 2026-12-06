@@ -5,6 +5,7 @@ All sample files are generated here with generic content (no personal data)."""
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from pathlib import Path
 
@@ -397,3 +398,25 @@ def test_project_context_reaches_the_model(hub):
     api.wait(lambda: api.get(f"/api/v1/chats/{chat['id']}")['run']['state'] == 'done')
     preamble = seen[0][0]['content']
     assert 'Always answer HR in German.' in preamble and 'project.write' in preamble and 'files.find' in preamble
+
+
+def test_a_web_build_older_than_the_sources_is_not_served(tmp_path, monkeypatch):
+    """A source checkout may keep web/dist from an older version (it is not tracked): the engine then serves
+    web/src, so the new pages are used (seen with a 0.7 build left in place after updating to 0.8)."""
+    from agent_hub.engine import server
+    web = tmp_path / 'web'
+    (web / 'src').mkdir(parents=True)
+    (web / 'src' / 'index.html').write_text('new')
+    (web / 'dist').mkdir()
+    (web / 'dist' / 'index.html').write_text('old')
+    monkeypatch.setattr(server, 'WEB', web)
+    server._dist_is_current.cache_clear()
+    assert server.web_root() == web / 'src'                       # no build.json: not trusted
+    import hashlib
+    version = hashlib.sha256(b'index.html' + b'new').hexdigest()[:12]
+    (web / 'dist' / 'build.json').write_text(json.dumps({'version': version}))
+    server._dist_is_current.cache_clear()
+    assert server.web_root() == web / 'dist'                      # built from these sources
+    (web / 'src' / 'index.html').write_text('newer')
+    server._dist_is_current.cache_clear()
+    assert server.web_root() == web / 'src'
