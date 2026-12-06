@@ -97,13 +97,20 @@ def project_write(r, org, ctx):
     content = str(r.get('content', ''))
     lib = _lib(ctx)
     pid = _pid(ctx)
-    leaked = [k for k, v in lib.values(pid).items() if len(v) >= 4 and v in content]
+    leaked = [k for k, v in lib.values(pid).items() if _identifying(v) and v.lower() in content.lower()]
     if leaked:
         raise ValueError('The text contains private values (' + ', '.join(leaked[:6]) + '). Write placeholders such '
                          'as {{' + leaked[0] + '}} instead, so the project can be shared.')
     meta = lib.write(pid, rel, content)
     return {'text': f"Saved {meta['path']}", 'card': {'kind': 'project_file', 'path': meta['path'],
                                                       'title': 'Project file saved', 'project': pid}}
+
+
+def _identifying(value: str) -> bool:
+    """A value that would identify the user if it ended up in a shared playbook: an e-mail address, a number of 5+
+    characters, or several words (a name, an address) — not a single common word such as a city or a country."""
+    v = str(value or '').strip()
+    return '@' in v or (len(v) >= 5 and any(ch.isdigit() for ch in v)) or (len(v) >= 6 and ' ' in v)
 
 
 def project_keep(r, org, ctx):

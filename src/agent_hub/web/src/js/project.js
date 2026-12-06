@@ -121,9 +121,10 @@ export class ProjectView {
       if (entry.el) entry.el.replaceWith(el); else box.append(el); entry.el = el; };
       draw();
       try {
-        await upload(file, (fr) => { entry.progress = fr; draw(); }, `/api/v1/projects/${this.pid}/library/upload?section=${encodeURIComponent(section)}`);
+        const r = await upload(file, (fr) => { entry.progress = fr; draw(); }, `/api/v1/projects/${this.pid}/library/upload?section=${encodeURIComponent(section)}`);
         entry.status = 'ready';
-        toast(replacing ? `${file.name} replaced (the old version is archived)` : `${file.name} added to the project`);
+        toast(r.private ? `${file.name}: ${r.values.length} private value(s) saved on this computer (the file itself is not kept)`
+          : replacing ? `${file.name} replaced (the old version is archived)` : `${file.name} added to the project`);
       } catch (e) { entry.status = 'error'; entry.error = e.message; }
       draw();
     }
@@ -171,10 +172,13 @@ export class ProjectView {
       try { await api.put(`/api/v1/projects/${this.pid}/library/values`, { scope, values: out, replace: true }); toast(`${title} saved`); this.load(); }
       catch (e) { toast(e.message, 'error'); }
     };
+    const input = h('input', { type: 'file', accept: '.json', class: 'sr-only', onchange: (e) => this.addFiles(e.target.files, 'templates') });
     return h('div', { class: 'lib-section' }, h('h3', {}, icon(ic), title), h('p', { class: 'muted small-text' }, text),
-      h('div', { class: 'private-note' }, icon('shield'), h('span', {}, 'Private: kept only on this computer, never in a shared project and never on GitHub.')),
+      h('div', { class: 'private-note' }, icon('shield'), h('span', {}, 'Private: kept only on this computer, never in a shared project and never on GitHub. ' +
+        `You can also load a ${scope === 'me' ? 'me' : 'profile'}.private.json file here.`)), input,
       h('table', { class: 'values-table' }, rows),
       h('div', { class: 'row', style: { marginTop: '8px' } }, button('Add a value', { icon: 'plus', kind: 'small', onclick: () => addRow() }),
+        button(`Load ${scope === 'me' ? 'me' : 'profile'}.private.json`, { icon: 'import', kind: 'small', onclick: () => input.click() }),
         button('Save', { kind: 'primary small', icon: 'check', onclick: save })));
   }
 

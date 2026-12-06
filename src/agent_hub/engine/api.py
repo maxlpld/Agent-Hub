@@ -474,6 +474,21 @@ class Api:
         if raw is None:
             raise ValueError('send the file as the request body')
         name = q.q('name', 'file')
+        if name.lower().endswith('.private.json'):           # private values: merged, kept private, never exported
+            import json
+            try:
+                values = json.loads(raw.decode('utf8'))
+            except (UnicodeDecodeError, ValueError):
+                raise ValueError(f'{name} is not a JSON file of values')
+            if not isinstance(values, dict):
+                raise ValueError(f'{name} must hold an object: {{"name": "value", …}}')
+            from ..library import flatten
+            scope = 'me' if name.lower() == 'me.private.json' else 'project'
+            values = {k: v for k, v in flatten(values).items() if not k.startswith('_')}
+            result = self.engine.library.set_profile(pid, values, scope)
+            self.engine.events.publish('library.changed', project=pid)
+            return {'path': name, 'name': name, 'private': True, 'values': sorted(values), 'size': len(raw),
+                    'kind': 'code', 'section': 'private', 'count': len(result)}
         section = q.q('section', '')
         if not section:
             section = '' if name.lower() in ('instructions.md',) else \
