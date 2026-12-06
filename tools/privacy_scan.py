@@ -6,6 +6,11 @@ the repository or the built packages.
     python tools/privacy_scan.py dist/*.whl      # also the contents of built wheels / archives
     python tools/privacy_scan.py --history       # every version of every file in the git history
 
+Your own private values are searched too, on your computer only: every value of Agent Hub's "Your details" and
+"Project values" (``library/*.private.json`` in the data folder), and the words listed one per line in
+``~/.config/agent-hub/privacy-words.txt`` (or the file named by ``AGENT_HUB_PRIVACY_WORDS``). They are never printed:
+a finding names the value's key only.
+
 Exit code 1 and one line per finding when something is found. Run by local-ci before every push.
 """
 from __future__ import annotations
@@ -50,8 +55,62 @@ def ip_problem(text: str) -> list[str]:
     return out
 
 
+def _data_roots() -> list[Path]:
+    import os
+    home = Path.home()
+    roots = [home / '.local' / 'share', home / 'Library' / 'Application Support', home / '.config']
+    if os.environ.get('APPDATA'):
+        roots.append(Path(os.environ['APPDATA']))
+    if os.environ.get('AGENT_HUB_DATA'):
+        roots.append(Path(os.environ['AGENT_HUB_DATA']))
+    return [r for r in roots if r.is_dir()]
+
+
+def personal_words() -> dict[str, str]:
+    """``{value: label}`` of the user's private values on this computer (never part of the repository)."""
+    import json
+    import os
+    words = {}
+    for root in _data_roots():
+        found = []
+        for pattern in ('library/*.private.json', '*/library/*.private.json', '*/*/library/*.private.json',
+                        'library/*/profile.private.json', '*/library/*/profile.private.json',
+                        '*/*/library/*/profile.private.json'):
+            try:
+                found += list(root.glob(pattern))
+            except OSError:
+                continue
+        for f in found:
+            try:
+                data = json.loads(f.read_text(encoding='utf8'))
+            except (OSError, ValueError):
+                continue
+            for key, value in (data.items() if isinstance(data, dict) else []):
+                v = value.strip() if isinstance(value, str) else ''
+                digits = sum(ch.isdigit() for ch in v)
+                if len(v) >= 5 and (digits >= 5 or digits < len(v) / 2):   # no short numbers like "20.00"
+                    words[v] = f'private value {key}'
+    listed = Path(os.environ.get('AGENT_HUB_PRIVACY_WORDS') or Path.home() / '.config' / 'agent-hub' / 'privacy-words.txt')
+    if listed.is_file():
+        for i, line in enumerate(listed.read_text(encoding='utf8').splitlines(), 1):
+            if len(line.strip()) >= 3 and not line.lstrip().startswith('#'):
+                words[line.strip()] = f'listed private word (line {i})'
+    return words
+
+
+_PERSONAL = None
+
+
 def scan_text(name: str, text: str) -> list[str]:
+    global _PERSONAL
+    if _PERSONAL is None:
+        _PERSONAL = personal_words()
     findings = []
+    low = text.lower()
+    for value, label in _PERSONAL.items():
+        v = value.lower()
+        if v in low and re.search(r'(?<![\w])' + re.escape(v) + r'(?![\w])', low):
+            findings.append(f'{name}: {label}')
     for label, pattern in PATTERNS.items():
         for m in pattern.finditer(text):
             value = m.group(0)

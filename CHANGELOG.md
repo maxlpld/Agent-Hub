@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.8.0 — any file, visible uploads, project files that teach the assistant your tasks
+
+- **Any file type.** PDFs (text, and every form field with its label and value), spreadsheets (ODS, XLSX, CSV —
+  every sheet, with cell references), documents (ODT, DOCX, RTF, HTML), slides (ODP, PPTX), e-mails (.eml), archives
+  (the list of files), notebooks, images (size; agents look at the file itself) and plain text or code. A format
+  Agent Hub cannot read is described (type, size) instead of being refused, and the model always gets the file's
+  path so agents can open the file itself. Before, only small UTF-8 text files could be attached.
+- **You see that a file arrived.** Each attached file shows a card: its type icon, name, size, pages / form fields /
+  sheets, an upload progress bar, then a check mark — or what went wrong. The cards stay on the message after
+  sending (click the eye to open the file again), and the message shows what you typed, not the extracted text.
+- **File paths and "look for it".** Paste a path (`~/Downloads/form.pdf`, `C:\Users\…`) and it becomes a card; a path
+  written in a message is attached too (Settings › General › Files). The assistant finds files by name itself
+  (`files.find`: "the newest invoice in Downloads"). Key and password files are never read.
+- **Project files** (the book icon beside a project, or "Project files…" in its menu): `instructions.md`, the
+  assistant's **playbooks** (one per repeatable task: when it applies, the steps, which field or cell gets which
+  value, the e-mails), **templates** (a newer version with the same name replaces the old one, which is archived),
+  filled copies (`outputs/`) and files saved from e-mails (`inbox/`). The assistant reads all of it at the start of
+  every chat of the project.
+- **The assistant learns a task once.** The first time, it does the task with you and asks only for what it cannot
+  find; then it proposes a playbook, shown as a change you approve. The next times it shows the values it will use
+  (and where each comes from) and asks you to confirm before filling anything.
+- **Private values, never shared.** "Your details" (used by every project: name, address, e-mail …) and "Project
+  values" (a supervisor's address, an account number …) live only on this computer. Playbooks use placeholders such
+  as `{{me.name}}`; the assistant refuses to write a private value into a playbook.
+- **Share a project.** "Share project (.zip)" packs the instructions, playbooks and templates plus the names of the
+  values they need — never the values, the filled copies or received files. "Import a shared project" (beside
+  New project) creates the project and asks the new user for their own values.
+- **Filling forms and spreadsheets:** `fill.pdf` (form fields by name), `fill.cells` (ODS / XLSX cells; formulas are
+  kept and recalculated when the file opens), `fill.doc` (`{{placeholders}}` in ODT / DOCX / ODS / XLSX; a table row
+  with `{{item.…}}` repeats once per item, for order lines or expenses), `file.to_pdf` (with LibreOffice).
+  Templates are never changed: copies go to the project's `outputs/` folder.
+- **Waiting for an answer** (`mail.watch`): "when my supervisor answers with the signed form, draft the e-mail to
+  HR". When the e-mail arrives, its attachments are saved into the project and the chat continues by itself; the
+  e-mail it prepares still waits in the outbox for your Send. Settings › Email › Wait for answers.
+- The native window attaches any file type too (read into text, with its path).
+- `tools/privacy_scan.py` also looks, on your own computer, for the values of your private details and project
+  values and for the words in `~/.config/agent-hub/privacy-words.txt`, so none of them can be pushed by mistake
+  (findings name the key, never the value).
+
 ## 0.7.1 — two small to-do fixes
 
 - Esc closes the to-do detail panel only when you press it in the to-do window; it no longer catches Esc meant for

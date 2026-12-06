@@ -21,6 +21,27 @@ answered), 421 (unknown host name), 504.
 | PATCH | `/api/v1/devices/{id}` | *(engine computer)* rename |
 | DELETE | `/api/v1/devices/{id}` | *(engine computer)* revoke (open streams of that device close) |
 
+## Files and project files
+
+`{id}` of a project may be `general` (chats without a project).
+
+| Method | Path | |
+|---|---|---|
+| POST | `/api/v1/files` | `?name=`; body: the file (any type, 50 MB at most) → `{id, name, size, kind, label, summary, error?, path, pages?, fields?, sheets?}` |
+| POST | `/api/v1/files/from-path` | `{path}` of a file on the engine computer → the same (a copy; key and password files are refused, 403) |
+| GET | `/api/v1/files/search?q=&where=&limit=` | files whose name matches, newest first (hidden and program folders skipped) |
+| GET | `/api/v1/files/{id}` | description of an uploaded file |
+| GET | `/api/v1/files/{id}/content` | the file itself |
+| GET | `/api/v1/projects/{id}/library` | `{folder, files, archived, me, values, placeholders, missing, watches}` |
+| GET | `/api/v1/projects/{id}/library/file?path=` | one project file |
+| PUT | `/api/v1/projects/{id}/library/file` | `{path, content}` — a text file (instructions.md, playbooks/*.md); the old version is archived |
+| DELETE | `/api/v1/projects/{id}/library/file?path=` | moves the file to the project's trash |
+| POST | `/api/v1/projects/{id}/library/upload` | `?name=&section=&replace=`; body: a file kept in the project (default section: templates; .md → playbooks); a file of the same name is archived and replaced |
+| POST | `/api/v1/projects/{id}/library/keep` | `{file_id \| path, section?}` — keep an uploaded or local file in the project |
+| PUT | `/api/v1/projects/{id}/library/values` | `{scope: me\|project, values, replace?}` — private values (never exported) |
+| GET | `/api/v1/watches` | `?chat=`; open "wait for this e-mail" watches |
+| DELETE | `/api/v1/watches/{id}` | stop waiting |
+
 ## Live state
 
 | Method | Path | |
@@ -35,7 +56,7 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 `tool.approval` / `tool.answered`, `tool.card`, `move.suggested`, `skill.approval` / `skill.answered`,
 `skills.changed`, `worktree.changed`, `worktree.review`, `organizer.changed`, `outbox.sent`, `admin.found`,
 `settings.changed`, `backends.changed`, `usage.changed`, `limits.changed`, `local.stats`, `devices.changed`,
-`notify` (kind, title, text), `overall`.
+`notify` (kind, title, text), `overall`, `library.changed` (project).
 
 ## Projects and chats
 
@@ -45,12 +66,14 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/projects` | `{name, instructions?, folder?}` |
 | PATCH | `/api/v1/projects/{id}` | name, instructions, folder, colour, icon, pinned, archived, order |
 | DELETE | `/api/v1/projects/{id}` | `?delete_chats` |
+| POST | `/api/v1/projects/import` | body: an exported project (.zip) → `{project, files, missing}` (a new project; private values are never in the file) |
+| GET | `/api/v1/projects/{id}/export` | the shared part of the project as .zip: instructions, playbooks, templates, `profile.schema.json` (value names only) |
 | GET | `/api/v1/chats` | `?project=&q=&archived=1|all` |
 | POST | `/api/v1/chats` | `{project?, backend?, title?, mode?: "brainstorm"}` |
 | GET | `/api/v1/chats/{id}` | the chat with its messages and the run snapshot |
 | PATCH | `/api/v1/chats/{id}` | title, project, pinned, archived, backend, mode, budget |
 | DELETE | `/api/v1/chats/{id}` | (stop it first) |
-| POST | `/api/v1/chats/{id}/send` | `{text, backend?, attachments?: [{name, text}]}` |
+| POST | `/api/v1/chats/{id}/send` | `{text, backend?, attachments?: [{id} \| {path} \| {name, text}]}` — files are read into the prompt (any type); file paths written in `text` are attached too (setting `attach_paths`). The user message keeps `display` (what was typed) and `files` (for the cards) |
 | POST | `/api/v1/chats/{id}/stop` · `/regenerate` · `/resume` · `/edit-last` · `/final-prompt` | |
 | POST | `/api/v1/chats/{id}/execute` | `{prompt, backend?}` → the new linked chat (brainstorming → execution) |
 | POST | `/api/v1/chats/{id}/approval` | `{card, choice: allow|always|deny}` (outbound: "always" counts as allow once) |

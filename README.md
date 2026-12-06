@@ -33,6 +33,8 @@ the app (Settings › Mode & server), with a *Test connection* button.
 | | |
 |---|---|
 | Chats & projects | New / rename / pin / archive / delete / search / export; projects with a working folder and instructions; new chats proposed to the matching project |
+| Files | Attach any file type (PDF with its form fields, ODS / XLSX / CSV, ODT / DOCX, slides, e-mails, archives, images); a card shows each file was received and read; paste a file path, or let the assistant find a file by name |
+| Project files | `instructions.md`, playbooks the assistant writes the first time it does a task with you, templates it fills (PDF forms, spreadsheet cells, document placeholders), your private values kept apart; share a project as .zip without the private values |
 | Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
 | Agents and models | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
 | Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency; busy model → ask / switch / queue |

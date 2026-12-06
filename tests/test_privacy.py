@@ -31,3 +31,24 @@ def test_built_wheel_is_clean(tmp_path):
     import zipfile
     names = zipfile.ZipFile(wheel).namelist()
     assert any(n.endswith('web/src/index.html') or n.endswith('web/dist/index.html') for n in names)
+
+
+def test_the_users_own_private_values_are_searched_without_being_printed(tmp_path, monkeypatch):
+    """0.8: values of "Your details" / "Project values" on this computer, and a local word list, count as findings."""
+    import json
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import privacy_scan
+    lib = tmp_path / 'share' / 'agent-hub' / 'library'
+    (lib / 'p1').mkdir(parents=True)
+    (lib / 'me.private.json').write_text(json.dumps({'name': 'Jane Q. Sample'}))
+    (lib / 'p1' / 'profile.private.json').write_text(json.dumps({'staff.number': '998877'}))
+    words = tmp_path / 'words.txt'
+    words.write_text('# comment\nZebrafinch\n')
+    monkeypatch.setenv('AGENT_HUB_DATA', str(tmp_path / 'share'))
+    monkeypatch.setenv('AGENT_HUB_PRIVACY_WORDS', str(words))
+    monkeypatch.setattr(privacy_scan, '_PERSONAL', None)
+    found = privacy_scan.scan_text('x.md', 'Signed: jane q. sample, staff 998877, zebrafinch')
+    assert sorted(found) == ['x.md: listed private word (line 2)', 'x.md: private value name',
+                             'x.md: private value staff.number']
+    assert not any('Jane' in f or '998877' in f for f in found)              # never printed
+    monkeypatch.setattr(privacy_scan, '_PERSONAL', None)
