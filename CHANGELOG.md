@@ -35,6 +35,8 @@
   HR". When the e-mail arrives, its attachments are saved into the project and the chat continues by itself; the
   e-mail it prepares still waits in the outbox for your Send. Settings › Email › Wait for answers.
 - The native window attaches any file type too (read into text, with its path).
+- A web build left over from an older version in a source checkout (`web/dist`) is no longer served instead of the
+  current pages: the engine uses it only when it was built from the current sources.
 - `tools/privacy_scan.py` also looks, on your own computer, for the values of your private details and project
   values and for the words in `~/.config/agent-hub/privacy-words.txt`, so none of them can be pushed by mistake
   (findings name the key, never the value).
