@@ -33,6 +33,7 @@ CHANGED = {
     'update_check_at_start': False,
     'meeting_reminders': False, 'meeting_reminder_minutes': 7, 'meeting_reminder_all_events': True,
     'meeting_reminder_sound': False, 'push_meeting': False, 'todo_panel_width': 420,
+    'file_search_roots': ['/tmp/files'], 'attach_paths': False, 'mail_watches': False,
 }
 
 

@@ -200,3 +200,45 @@ def test_embedded_in_a_host_window_with_qt_webengine(tmp_path):
     assert out['floating'] and out['docked_again'] and not out['floating_before']
     assert out['hidden'] and out['shown']                   # the native dock's interface (toggle / is_open)
     assert out['asked'] == 'Explain this scan'               # a host's question reaches a new chat
+
+
+def test_any_file_shows_a_card_and_project_files_page(served, tmp_path):
+    """0.8: a spreadsheet and a PDF dropped on the message box show cards (type, size, ready); after sending, the
+    message keeps them; the project files page lists instructions, playbooks, templates and the private values."""
+    handle, api = served
+    sys.path.insert(0, str(ROOT / 'tests'))
+    from test_files_08 import make_ods, make_odt
+    ods = make_ods(tmp_path / 'claim.ods')
+    project = api.post('/api/v1/projects', {'name': 'Admin'})
+    api.call('PUT', f"/api/v1/projects/{project['id']}/library/file",
+             {'path': 'playbooks/order.md', 'content': '# Order\nSigned by {{me.name}} for {{supplier.name}}'})
+    api.call('POST', f"/api/v1/projects/{project['id']}/library/upload?name=order.odt",
+             raw=make_odt(tmp_path / 'order.odt').read_bytes(), headers={'Content-Type': 'application/octet-stream'})
+    chat = api.post('/api/v1/chats', {'backend': 'fake-chat', 'project': project['id'], 'title': 'Expenses'})
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 860})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(handle.url + f"/#/chat/{chat['id']}")
+        page.wait_for_selector('.composer textarea')
+        page.set_input_files('.composer input[type=file]', [str(ods)])
+        page.wait_for_selector('.attachments .file-card.ready')
+        card = page.inner_text('.attachments .file-card')
+        assert 'claim.ods' in card and 'Spreadsheet' in card and '2 sheets' in card
+        page.fill('.composer textarea', 'please fill this')
+        page.keyboard.press('Enter')
+        page.wait_for_selector('.msg.user .msg-files .file-card')
+        page.wait_for_selector('.msg.assistant')
+        assert page.inner_text('.msg.user .bubble') == 'please fill this'           # not the extracted text
+        page.goto(handle.url + f"/#/project/{project['id']}")
+        page.wait_for_selector('.project-page .values-table')
+        text = page.inner_text('.project-page')
+        assert 'order.md' in text and 'order.odt' in text and 'me.name' in text and 'supplier.name' in text
+        assert 'never in a shared project' in text
+        assert not errors, errors
+    finally:
+        browser.close()
+        pw.stop()

@@ -22,6 +22,14 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Layouts: single, side by side, grid | n/a | ◐ | ✓ | web: one chat at a time, live status of all in the sidebar |
 | Regenerate, edit the last message, copy, copy conversation, export Markdown | ✓ | ✓ | ✓ | |
 | Attach text files (several, drag and drop, paste) | ✓ | ✓ | ✓ | |
+| Attach files of any type (PDF with form fields, ODS/XLSX/CSV, ODT/DOCX, slides, e-mails, archives, images) | ✓ | ✓ | ✓ | 0.8; unknown formats are described, never refused |
+| A card per attached file: type, size, pages / fields / sheets, upload progress, read or not and why | n/a | ✓ | ◐ | 0.8; native: a "ready" line |
+| Paste or write a file path → attached; the assistant finds files by name (files.find) | ✓ | ✓ | ◐ | 0.8; native: files.find only |
+| Project files: instructions.md, playbooks, templates (new version replaces, old archived) | ✓ | ✓ | ◐ | 0.8; native: used by the assistant, edited in the web interface |
+| Private values: your details (every project) and project values, asked once, never shared | ✓ | ✓ | ◐ | 0.8 |
+| Share a project as .zip without private values; import asks for the missing values | ✓ | ✓ | — | 0.8 |
+| Fill PDF forms, ODS/XLSX cells and ODT/DOCX placeholders (item rows repeat); copies in outputs/ | ✓ | ✓ | ✓ | 0.8 |
+| Wait for an e-mail answer (mail.watch): attachments saved, the chat continues | ✓ | ✓ | — | 0.8; needs the engine (web interface) |
 | Attach the active scan's metadata (host context) | ✓ | ✓ | ✓ | through the bridge in SPM Studio |
 | Runs survive closed windows; restart → "interrupted" + Resume | ✓ | ✓ | — | new in 0.4 (engine) |
 | Same live state for several devices and windows (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
