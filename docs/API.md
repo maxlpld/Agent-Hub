@@ -36,7 +36,7 @@ answered), 421 (unknown host name), 504.
 | GET | `/api/v1/projects/{id}/library/file?path=` | one project file |
 | PUT | `/api/v1/projects/{id}/library/file` | `{path, content}` — a text file (instructions.md, playbooks/*.md); the old version is archived |
 | DELETE | `/api/v1/projects/{id}/library/file?path=` | moves the file to the project's trash |
-| POST | `/api/v1/projects/{id}/library/upload` | `?name=&section=&replace=`; body: a file kept in the project (default section: templates; .md → playbooks); a file of the same name is archived and replaced |
+| POST | `/api/v1/projects/{id}/library/upload` | `?name=&section=&replace=`; body: a file kept in the project (default section: templates; .md → playbooks); a file of the same name is archived and replaced; `me.private.json` / `profile.private.json` are merged into the private values instead (the file is not kept) |
 | POST | `/api/v1/projects/{id}/library/keep` | `{file_id \| path, section?}` — keep an uploaded or local file in the project |
 | PUT | `/api/v1/projects/{id}/library/values` | `{scope: me\|project, values, replace?}` — private values (never exported) |
 | GET | `/api/v1/watches` | `?chat=`; open "wait for this e-mail" watches |

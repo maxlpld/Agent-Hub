@@ -352,19 +352,24 @@ def test_project_files_api_values_export_import(hub, tmp_path):
     api.call('POST', base + '/upload?name=order.odt', raw=make_odt(tmp_path / 'o.odt').read_bytes(),
              headers={'Content-Type': 'application/octet-stream'})
     api.call('PUT', base + '/values', {'scope': 'me', 'values': {'name': 'Jane Doe'}})
+    loaded = api.call('POST', base + '/upload?name=profile.private.json', raw=b'{"supplier": {"name": "Example AG"}}',
+                      headers={'Content-Type': 'application/octet-stream'})
+    assert loaded['private'] and loaded['values'] == ['supplier.name']
+    assert not (handle.engine.library.folder(p['id']) / 'templates' / 'profile.private.json').exists()
     state = api.get(base)
     assert {f['path'] for f in state['files']} >= {'instructions.md', 'playbooks/order.md', 'templates/order.odt'}
-    assert state['me'] == {'name': 'Jane Doe'} and 'supplier.name' not in state['missing']
+    assert state['me'] == {'name': 'Jane Doe'} and state['values'] == {'supplier.name': 'Example AG'}
     chat = api.post('/api/v1/chats', {'backend': 'fake-chat', 'project': p['id']})
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'order two seal kits'})
     api.wait(lambda: api.get(f"/api/v1/chats/{chat['id']}")['run']['state'] == 'done')
     backend = handle.engine.runs[chat['id']].backend
     assert backend is not None
     zipped = api.get(f"/api/v1/projects/{p['id']}/export")
-    assert b'Jane Doe' not in zipped and zipfile.ZipFile(io.BytesIO(zipped)).read('files/playbooks/order.md')
+    assert b'Jane Doe' not in zipped and b'Example AG' not in zipped and zipfile.ZipFile(io.BytesIO(zipped)).read('files/playbooks/order.md')
     imported = api.call('POST', '/api/v1/projects/import', raw=zipped, headers={'Content-Type': 'application/zip'})
     assert imported['project']['name'] == 'Admin (2)'
-    assert imported['missing'] == []                    # "Your details" are shared by every project on this computer
+    # "Your details" serve every project on this computer; the project's own values are asked again
+    assert imported['missing'] == ['supplier.name']
     assert api.get(f"/api/v1/projects/{imported['project']['id']}/library/file?path=templates/order.odt")[:2] == b'PK'
     api.call('DELETE', base + '/file?path=templates/order.odt')
     assert 'templates/order.odt' not in {f['path'] for f in api.get(base)['files']}
