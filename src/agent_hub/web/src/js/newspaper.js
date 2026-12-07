@@ -90,6 +90,8 @@ export class NewspaperView {
     catch (err) { put(this.mainEl, h('p', { class: 'muted' }, err.message)); return; }
     this.edition = e;
     this.current = e.id;
+    const listed = this.editions.find((x) => x.id === e.id);
+    if (listed && e.status === 'ready') listed.read = true;
     this.renderList();
     this.printBtn.disabled = e.status !== 'ready';
     if (this.hooks.refreshBadges) this.hooks.refreshBadges();

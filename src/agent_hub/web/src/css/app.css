@@ -530,6 +530,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .paper-progress { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-bottom: 1px solid var(--border);
   color: var(--muted); font-size: 13px; }
 .paper-progress progress { flex: 1; max-width: 320px; accent-color: var(--accent); }
+.paper-progress[hidden] { display: none; }
 .paper-empty { text-align: center; padding: 40px 10px; color: var(--muted); }
 .paper-empty .icon.big svg { width: 40px; height: 40px; }
 .paper-empty .row { justify-content: center; flex-wrap: wrap; }

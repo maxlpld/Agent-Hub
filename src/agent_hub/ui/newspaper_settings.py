@@ -41,9 +41,8 @@ class NewspaperSettings(QWidget):
         self.fields = {}
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
-        v.addWidget(_hint('Every day the engine finds new papers, ranks them against your interests on this computer, '
-                          'and writes a clear presentation of a few of them without changing what they say. Only that '
-                          'last step uses a cloud model, within your budget.'))
+        v.addWidget(_hint('Papers are found and ranked on this computer; only the writing uses a cloud model, within '
+                          'your budget.'))
         sections: dict[str, QFormLayout] = {}
         for key, (section, label, help_) in settings_layout.NEWSPAPER_SETTINGS.items():
             form = sections.get(section)
@@ -54,12 +53,10 @@ class NewspaperSettings(QWidget):
                 form = sections[section] = QFormLayout(box)
                 v.addWidget(box)
                 if section == 'Library access':
-                    form.addRow(_hint("Your institution's terms of use for e-resources apply. The library is used only "
-                                      'for the papers chosen for an edition, one at a time, after an open-access copy '
-                                      'was tried.'))
+                    form.addRow(_hint("Your institution's terms of use for e-resources apply. Only for chosen papers, "
+                                      'after open access.'))
                 if section == 'Printing':
-                    form.addRow(_hint('Scheduled printing is a local action you set up here once; it does not ask for '
-                                      'approval each day.'))
+                    form.addRow(_hint('Printing on a schedule is a local action you set up once: no daily approval.'))
             widget = self._widget(key, backends or [])
             widget.setToolTip(help_)
             widget.setAccessibleName(label)
