@@ -1,0 +1,14 @@
+{"status": "ok", "message-type": "work-list",
+ "message": {"items": [
+  {"DOI": "10.5555/journal.a.2026.002", "title": ["Topic A transport in thin films of System B"],
+   "abstract": "<jats:p>Topic A transport is measured in films of System B between 2 and 300 K.</jats:p>",
+   "author": [{"given": "Eve", "family": "Placeholder"}], "container-title": ["Journal of Examples"],
+   "ISSN": ["1234-5678"], "issued": {"date-parts": [[2026, 12, 5]]}, "is-referenced-by-count": 3,
+   "license": [{"URL": "http://creativecommons.org/licenses/by/4.0/"}],
+   "reference": [{"key": "r1", "DOI": "10.5555/classic.2015.010"}]},
+  {"DOI": "10.5555/journal.a.2026.004", "title": ["Topic A noise in System B devices"],
+   "abstract": "<jats:p>We measure Topic A noise.</jats:p>",
+   "author": [{"given": "Gil", "family": "Example"}], "container-title": ["Journal of Examples"],
+   "ISSN": ["1234-5678"], "issued": {"date-parts": [[2026, 12, 6]]}, "is-referenced-by-count": 0,
+   "updated-by": [{"DOI": "10.5555/notice.1", "type": "retraction"}]}
+ ]}}

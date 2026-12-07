@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title>arXiv Query: generic recorded sample</title>
+  <entry>
+    <id>http://arxiv.org/abs/2612.00001v1</id>
+    <published>2026-12-05T18:00:00Z</published>
+    <title>Coherent control of Topic A
+      in System B</title>
+    <summary>We report coherent control of Topic A in System B at 4.2 K. Using pulsed excitation we measure a
+      coherence time of 12.5 ns, three times longer than previously reported.</summary>
+    <author><name>Ada Example</name></author>
+    <author><name>Ben Sample</name></author>
+    <arxiv:doi>10.5555/journal.a.2026.001</arxiv:doi>
+    <arxiv:journal_ref>Journal of Examples 12, 345 (2026)</arxiv:journal_ref>
+    <link href="http://arxiv.org/abs/2612.00001v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.00001v1" rel="related" type="application/pdf"/>
+    <link href="http://creativecommons.org/licenses/by/4.0/" rel="license"/>
+    <category term="physics.gen-ph" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.00002v2</id>
+    <published>2026-12-06T18:00:00Z</published>
+    <title>A fast solver for Method X applied to Topic C</title>
+    <summary>Topic C governs the flow of tiny clusters in solvents. Using pulsed excitation and a time-resolved
+      measurement we obtain the relaxation spectrum of Topic C with a new numerical method.</summary>
+    <author><name>Chen Placeholder</name></author>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.00002v2" rel="related" type="application/pdf"/>
+    <category term="physics.comp-ph" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.00003v1</id>
+    <published>2026-12-06T19:00:00Z</published>
+    <title>A survey of Topic Z for System B</title>
+    <summary>We review Topic Z in System B and Topic A.</summary>
+    <author><name>Dana Generic</name></author>
+    <category term="physics.gen-ph" scheme="http://arxiv.org/schemas/atom"/>
+  </entry>
+</feed>
