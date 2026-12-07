@@ -37,6 +37,23 @@
 * **One owner per data folder** (`lock.py`): the engine writes `hub.lock` in the format of Qt's `QLockFile`, so
   an engine and a native window never open the same store; a second window connects to the running engine.
 
+## The Daily Paper (`agent_hub.newspaper`, 0.9)
+
+A Qt-free package beside the engine: `sources` → `rank` → `edition` (slots) → `fulltext` → `write` → `verify` →
+`render` / `feed` / `printing`, with `profile`, `feedback`, `settings`, `store` and the one HTTP client `net`
+(timeouts, retries, per-host rate limits, a polite `User-Agent`). `job.Newspaper` owns the schedule and the pipeline
+and talks to its host through a small set of hooks (backends, usage, notifications, events, chats).
+
+* **In the engine** (`engine/paper.py`): the routes of `/api/v1/newspaper/…` and `GET /feed/daily-paper.rss`; the 30 s
+  `Ticker` calls `Newspaper.tick()` in its own thread (due edition, catch-up, printing, retention). The pipeline runs
+  in a thread too, never on the engine loop; it publishes `newspaper.progress` / `newspaper.ready` events and records
+  its tokens in the usage ledger as the account "Daily Paper".
+* **In the native window** (`ui/newspaper_view.py`): when no engine runs, the window uses the same package directly
+  and keeps the schedule with a timer — like the calendar windows use `agent_hub.organizer`.
+* **Storage**: `newspaper/` in the data folder (settings, state, editions with their private PDFs, the per-paper
+  cache, feedback, writing notes); secrets in the keyring or the vault. Not part of "Export setup".
+* **The cloud** is used in one step only (writing), within the daily budget; ranking and the shortlist stay local.
+
 ## Run modes
 
 | Mode | How | Where it listens |
