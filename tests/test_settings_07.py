@@ -35,7 +35,7 @@ def test_registry_texts_follow_the_rules():
 def test_calendar_todo_email_are_separate_pages():
     keys = [p['key'] for p in settings_layout.PAGES]
     assert keys == ['general', 'accounts', 'agents', 'routing', 'permissions', 'mode', 'skills', 'calendar', 'todo',
-                    'email', 'voice', 'updates', 'about']
+                    'email', 'voice', 'newspaper', 'updates', 'about']           # 0.9: the Daily Paper page
     assert settings_layout.page('organizer')['key'] == 'calendar'                 # older page key still opens
 
 

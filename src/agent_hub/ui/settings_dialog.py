@@ -206,6 +206,7 @@ class SettingsDialog(SectionsMixin, QDialog):
             'todo': [('', lambda: self._sec_organizer_page('todo'))],
             'email': [('', lambda: self._sec_organizer_page('email'))],
             'voice': [('', self._voice)],
+            'newspaper': [('', self._sec_newspaper)],
             'updates': [('', self._sec_updates)],
             'about': [('', self._sec_about), ('Diagnostics', self._diagnostics)],
             **host_built,
@@ -760,6 +761,13 @@ class SettingsDialog(SectionsMixin, QDialog):
         return page
 
     # ---------------------------------------------------------------- voice
+    def _sec_newspaper(self):
+        """Settings › Daily Paper (saved with the dialog, into the data folder's newspaper settings)."""
+        from .newspaper_settings import NewspaperSettings
+        page = NewspaperSettings(self.core.root, list(getattr(self.core, 'backends', []) or []))
+        self.extra_pages.append(('Daily Paper', page, page.save))
+        return page
+
     def _voice(self):
         page = QWidget()
         v = QVBoxLayout(page)

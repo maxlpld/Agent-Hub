@@ -302,6 +302,54 @@ class Bridge(QObject):
         if url.startswith(('https://', 'http://')):
             QDesktopServices.openUrl(QUrl(url))
 
+    # ---- the Daily Paper (0.9): this desktop opens and prints PDFs, and signs in to the library
+    @Slot(str, str, result=bool)
+    def openFile(self, data: str, name: str) -> bool:
+        """A PDF from the engine (base64), opened with this computer's PDF viewer (from a private temp folder)."""
+        import base64
+        import tempfile
+        safe = ''.join(c for c in str(name) if c.isalnum() or c in '._-')[:60] or 'paper.pdf'
+        folder = Path(tempfile.mkdtemp(prefix='agent-hub-paper-'))
+        target = folder / safe
+        try:
+            target.write_bytes(base64.b64decode(data))
+        except (ValueError, OSError):
+            return False
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(target)))
+
+    @Slot(result=str)
+    def printers(self) -> str:
+        from .newspaper.printing import list_printers
+        return json.dumps(list_printers().get('printers', []))
+
+    @Slot(str, str, result=bool)
+    def printFile(self, data: str, options: str) -> bool:
+        """Prints the edition the engine sent (``newspaper.print``) on this computer's printer. The user set this
+        up once in Settings › Daily Paper › Printing; nothing is sent anywhere else."""
+        import base64
+        import tempfile
+        from .newspaper.printing import print_file
+        try:
+            opts = json.loads(options or '{}')
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
+                f.write(base64.b64decode(data))
+                name = f.name
+        except (ValueError, OSError):
+            return False
+        try:
+            return bool(print_file(Path(name), opts).get('ok'))
+        finally:
+            QTimer.singleShot(120_000, lambda: Path(name).unlink(missing_ok=True))
+
+    @Slot(str, result=str)
+    def librarySignIn(self, url: str) -> str:
+        """Opens the library's sign-in page in a window (single sign-on and two-factor work there) and returns the
+        session cookies of that host when the window is closed; the page sends them to the engine's vault."""
+        if not url.startswith('https://'):
+            return ''
+        from .ui.library_signin import sign_in
+        return sign_in(url, self.view.window())
+
 
 class HubWebView(QWidget):
     """The web interface in a widget. ``link`` decides where it comes from."""

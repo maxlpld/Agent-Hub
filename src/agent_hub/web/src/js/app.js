@@ -8,6 +8,7 @@ import { TodoView } from './todo.js';
 import { MailView } from './mail.js';
 import { SettingsView } from './settings.js';
 import { ProjectView, importProject } from './project.js';
+import { NewspaperView, startPrintAgent } from './newspaper.js';
 import { runWizard } from './onboarding.js';
 import { usageRings } from './usage.js';
 import { shortcutsHelp } from './keys.js';
@@ -54,6 +55,7 @@ async function boot() {
   api.addEventListener('status', (e) => onStatus(e.detail));
   api.addEventListener('unauthorized', () => { api.setToken(''); pairScreen(''); });
   api.connect();
+  startPrintAgent();                 // the app window prints the Daily Paper when the engine asks (Settings › Daily Paper)
   window.addEventListener('hashchange', route);
   route();
   registerServiceWorker();
@@ -169,6 +171,7 @@ function layout() {
   views.todo = new TodoView(state, { menuButton });
   views.mail = new MailView(state, { menuButton });
   views.project = new ProjectView(state, { menuButton, newChat });
+  views.paper = new NewspaperView(state, { menuButton, refreshBadges: loadBadges });
   views.settings = new SettingsView(state, { menuButton, reload: async () => { await loadAll(); renderNav(); renderChatList(); } });
   document.addEventListener('keydown', globalKeys);
   renderBanner();
@@ -192,13 +195,17 @@ function toggleSidebar() {
 function renderNav() {
   const counts = state.badges || {};
   const tips = { calendar: 'event(s) left today', todo: 'task(s) due today or overdue', mail: 'unread message(s) and draft(s) waiting' };
+  // the Daily Paper shows a dot (not a number) while an edition is unread
+  const paper = h('button', { class: 'nav-item' + (state.view === 'paper' ? ' active' : ''), type: 'button', 'data-view': 'paper',
+    title: 'Daily Paper (Ctrl+5)' + (counts.paper ? ' — a new edition' : ''), onclick: () => { location.hash = '#/paper'; } },
+  icon('newspaper'), h('span', {}, 'Daily Paper'), counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' }) : null);
   const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (state.view === view ? ' active' : ''),
     type: 'button', title: `${label} (${key})`, onclick: () => { location.hash = '#/' + view; } },
     icon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
   put(els.nav,
     item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
     item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
-    item('settings', 'Settings', 'gear', 'Ctrl+,'));
+    paper, item('settings', 'Settings', 'gear', 'Ctrl+,'));
 }
 
 export function renderChatList() {
@@ -330,11 +337,11 @@ export function openChat(id) {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const view = ['chat', 'calendar', 'todo', 'mail', 'settings', 'project'].includes(parts[0]) ? parts[0] : 'chat';
+  const view = ['chat', 'calendar', 'todo', 'mail', 'settings', 'project', 'paper'].includes(parts[0]) ? parts[0] : 'chat';
   state.view = view;
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
-  state.page = view === 'settings' || view === 'project' ? (parts[1] || '') : '';
+  state.page = view === 'settings' || view === 'project' ? (parts[1] || '') : view === 'paper' ? (parts[1] || '') : '';
   els.app.classList.remove('drawer');
   document.querySelectorAll('.popover, .menu').forEach((p) => (p.close ? p.close() : p.remove()));   // nothing stays over the new page
   renderNav();
@@ -389,7 +396,7 @@ function onEvent(e) {
   if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); });
   if (e.type === 'backends.changed') api.get('/api/v1/backends').then((b) => { state.backends = b.backends; });
   if (['usage.changed', 'limits.changed'].includes(e.type)) renderRings();
-  if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed'].includes(e.type)) loadBadges();
+  if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed', 'newspaper.ready'].includes(e.type)) loadBadges();
   const shown = e.data && e.data.chat && e.data.chat === state.chatId && state.view === 'chat';
   if (e.type === 'notify' && e.kind === 'meeting') {
     if (!bridge()) meetingPopup(e, () => { location.hash = '#/calendar'; });       // inside the app window the native popup shows
@@ -445,7 +452,7 @@ function globalKeys(e) {
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
   else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); els.search.focus(); }
-  else if (mod && ['1', '2', '3', '4'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail'][+e.key - 1]; }
+  else if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper'][+e.key - 1]; }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }

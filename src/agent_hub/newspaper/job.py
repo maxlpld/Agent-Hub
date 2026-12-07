@@ -486,13 +486,16 @@ class Newspaper:
         return e
 
     def status(self) -> dict:
-        cur = None
-        if self.current:
+        cur, preparing = None, False
+        if self.current and self.running():
             try:
-                cur = self.store.edition(self.current).get('progress')
+                e = self.store.edition(self.current)
+                preparing = e.get('status') == 'preparing'          # ready: only the follow-up work is left
+                cur = e.get('progress') if preparing else None
             except KeyError:
                 cur = None
-        return {'running': self.running(), 'edition': self.current, 'progress': cur, 'unread': self.store.unread(),
+        return {'running': preparing, 'edition': self.current if preparing else '', 'progress': cur,
+                'unread': self.store.unread(),
                 'next': self.next_run(), 'renderer': render.renderer_name(), 'enabled': self.conf['enabled']}
 
     def next_run(self, now: dt.datetime | None = None) -> str:
