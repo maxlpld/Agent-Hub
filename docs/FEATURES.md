@@ -155,7 +155,7 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Ranking on this computer: local embeddings or TF-IDF, learned weights, quality signals, already shown, muted topics, MMR | ✓ | n/a | n/a | |
 | Local shortlist (a local model scores the top 20 with a reason) | ✓ | n/a | n/a | skipped without a local model |
 | Slots: New, Background (an older paper today's papers cite), Exploration (close in method; commentary marked) | ✓ | ✓ | ✓ | |
-| Legal full text: open access first (arXiv, Unpaywall, OpenAlex); library proxy for chosen papers only, capped per day | ✓ | ✓ | ✓ | library session through a sign-in window: app window and native |
+| Legal full text: open access first (arXiv, Unpaywall, OpenAlex); library proxy for chosen papers only, capped per day | ✓ | ✓ | ◐ | sign-in window in the app window (web interface); native: proxy and password settings, no sign-in button |
 | Writing: one strict-JSON request per paper with long and short versions, cached by DOI, batch API and prompt caching | ✓ | n/a | n/a | |
 | Daily token budget, cost cap, fallback order, subscription usage guard; tokens in the usage figures as "Daily Paper" | ✓ | ✓ | ✓ | |
 | Faithfulness checks: numbers, source references, read next, retractions, figure licences | ✓ | ✓ | ✓ | removed or flagged statements listed under each article (web) |
