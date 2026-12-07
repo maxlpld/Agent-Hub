@@ -716,3 +716,18 @@ def test_profile_suggestions_are_cards_never_applied_silently(root):
     assert 'nanowires' not in settings.load(root)['keywords']              # not applied yet
     s.answer(card['id'], True, root)
     assert 'nanowires' in settings.load(root)['keywords']
+
+
+def test_a_real_print_pdf_fits_the_page_limit():
+    """With a real renderer (WeasyPrint, or headless Chromium through Playwright): skipped only when neither runs."""
+    from agent_hub.newspaper import render
+    if not render.renderer_name():
+        pytest.skip('no PDF renderer here (WeasyPrint or Playwright)')
+    try:
+        pdf, info = render.fit_pages(_edition_for_print(), {'max_pages': 2, 'paper': 'A4'})
+    except Exception as exc:                                    # Playwright installed without its Chromium
+        if 'Executable doesn' in str(exc) or 'playwright install' in str(exc):
+            pytest.skip(f'Chromium for Playwright is not available: {str(exc).splitlines()[0]}')
+        raise
+    assert pdf.startswith(b'%PDF') and info['pages'] == render.count_pages(pdf)
+    assert info['within_limit'] and info['pages'] <= 2 and info['steps'][0] == 'short versions'
