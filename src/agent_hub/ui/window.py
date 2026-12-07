@@ -57,6 +57,7 @@ SHORTCUTS = [
     ('More button (…)', 'Help and shortcuts, calendar, to-do, e-mail, layouts, look again for models'),
     ('Ctrl+Shift+D', 'Detach / re-dock (inside a host window)'),
     ('Ctrl+Shift+K · Ctrl+Shift+T · Ctrl+Shift+O', 'Calendar · to-do list · e-mail (outbox and accounts)'),
+    ('Ctrl+Shift+Y', 'Daily Paper'),
     ('Delete (in the list)', 'Delete the selected chat or project'),
     ('Ctrl+,', 'Settings'),
     ('F1', 'This list'),
@@ -303,6 +304,7 @@ class HubWidget(QWidget):
         more.addAction(_icon('calendar'), 'Calendar (Ctrl+Shift+K)', lambda: self.open_organizer('calendar'))
         more.addAction(_icon('todo'), 'To-do list (Ctrl+Shift+T)', lambda: self.open_organizer('todo'))
         more.addAction(_icon('mail'), 'E-mail (Ctrl+Shift+O)', lambda: self.open_organizer('mail'))
+        more.addAction(_icon('newspaper'), 'Daily Paper (Ctrl+Shift+Y)', lambda: self.open_organizer('paper'))
         more.addSeparator()
         for mode, label in (('single', 'One chat at a time'), ('columns', 'Side by side'), ('grid', 'Grid')):
             more.addAction(_icon('layout-' + mode), label, lambda m=mode: self.set_mode(m))
@@ -1129,6 +1131,7 @@ class HubWidget(QWidget):
         add('Ctrl+,', self.open_settings)
         add('Ctrl+Shift+K', lambda: self.open_organizer('calendar'))
         add('Ctrl+Shift+T', lambda: self.open_organizer('todo'))
+        add('Ctrl+Shift+Y', lambda: self.open_organizer('paper'))
         add('Ctrl+Shift+O', lambda: self.open_organizer('mail'))
         add('F1', self.show_help)
         add('Ctrl+/', self.show_help)
@@ -1170,7 +1173,17 @@ class HubWidget(QWidget):
         self.apply_theme()
 
     def open_organizer(self, which: str, ident: str = ''):
-        """Calendar, to-do or e-mail window (one each, shared with the host)."""
+        """Calendar, to-do or e-mail window (one each, shared with the host); 'paper': the Daily Paper window."""
+        if which == 'paper':
+            from .newspaper_view import open_paper, service
+            if not getattr(self, '_paper_wired', False):          # "Discuss in chat" opens the new chat here
+                self._paper_wired = True
+                svc = service(self.core)
+                svc.openChat.connect(lambda cid: self.open_chat(cid) if cid else None)
+                svc.changed.connect(self.organizer_links.refresh)
+            win = open_paper(self.core, parent=self.window())
+            QTimer.singleShot(200, self.organizer_links.refresh)
+            return win
         from .organizer.windows import open_window
         return open_window(which, ident, parent=self.window())
 
