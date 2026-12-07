@@ -39,6 +39,7 @@ PATTERNS = {
 }
 ALLOWED_EMAIL_DOMAINS = ('example.org', 'example.com', 'example.net', 'users.noreply.github.com', 'x.org', 'b.org',
                          'y.org', 'x.com', 'test')
+ALLOWED_EMAILS = ('noreply@github.com',)   # GitHub's own committer of merges made on github.com (no person)
 IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 
 
@@ -114,7 +115,8 @@ def scan_text(name: str, text: str) -> list[str]:
     for label, pattern in PATTERNS.items():
         for m in pattern.finditer(text):
             value = m.group(0)
-            if label == 'e-mail address' and value.lower().endswith(ALLOWED_EMAIL_DOMAINS):
+            if label == 'e-mail address' and (value.lower().endswith(ALLOWED_EMAIL_DOMAINS) or
+                                              value.lower() in ALLOWED_EMAILS):
                 continue
             if label == 'e-mail address' and re.search(r'@\d', value):        # version pins like pkg@1.2.3
                 continue

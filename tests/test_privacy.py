@@ -20,6 +20,9 @@ def test_scan_finds_personal_values():
     kinds = {f.split(': ')[1] for f in found}
     assert kinds == {'home path', 'e-mail address', 'IP address', 'token or key', 'tailnet name', 'private beta part'}
     assert privacy_scan.scan_text('ok', 'http://127.0.0.1:8765 me@example.org /home/agenthub myserver.tail1234.ts.net') == []
+    # a merge made on github.com is committed by GitHub itself; any other address there is still a finding
+    assert privacy_scan.scan_text('ok', 'GitHub <noreply@github.com>') == []
+    assert privacy_scan.scan_text('x', 'alice@github.com') == ['x: e-mail address: alice@github.com']
 
 
 def test_built_wheel_is_clean(tmp_path):

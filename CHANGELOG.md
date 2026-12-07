@@ -52,6 +52,8 @@
   WeasyPrint, pypdf).
 - `tools/screenshots.py` works again with the 0.7 settings (the server guide opens in a dialog, the pairing button is
   "Pair a device"), takes the Daily Paper too, and can take only some screenshots (`--only`).
+- `tools/privacy_scan.py --history` no longer counts GitHub's own committer address of merges made on github.com
+  (`noreply@github.com`, no person); every other address is still a finding.
 
 ## 0.8.0 — any file, visible uploads, project files that teach the assistant your tasks
 
