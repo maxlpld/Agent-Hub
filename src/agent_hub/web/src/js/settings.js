@@ -13,7 +13,7 @@ const FALLBACK_PAGES = [
   ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'ai'],
   ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
   ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
-  ['voice', 'Voice', 'mic'],
+  ['voice', 'Voice', 'mic'], ['newspaper', 'Daily Paper', 'newspaper'],
   ['updates', 'Updates', 'download'], ['about', 'About', 'info'],
 ].map(([key, title, ic]) => ({ key, title, icon: ic, intro: '' }));
 // 0.4 page names → 0.5 pages
@@ -35,6 +35,9 @@ const SECTIONS = {
   todo: [['', 'page_todo']],
   email: [['', 'page_email']],
   voice: [['', 'page_voice']],
+  newspaper: [['', 'np_intro'], ['Schedule', 'np_schedule'], ['Edition', 'np_edition'], ['Interests', 'np_interests'],
+    ['Sources', 'np_sources'], ['Writing model & budget', 'np_model'], ['Library access', 'np_library'],
+    ['Printing', 'np_printing'], ['Feed & notifications', 'np_feed'], ['Writing notes', 'np_notes']],
   updates: [['', 'page_updates']],
   about: [['', 'page_about']],
 };
@@ -596,6 +599,216 @@ export class SettingsView {
         toggle('Reminders', c.push_reminder, (v) => this.save({ push_reminder: v }), 'Calendar reminders and to-do deadlines.'),
         toggle('Meetings', c.push_meeting !== false, (v) => this.save({ push_meeting: v }), 'Phone notification before a meeting, with Join.'),
         h('p', { class: 'muted small-text' }, 'Encrypted for your device; the push service cannot read it.')));
+  }
+
+  // ------------------------------------------------------------ the Daily Paper (0.9): its own settings, stored by the
+  // engine in newspaper/settings.json (secrets in the keyring or vault, write-only)
+  async npConf(fresh = false) {
+    if (!this._np || fresh) this._np = await api.get('/api/v1/newspaper/settings');
+    return this._np;
+  }
+
+  async npSave(fields) {
+    try { this._np = await api.put('/api/v1/newspaper/settings', fields); toast('Saved'); }
+    catch (e) { toast(e.message, 'error'); }
+    return this._np;
+  }
+
+  npList(label, key, c, hint, placeholder = 'One per line') {
+    const area = h('textarea', { rows: 3, placeholder, 'data-np': key }, (c[key] || []).join('\n'));
+    return h('div', {}, field(label, area, hint), h('div', { class: 'row' }, button('Save', { kind: 'small', onclick: () =>
+      this.npSave({ [key]: area.value.split('\n').map((x) => x.trim()).filter(Boolean) }) })));
+  }
+
+  npNumber(label, key, c, min, max, hint = '', step = 1) {
+    const input = h('input', { type: 'number', min: String(min), max: String(max), step: String(step), value: String(c[key]), 'data-np': key,
+      onchange: (e) => this.npSave({ [key]: Number(e.target.value) }) });
+    return field(label, input, hint);
+  }
+
+  npText(label, key, c, hint = '', type = 'text', placeholder = '') {
+    return field(label, h('input', { type, value: c[key] || '', placeholder, 'data-np': key, onchange: (e) => this.npSave({ [key]: e.target.value.trim() }) }), hint);
+  }
+
+  async np_intro(p) {
+    const c = await this.npConf(true);
+    p.append(h('p', { class: 'muted' }, 'Every day the engine finds new papers, ranks them against your interests on this ' +
+      'computer, and writes a clear presentation of a few of them without changing what they say. Only that last step uses a ' +
+      'cloud model, within your budget.'), c.enabled ? null : h('p', { class: 'small-text muted' }, 'It is off until you turn it on below.'));
+  }
+
+  async np_schedule(p) {
+    const c = await this.npConf();
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const chosen = new Set(c.days || []);
+    p.append(h('div', { class: 'section' },
+      toggle('Prepare every day', !!c.enabled, (v) => this.npSave({ enabled: v }), 'An edition of new papers is ready each morning.'),
+      this.npText('Preparation time', 'time', c, "In the server's local time.", 'time'),
+      h('div', { class: 'field' }, h('span', {}, 'Days of the week'), h('div', { class: 'row', role: 'group', 'aria-label': 'Days of the week' },
+        days.map((d, i) => toggle(d, chosen.has(i), (v) => { v ? chosen.add(i) : chosen.delete(i); this.npSave({ days: [...chosen].sort() }); })))),
+      toggle('Catch up after downtime', c.catch_up !== false, (v) => this.npSave({ catch_up: v }),
+        'If the engine was off at that time, prepare it once when it starts. Never twice a day.')));
+  }
+
+  async np_edition(p) {
+    const c = await this.npConf();
+    p.append(h('div', { class: 'section' },
+      this.npNumber('Number of papers', 'papers', c, 1, 6),
+      this.npNumber('Reading time (minutes)', 'reading_minutes', c, 3, 120, 'About 200 words a minute; texts are shortened to fit.'),
+      toggle('Background paper', c.background_slot !== false, (v) => this.npSave({ background_slot: v }), 'An older paper that helps to understand a new one.'),
+      toggle('Exploration paper', c.exploration_slot !== false, (v) => this.npSave({ exploration_slot: v }), 'Outside your focus but close in method; at most one.'),
+      this.npText('Language', 'language', c, 'The language of the presentation.'),
+      this.npNumber('Keep editions (days)', 'retention_days', c, 1, 365, 'Older editions and their PDFs are deleted; starred articles stay.'),
+      h('div', { class: 'row' }, button('Prepare an edition now', { icon: 'refresh', onclick: async () => {
+        try { await api.post('/api/v1/newspaper/run'); toast('Preparing an edition'); location.hash = '#/paper'; } catch (e) { toast(e.message, 'error'); } } }))));
+  }
+
+  async np_interests(p) {
+    const c = await this.npConf();
+    const focus = h('textarea', { rows: 3, placeholder: 'For example: transport in thin films of System B', 'data-np': 'focus' }, c.focus || '');
+    const interests = h('textarea', { rows: 3, placeholder: 'One per line: subject | weight from 0 to 1, e.g. Topic A | 0.5' },
+      (c.interests || []).map((i) => `${i.text} | ${i.weight}`).join('\n'));
+    let sug = { suggestions: [] };
+    try { sug = await api.get('/api/v1/newspaper/suggestions'); } catch {}
+    const projects = this.state.projects || [];
+    const chosen = new Set(c.suggest_projects || []);
+    p.append(h('div', { class: 'section' },
+      field('Current focus', focus, 'What you work on now, in your own words. A changed focus fades out slowly.'),
+      h('div', { class: 'row' }, button('Save focus', { kind: 'small', onclick: () => this.npSave({ focus: focus.value }) })),
+      this.npList('Keywords', 'keywords', c, 'Words that describe your focus.'),
+      field('Other interests', interests, 'Each with a weight from 0 to 1.'),
+      h('div', { class: 'row' }, button('Save interests', { kind: 'small', onclick: () => this.npSave({ interests: interests.value.split('\n')
+        .map((l) => l.split('|')).filter((x) => x[0].trim()).map((x) => ({ text: x[0].trim(), weight: Math.max(0, Math.min(1, Number(x[1] || 0.5))) })) }) })),
+      this.npList('Seed papers (DOIs)', 'seed_dois', c, 'Papers that describe your interests well.', '10.1234/abcd'),
+      this.npList('Followed authors', 'authors', c, 'Their new papers rank higher.'),
+      this.npList('Muted topics', 'muted', c, 'Papers about these never appear.'),
+      this.npNumber('Focus fade (days)', 'focus_half_life_days', c, 1, 365, 'After a change, the old focus loses half its weight in this many days.'),
+      toggle('Suggest from chats', !!c.suggest_from_chats, (v) => this.npSave({ suggest_from_chats: v }),
+        'Propose new keywords from recent chats of the projects below; nothing changes until you accept.'),
+      h('div', { class: 'row', role: 'group', 'aria-label': 'Projects to read' }, projects.map((pr) => toggle(pr.name, chosen.has(pr.id), (v) => {
+        v ? chosen.add(pr.id) : chosen.delete(pr.id); this.npSave({ suggest_projects: [...chosen] }); }))),
+      (sug.suggestions || []).map((sgg) => h('div', { class: 'list-row' }, h('div', { class: 'grow' }, `Add the keyword “${sgg.keyword}”?`),
+        button('Accept', { kind: 'small primary', onclick: async () => { await api.post('/api/v1/newspaper/suggestions/' + sgg.id, { accept: true }); this.render(); } }),
+        button('Reject', { kind: 'small', onclick: async () => { await api.post('/api/v1/newspaper/suggestions/' + sgg.id, { accept: false }); this.render(); } })))));
+  }
+
+  async np_sources(p) {
+    const c = await this.npConf();
+    p.append(h('div', { class: 'section' },
+      this.npList('arXiv categories', 'arxiv_categories', c, 'For example physics.gen-ph.'),
+      this.npList('Journals', 'journals', c, 'ISSN or name, looked up in OpenAlex.'),
+      this.npList('Journal feeds (RSS)', 'rss_feeds', c, 'RSS addresses of journals you follow.', 'https://example.org/feed.rss'),
+      this.npText('Contact e-mail', 'contact_email', c, 'Sent to the literature services as polite use requires; needed for Unpaywall. Kept private on the engine.', 'email', 'you@example.org'),
+      toggle('OpenAlex', c.use_openalex !== false, (v) => this.npSave({ use_openalex: v })),
+      toggle('Crossref', c.use_crossref !== false, (v) => this.npSave({ use_crossref: v })),
+      toggle('Semantic Scholar', c.use_semantic_scholar !== false, (v) => this.npSave({ use_semantic_scholar: v }), 'References and citation counts, for background papers.')));
+  }
+
+  async np_model(p) {
+    const c = await this.npConf();
+    const models = (this.state.backends || []);
+    const cloud = models.filter((b) => !b.tools || ['claude-code', 'codex'].includes(b.kind));
+    const local = models.filter((b) => b.group === 'local');
+    p.append(h('div', { class: 'section' },
+      field('Writing model', select([['', 'Automatic: the first API key']].concat(cloud.map((b) => [b.key, b.label + (['claude-code', 'codex'].includes(b.kind) ? ' (subscription, usage guard)' : '')])),
+        c.writing_backend || '', (v) => this.npSave({ writing_backend: v })), 'A subscription is used only when you pick it here, and only while the usage guard allows it.'),
+      this.npText('Model name', 'writing_model', c, "Empty: the account's own model. A mid-size model is enough."),
+      field('Shortlist model (local)', select([['', 'The local judge, if set']].concat(local.map((b) => [b.model || b.key, b.label])), c.shortlist_model || '',
+        (v) => this.npSave({ shortlist_model: v }))),
+      this.npText('Embedding model (local)', 'embedding_model', c, 'An Ollama embedding model, e.g. nomic-embed-text. Empty: word statistics on this computer.'),
+      this.npNumber('Daily token budget', 'daily_token_budget', c, 0, 10000000, 'Input and output tokens per edition. Over it: fewer papers, then the next model.'),
+      this.npNumber('Cost cap (USD, 0 = off)', 'cost_cap_usd', c, 0, 100, 'Checked on an estimate before writing.', 0.01),
+      toggle('Batch requests', c.batch_api !== false, (v) => this.npSave({ batch_api: v }), 'Cheaper, slower requests when the account offers them.'),
+      this.npNumber('Subscription guard (%)', 'guard_percent', c, 0, 100, 'A subscription is used only below this share of its window …'),
+      this.npNumber('Guard reset (hours)', 'guard_hours', c, 0, 168, '… and only when its window resets within this many hours.'),
+      field('When the model is unavailable', select([['chain', 'Another API key, then a local model, then abstracts only'], ['abstract', 'Abstracts only']],
+        c.fallback, (v) => this.npSave({ fallback: v })))));
+  }
+
+  async np_library(p) {
+    const c = await this.npConf();
+    let st = {};
+    try { st = await api.get('/api/v1/newspaper/library/status'); } catch {}
+    const pw = h('input', { type: 'password', placeholder: c.has_library_password ? 'Saved (type to replace)' : 'Password', autocomplete: 'off' });
+    const doi = h('input', { type: 'text', placeholder: '10.1234/abcd' });
+    const cookie = h('input', { type: 'password', placeholder: 'Session cookie (advanced)', autocomplete: 'off' });
+    const signIn = async () => {
+      try {
+        const r = await api.post('/api/v1/newspaper/library/signin');
+        if (bridge()) {
+          const got = await call('librarySignIn', r.url);
+          if (got) { await api.post('/api/v1/newspaper/library/session', { cookie: got }); toast('Signed in'); this.render(); }
+        } else window.open(r.url, '_blank', 'noopener');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, "Your institution's terms of use for e-resources apply. The library is used only for the papers chosen for an edition " +
+        '(never for candidates), one at a time with pauses, and an open-access copy is always tried first.'),
+      toggle('Use my library', !!c.library_enabled, (v) => this.npSave({ library_enabled: v }), 'Off by default.'),
+      this.npText('Proxy prefix', 'library_proxy', c, 'EZproxy style, https only.', 'url', 'https://library-proxy.example.edu/login?url='),
+      field('Sign-in method', select([['session', 'Session: sign in once in a window (single sign-on, two-factor)'], ['password', 'Username and password (fallback)']],
+        c.library_signin, (v) => this.npSave({ library_signin: v }))),
+      c.library_signin === 'password' ? [this.npText('Username', 'library_username', c), field('Password', pw, 'Kept in the keyring or the server vault, never shown again.'),
+        h('div', { class: 'row' }, button('Save password', { kind: 'small', onclick: () => { if (pw.value) this.npSave({ library_password: pw.value }); pw.value = ''; } }))] : null,
+      this.npNumber('Daily maximum', 'library_daily_max', c, 0, 10, 'Full texts per day through the library, 10 at most.'),
+      h('p', { class: 'small-text' }, `Session: ${st.state || 'none'} · used today: ${st.used_today || 0} · left: ${st.remaining ?? '—'}`),
+      h('div', { class: 'row' }, button('Sign in now', { icon: 'key', onclick: signIn })),
+      bridge() ? null : collapsible('Paste a session (advanced)', h('p', { class: 'small-text muted' }, 'In a browser without the app, sign in on the proxy page, then copy its session cookie here.'),
+        cookie, button('Save session', { kind: 'small', onclick: async () => { await api.post('/api/v1/newspaper/library/session', { cookie: cookie.value }); cookie.value = ''; toast('Saved'); this.render(); } })),
+      field('Test with a DOI', doi), h('div', { class: 'row' }, button('Test', { kind: 'small', onclick: async () => {
+        try { const r = await api.post('/api/v1/newspaper/library/test', { doi: doi.value }); toast(r.ok ? `Found (${r.via})` : r.reason, r.ok ? '' : 'error'); }
+        catch (e) { toast(e.message, 'error'); } } }))));
+  }
+
+  async np_printing(p) {
+    const c = await this.npConf();
+    let pr = { printers: [], error: '', renderer: '' };
+    try { pr = await api.get('/api/v1/newspaper/printers'); } catch {}
+    const what = c.print_enabled ? `Every day at ${c.print_time}, the day's edition (at most ${c.max_pages} page(s), ${c.paper}, ${c.duplex ? 'two-sided' : 'one-sided'}, ` +
+      `${c.copies} cop${c.copies === 1 ? 'y' : 'ies'}) is printed ${c.print_where === 'device' ? 'on a paired desktop at home' : 'on ' + (c.printer || 'the default printer')}.` : 'Nothing is printed automatically.';
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text' }, what + ' This is a local action you set up here, so it does not ask for approval each day.'),
+      h('p', { class: 'small-text muted' }, pr.renderer ? `PDF renderer: ${pr.renderer === 'weasyprint' ? 'WeasyPrint' : 'headless Chromium'}.` :
+        'No PDF renderer found: install WeasyPrint (pip install "agent-hub[newspaper]") or Playwright with Chromium.'),
+      toggle('Print every day', !!c.print_enabled, (v) => this.npSave({ print_enabled: v })),
+      this.npText('Print time', 'print_time', c, '', 'time'),
+      field('Where it prints', select([['engine', 'On the server (CUPS printer it can reach)'], ['device', 'On a paired desktop at home']], c.print_where, (v) => this.npSave({ print_where: v }))),
+      field('No desktop online', select([['later', 'Print when one comes online later today'], ['skip', 'Skip that day']], c.print_offline, (v) => this.npSave({ print_offline: v }))),
+      field('Printer', select([['', '(default printer)']].concat((pr.printers || []).map((x) => [x, x])).concat(c.printer && !(pr.printers || []).includes(c.printer) ? [[c.printer, c.printer]] : []),
+        c.printer || '', (v) => this.npSave({ printer: v })), pr.error || ''),
+      this.npNumber('Copies', 'copies', c, 1, 10),
+      toggle('Two-sided', c.duplex !== false, (v) => this.npSave({ duplex: v })),
+      field('Paper size', select([['A4', 'A4'], ['Letter', 'Letter']], c.paper, (v) => this.npSave({ paper: v }))),
+      this.npNumber('Page limit', 'max_pages', c, 1, 20, 'Short versions first, then smaller figures, no glossary, fewer articles. Text stays at 10 pt or more.'),
+      h('div', { class: 'row' }, button('Print a test page', { icon: 'newspaper', onclick: async () => {
+        try { const r = await api.post('/api/v1/newspaper/printers/test'); toast(r.ok ? 'Test page sent' : r.output || 'Not printed', r.ok ? '' : 'error'); } catch (e) { toast(e.message, 'error'); } } }))));
+  }
+
+  async np_feed(p) {
+    const c = await this.npConf();
+    const base = (this.conf.serve_hosts || [])[0] ? 'https://' + this.conf.serve_hosts[0] : location.origin;
+    const url = c.feed_token ? `${base}/feed/daily-paper.rss?token=${c.feed_token}` : '';
+    p.append(h('div', { class: 'section' },
+      toggle('Magic Mirror feed', !!c.feed_enabled, async (v) => { await this.npSave({ feed_enabled: v }); this.render(); },
+        'Titles, the reason each was chosen, authors and links; no images. Reachable only where the engine is (this computer or your tailnet).'),
+      url ? h('div', { class: 'field' }, h('span', {}, 'Feed address'), h('code', { class: 'small-text', style: { overflowWrap: 'anywhere' } }, url),
+        h('div', { class: 'row' }, button('Copy', { kind: 'small', icon: 'copy', onclick: () => navigator.clipboard.writeText(url).then(() => toast('Copied')) }),
+          button('Regenerate feed address', { kind: 'small', icon: 'refresh', onclick: async () => { await api.post('/api/v1/newspaper/feed/token'); await this.npConf(true); this.render(); } }))) : null,
+      toggle('Notify when ready', c.push_ready !== false, (v) => this.npSave({ push_ready: v }), "\"Today's paper is ready\" on your devices.")));
+  }
+
+  async np_notes(p) {
+    let n = { notes: '', comments: 0 };
+    try { n = await api.get('/api/v1/newspaper/notes'); } catch {}
+    const c = await this.npConf();
+    const area = h('textarea', { rows: 8, placeholder: 'Nothing yet: the notes are written from your comments on articles.' }, n.notes || '');
+    p.append(h('div', { class: 'section' },
+      field('Writing notes', area, `300 words at most; they go into every writing request. ${n.comments} comment(s) so far.`),
+      h('div', { class: 'row' }, button('Save notes', { kind: 'small', onclick: async () => { await api.put('/api/v1/newspaper/notes', { notes: area.value }); toast('Saved'); } }),
+        button('Regenerate from comments', { kind: 'small', icon: 'refresh', onclick: async () => {
+          try { const r = await api.post('/api/v1/newspaper/notes/regenerate'); area.value = r.notes; toast('Regenerated'); } catch (e) { toast(e.message, 'error'); } } })),
+      this.npNumber('Condense every (days)', 'notes_every_days', c, 1, 60),
+      this.npNumber('Or after comments', 'notes_after_comments', c, 1, 200)));
   }
 
   async page_voice(p) {

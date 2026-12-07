@@ -101,7 +101,7 @@ def test_standalone_shows_no_host_pages(app, tmp_path):
     core = HubCore(tmp_path / 'hub')
     try:
         d = SettingsDialog(core)
-        assert not any(k.startswith('host') for k in d.page_keys) and d.nav.count() == 13
+        assert not any(k.startswith('host') for k in d.page_keys) and d.nav.count() == 14     # 0.9: + Daily Paper
         d.close()
     finally:
         core.shutdown()

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/">
+<channel><title>Journal of Examples: latest articles</title><link>https://example.org/journal</link>
+ <item><title>Topic A transport in thin films of System B</title>
+  <link>https://example.org/journal/doi/10.5555/journal.a.2026.002</link>
+  <description>Topic A transport is measured in films of System B.</description>
+  <dc:creator>Eve Placeholder</dc:creator><prism:doi>10.5555/journal.a.2026.002</prism:doi>
+  <pubDate>Sat, 05 Dec 2026 08:00:00 GMT</pubDate></item>
+ <item><title>Phonons in System D</title><link>https://example.org/journal/x/123</link>
+  <description>Phonons.</description><pubDate>Sun, 06 Dec 2026 08:00:00 GMT</pubDate></item>
+</channel></rss>

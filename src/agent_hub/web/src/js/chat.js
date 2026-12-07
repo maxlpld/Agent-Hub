@@ -53,6 +53,14 @@ export class ChatView {
       this.state.pendingAsk = null;
       this.prefill(text, send);
     }
+    // 0.9: files waiting in the composer (a Daily Paper article to discuss: its stored text, no new download)
+    const waiting = this.state.pendingAttach && this.state.pendingAttach.chat === chatId ? this.state.pendingAttach.files
+      : (!(chat.messages || []).some((m) => m.role === 'user') ? chat.context_files || [] : []);
+    if (this.state.pendingAttach && this.state.pendingAttach.chat === chatId) this.state.pendingAttach = null;
+    for (const f of waiting || []) {
+      if (f && f.id && !this.attachments.some((a) => a.id === f.id)) this.attachments.push({ ...f, status: 'ready' });
+    }
+    if ((waiting || []).length) this.renderAttachments();
   }
 
   refresh() { if (this.chatId) this.reload(); }

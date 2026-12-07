@@ -275,6 +275,9 @@ class Server:
                         return self._api(method, path, urllib.parse.parse_qs(parts.query))
                     if method != 'GET':
                         return self._error(405, 'method not allowed')
+                    if path == '/feed/daily-paper.rss':          # the Magic Mirror feed: its own token
+                        status, data, ctype = server.api.feed(urllib.parse.parse_qs(parts.query))
+                        return self._send(status, data, ctype)
                     return self._static(path)
                 except (BrokenPipeError, ConnectionResetError):
                     return

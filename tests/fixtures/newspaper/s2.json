@@ -1,0 +1,7 @@
+{"paperId": "abc", "citationCount": 7, "influentialCitationCount": 1,
+ "references": [
+  {"title": "Foundations of Topic A", "year": 2015, "venue": "Review of Examples",
+   "externalIds": {"DOI": "10.5555/classic.2015.010"}, "authors": [{"name": "Hal Classic"}]},
+  {"title": "Early measurements of System B", "year": 2019, "externalIds": {"ArXiv": "1901.00001"},
+   "authors": [{"name": "Ida Prior"}]}
+ ]}

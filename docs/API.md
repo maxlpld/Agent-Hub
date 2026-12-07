@@ -56,6 +56,7 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 `tool.approval` / `tool.answered`, `tool.card`, `move.suggested`, `skill.approval` / `skill.answered`,
 `skills.changed`, `worktree.changed`, `worktree.review`, `organizer.changed`, `outbox.sent`, `admin.found`,
 `settings.changed`, `backends.changed`, `usage.changed`, `limits.changed`, `local.stats`, `devices.changed`,
+`newspaper.progress`, `newspaper.ready`, `newspaper.failed`, `newspaper.print`, `newspaper.settings`,
 `notify` (kind, title, text), `overall`, `library.changed` (project).
 
 ## Projects and chats
@@ -160,6 +161,51 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/push/test` | |
 | GET | `/api/v1/voice/status` | offline engine and model present, language, cloud consent |
 | POST | `/api/v1/voice/transcribe` | body: 16-bit mono PCM (`?rate=16000`) or WAV → `{text}` |
+
+## The Daily Paper (0.9)
+
+A personalised newspaper of scientific papers (see [NEWSPAPER.md](NEWSPAPER.md)). `{id}` is an edition (`2026-12-07`,
+or `2026-12-07-2` for a second edition of the day); `{article}` is an article's `key` (a URL-safe id in the edition).
+Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stages`, `done`, `total`),
+`newspaper.ready` (`edition`), `newspaper.failed` (`edition`, `error`), `newspaper.print` (`edition`, `devices`,
+`printer`, `copies`, `duplex`, `paper`: the paired desktops that should print it), `newspaper.settings`, and
+`notify` with kind `newspaper` ("Today's paper is ready", "Library sign-in needed").
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/newspaper/status` | `{running, edition, progress, unread, next, renderer, enabled}` |
+| GET | `/api/v1/newspaper/editions` | editions, newest first (`id, date, number, status, reading_minutes, read, titles, has_pdf`) and `unread` |
+| GET | `/api/v1/newspaper/editions/{id}` | one edition: masthead fields, `articles` (with each one's `feedback`), `sources`, `usage`, `notes`, `progress`; `?read=1` marks it read |
+| GET | `/api/v1/newspaper/editions/{id}/html` | the private copy as one HTML page (figure images allowed) |
+| GET | `/api/v1/newspaper/editions/{id}/pdf` | the print PDF (rendered within the page limit when missing; `?fresh=1` renders again) |
+| POST | `/api/v1/newspaper/editions/{id}/print` | `{where?: engine\|device}` — print now on the engine's printer, or send `newspaper.print` to the paired desktops online |
+| POST | `/api/v1/newspaper/run` | "Prepare an edition now" → `{edition}` (respects the daily budget; 409 while one is being prepared) |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/rate` | `{quality?, relevance?}` (1–5 each) → the article's feedback |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/tag` | `{tags}`: Too long, Too technical, Unclear figure explanation, Great pick, Not my field |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/comment` | `{text}` |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/star` | `{star}` — keep the article after the retention period |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/fulltext` | "Get full text": open access, then the library now (counts toward the daily maximum); the article is written again → `{ok, rewritten?, reason?, signin?}` |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/upload` | body: a PDF the user has → the article is written again from it |
+| GET | `/api/v1/newspaper/editions/{id}/articles/{article}/pdf` | the cached legal copy (`application/pdf`), else `{url}`: the open-access link, else the DOI link (through the library prefix when set); `?url=1` never sends the file |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/discuss` | a new chat in "Research & literature" with the stored presentation and extracted text → `{chat, title, files}` (no download, no new summary) |
+| GET | `/api/v1/newspaper/printers` | `{printers, default, system: cups\|windows, error, renderer, devices}` (devices: paired desktops online that can print) |
+| POST | `/api/v1/newspaper/printers/test` | print a test page on the chosen printer |
+| POST | `/api/v1/newspaper/print-device` | `{desktop: true, name, printers}` — a paired desktop app says it is online and can print (heartbeat) |
+| GET | `/api/v1/newspaper/settings` | every Daily Paper setting, `has_library_password` / `has_library_session` (never the secrets), `renderer`, `feed_token` (when the feed is on), `library_state` |
+| PUT | `/api/v1/newspaper/settings` | change settings; `library_password` is accepted and goes to the keyring / vault (write-only) |
+| POST | `/api/v1/newspaper/library/signin` | `{url, host, method}`: the proxy's sign-in page to open in a window |
+| POST | `/api/v1/newspaper/library/session` | `{cookie}` — the session cookie after signing in (write-only, kept in the keyring / vault until it expires) |
+| GET | `/api/v1/newspaper/library/status` | `{enabled, state: ok\|expired\|none, has_library_session, used_today, remaining}` |
+| POST | `/api/v1/newspaper/library/test` | `{doi}` → which way a full text was found now (`open-access` or `library`) |
+| GET | `/api/v1/newspaper/notes` | the writing notes and the number of comments |
+| PUT | `/api/v1/newspaper/notes` | `{notes}` (300 words at most) |
+| POST | `/api/v1/newspaper/notes/regenerate` | condense every comment again (one small model call) |
+| POST | `/api/v1/newspaper/feed/token` | a new feed token (the old feed address stops working) |
+| GET | `/api/v1/newspaper/suggestions` | open profile suggestions from recent chats (only when that option is on) |
+| POST | `/api/v1/newspaper/suggestions/{id}` | `{accept}` — accepted suggestions are added to the keywords; nothing is applied otherwise |
+| GET | `/feed/daily-paper.rss?token=…` | the RSS feed for a Magic Mirror: titles, the one-line reason, authors, venue, DOI link; no images. No device token: the feed's own token (401 without it, 404 while the feed is off). The host check applies as everywhere |
+
+`GET /api/v1/badges` also returns `paper`: the number of unread editions (the sidebar shows a dot).
 
 ## Moving a setup, profiles, diagnostics, service
 

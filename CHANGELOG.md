@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.9.0 — The Daily Paper: a short newspaper of new papers chosen for you, every morning
+
+- **The Daily Paper.** Every day at the time you set (03:00 by default, the server's local time), the engine prepares
+  an edition of a few new scientific papers chosen for your interests, and a "Daily Paper" entry in the sidebar shows
+  a dot when it is ready. It works on the app, the background service and — its natural home — your server: the
+  edition is ready in the morning whether your PC was on or not. If the engine was off at that time, it prepares the
+  edition once when it starts, never twice the same day. See docs/NEWSPAPER.md.
+- **Chosen on your own computer.** New papers come from arXiv (your categories), OpenAlex and Crossref (your journals
+  and keywords), journal RSS feeds and Semantic Scholar; a preprint and its journal version are one item with both
+  links. They are ranked against your focus, keywords, interests, seed papers and followed authors with a local
+  embedding model (or word statistics when none is set), what your ratings taught it, and quality signals; muted
+  topics never appear. A local model may shortlist the best 20. No cloud model is involved before the writing.
+- **Your subject, but not only.** Besides the new papers closest to your focus, an edition can hold a *Background*
+  paper (an older work today's papers cite, that you were never shown — "helps to understand …") and an
+  *Exploration* paper (outside your focus, close in method), whose "Why this could matter to you" is marked as the
+  assistant's own reasoning.
+- **Faithful, clear articles.** Each paper gets a TL;DR, the question, what they did, the main results (each with the
+  section or page it comes from), the key figure with its original caption, why it matters to you (commentary,
+  labelled), the limits the authors state, a glossary and what to read next. Every number must appear in the paper,
+  every result must point to a real section or page, "read next" must come from the paper's references or today's
+  candidates — anything failing is removed or flagged, never kept silently. A retracted paper is never chosen.
+- **Open access first.** The full text comes from arXiv (also the arXiv version of a journal paper), Unpaywall or
+  OpenAlex. Optionally, your institution's library proxy (EZproxy style): you sign in once in a window of the app
+  (single sign-on and two-factor work), the session is kept in the keyring or the server's vault, and the library is
+  used only for the papers chosen for an edition, at most 5 a day (10 at most), one at a time. A paper without a
+  legal full text is written from its abstract, labelled as such, with *Get full text* and *Use my PDF*.
+- **Few tokens.** The cloud is used once per chosen paper, with strict JSON that holds a long and a short version of
+  every part; the batch API when the account offers it; prompt caching; a paper is never summarised twice. A daily
+  token budget and an optional cost cap are checked before writing: over it, fewer papers, then another API key, a
+  local model, or abstracts only. A Claude or ChatGPT subscription is used only if you pick it, and only while its
+  usage ring shows at most half of the window used and a reset within 4 hours. The edition's tokens appear in the
+  usage figures as "Daily Paper".
+- **It learns from you.** Two ratings per article (quality of the presentation, relevance to you), quick tags, a
+  comment and a star. Ratings move the ranking weights; once a week one small request condenses your comments into
+  writing notes you can read and edit in the settings. A changed focus fades out over weeks instead of vanishing.
+  Optional keyword suggestions from your chats appear as cards you accept or reject.
+- **Discuss in chat** opens a new chat in "Research & literature" with the stored text and presentation waiting in
+  the message box — no new download, no new summary. **Open PDF** opens the legal copy, or the right link.
+- **Printing.** A print PDF (A4 or Letter, body text never below 10 pt) fitted to a page limit: short versions first,
+  then smaller figures, no glossary, then without the exploration and background articles. It prints at a set time
+  on a printer the engine sees (CUPS `lp`, Windows), or on the Agent Hub app of a paired desktop at home; with no
+  desktop online, later that day or not at all. A local action you set up once: no approval card each day.
+- **Magic Mirror feed.** `GET /feed/daily-paper.rss` with its own regenerable token, only where the engine is
+  reachable (this computer or your tailnet): titles, the reason each was chosen, authors, venue and link; no images.
+- **Settings › Daily Paper** on the web page and in the native settings window, every option in the settings search.
+  Your interests, contact e-mail, proxy and printer live in the data folder; secrets only in the keyring or vault.
+- Engine API: `/api/v1/newspaper/…` (editions, run now, status, article actions, printing, settings, library sign-in,
+  writing notes, feed token, suggestions) and the events `newspaper.progress`, `newspaper.ready`, `newspaper.print`;
+  `/api/v1/badges` also counts unread editions. Optional install extra: `pip install "agent-hub[newspaper]"` (PyMuPDF,
+  WeasyPrint, pypdf).
+- `tools/screenshots.py` works again with the 0.7 settings (the server guide opens in a dialog, the pairing button is
+  "Pair a device"), takes the Daily Paper too, and can take only some screenshots (`--only`).
+
 ## 0.8.0 — any file, visible uploads, project files that teach the assistant your tasks
 
 - **Any file type.** PDFs (text, and every form field with its label and value), spreadsheets (ODS, XLSX, CSV —

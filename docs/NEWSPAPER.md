@@ -1,0 +1,188 @@
+# The Daily Paper
+
+Every day, at a time you choose, the engine prepares a short **edition** of new scientific papers chosen for you:
+it finds new papers, ranks them against your interests on your own computer, picks a few, reads a legal full text,
+writes a clear and pedagogical presentation of each paper **without changing what the paper says**, checks every
+number against the paper, and publishes the edition in the app. It can print the edition every morning and offer it
+as an RSS feed for a Magic Mirror, and it learns from your ratings and comments.
+
+It works in every mode — the app on your PC, the local background service, and server mode (a home server or a VPS
+reached through Tailscale), which is the natural home for it: the server prepares the edition at night, whether your
+PC is on or not.
+
+![](screenshots/desktop-light-daily-paper.png)
+
+## What happens every day
+
+| Step | Where | Model |
+|---|---|---|
+| 1. **Collect** new papers since the last edition: arXiv (your categories), OpenAlex and Crossref (your journals, your keywords), journal RSS feeds, Semantic Scholar (references, citation counts). Only metadata and abstracts are kept; a preprint and its journal version become one item with both links. | engine | none |
+| 2. **Rank**: similarity to your interests (a local embedding model through Ollama, or word statistics in pure Python when none is set) + what your ratings taught it (topics, sources, venues, kinds of article) + quality signals (venue, citation speed, authors you follow) − papers already shown; muted topics never appear. The top is diversified (Maximal Marginal Relevance). | engine | none |
+| 3. **Shortlist**: a local model reads the best 20 titles and abstracts and gives each a score with a one-line reason. Without a local model this step is skipped. | engine | local only |
+| 4. **Choose** the edition: new papers closest to your focus, a *Background* paper (an older work cited by several of today's papers, that you have never been shown), and an *Exploration* paper (outside your focus, close in method). | engine | none |
+| 5. **Full text**: a legal copy (open access first, your library only if you allow it, see below), read on the engine: sections, figure captions, references, trimmed to about 8 000 tokens. | engine | none |
+| 6. **Write**: one request per paper to the writing model, strict JSON, both a long and a short version of every part. | engine → your model | cloud (or local) |
+| 7. **Check**: every number with its unit must appear in the paper; every result must point to a real section or page; "read next" items must come from the paper's references or today's candidates. Anything failing is removed or flagged — never kept silently. A retracted paper is never chosen. | engine | none |
+| 8. **Publish**: the edition in the app, a print PDF, the feed, and a notification "Today's paper is ready". | engine | none |
+
+If the engine was off at the set time, it prepares the edition once when it starts (catch-up, on by default) — never
+twice for the same day. "Prepare an edition now" (in the Daily Paper view) adds one at any time, within the budget.
+
+### An article
+
+Each article has: the title, authors, venue, date, DOI and arXiv links, an *Open access* or *Library* badge (or
+*Based on the abstract only*), then **TL;DR**, **The question**, **What they did**, **Main results** (each with the
+section or page it comes from), **Key figure** (the original caption, cited, and what to look at), **Why it matters
+to you** (clearly marked as the assistant's commentary, not a claim of the paper), **Limits** (only those the authors
+state), **Glossary** and **Read next**. At the end of the edition: **Sources** (every paper and link used, with DOI)
+and the tokens and cost of the edition.
+
+Under each article: **Open PDF** (the cached legal copy, otherwise the open-access link, otherwise the DOI link —
+through your library's prefix when set), **Discuss in chat** (a new chat in *Research & literature* with the stored
+text and presentation attached — no new download, no new summary), **Get full text** (for an abstract-only article:
+tries your library now, or lets you drop a PDF you have; the article is then rewritten from the full text), two
+ratings (quality of the presentation, relevance to you), quick tags (Too long, Too technical, Unclear figure
+explanation, Great pick, Not my field), a comment box and a **Star** (keeps the article after the retention period).
+
+## Setting it up on a server
+
+1. Install and pair the server as in [SERVER_MODE.md](SERVER_MODE.md).
+2. For printing and PDF extraction on the server: `pip install "agent-hub[newspaper]"` (PyMuPDF, WeasyPrint, pypdf).
+   Without it, Agent Hub uses Playwright's headless Chromium for the print PDF when it is installed, and pypdf for
+   reading PDFs; Settings › Daily Paper › Printing says which renderer it found.
+3. In the app (any device): **Settings › Daily Paper**.
+   * *Interests*: your current focus in your own words, keywords, other interests with weights, seed papers (DOIs
+     that describe your interests well), authors you follow, muted topics.
+   * *Sources*: arXiv categories, journals (ISSN or name), journal RSS feeds, and a **contact e-mail** — the
+     literature services ask for one for polite use, and Unpaywall needs it. It is stored on the engine only and is
+     never exported.
+   * *Writing model & budget*: see below.
+   * *Schedule*: turn it on; 03:00 by default, in the server's local time.
+
+Your interests, your contact e-mail, your proxy and your printer are settings in the data folder
+(`newspaper/settings.json`, readable only by the engine's user). Nothing about you is in the code or the repository.
+
+## Model and budget
+
+* **Writing model**: by default the first **API key** you added (a mid-size model is enough — the task is careful
+  explanation, not deep reasoning). You can pick another model in the settings.
+* **Fallback order** when that model is unavailable or over budget: another API key, then a local model, then
+  "abstract only" (the article shows the abstract and metadata, with no generated text).
+* **Subscriptions** (Claude Code, Codex) are used only if you pick one explicitly, and then only under the **usage
+  guard**: at most 50 % of its usage window used and a reset within 4 hours (both settings). When its usage is not
+  reported, the guard keeps it free.
+* **Daily budget** in tokens (60 000 by default) and an optional **cost cap**. Before writing, the engine estimates
+  the cost; over the budget it writes fewer papers, then falls back as above. With a cost cap and a model whose
+  price it does not know, it does not use that model.
+* **Saving tokens**: the batch API when the account offers it (Anthropic message batches: results are needed only
+  by the print time); prompt caching (the fixed instructions, style rules and your writing notes come first, the
+  same for every paper and every day); one request per paper writes both the long and the short version; a paper is
+  never summarised twice (cached by DOI / arXiv id), and chats about a paper reuse the stored text.
+* The tokens and cost of each edition appear in the usage figures as **Daily Paper**, and at the foot of the edition.
+
+## Learning from you
+
+* Ratings and tags adjust the ranking weights of the paper's topics, source, venue and kind of article (a simple
+  rule, no model). Rating an article again replaces its earlier effect.
+* Comments are kept as you wrote them. Once a week (or after 10 new comments) one small request condenses them into
+  the **writing notes** (300 words at most), which you can read, edit or regenerate in Settings › Daily Paper ›
+  Writing notes. They go into the cached part of every writing request.
+* Optional (off by default): Agent Hub can suggest new keywords from recent chats of projects you choose. Each
+  suggestion is a card you accept or reject; nothing changes without your click.
+* When you change your focus, the previous focus fades out slowly (half its weight after 30 days, a setting)
+  instead of vanishing.
+
+## Library access (optional)
+
+> Your institution's terms of use for e-resources apply. Check them before turning this on.
+
+Open-access copies are always tried first (arXiv — also the arXiv version of a journal paper —, Unpaywall, OpenAlex,
+the publisher's open-access PDF), even for papers your library would give you.
+
+Settings › Daily Paper › Library access (off by default):
+
+* **Proxy prefix**, EZproxy style, for example `https://library-proxy.example.edu/login?url=` (https only).
+* **Sign-in**: preferably a **session** — *Sign in now* opens your library's sign-in page in a window of the app
+  (single sign-on and two-factor work there); the session cookie is kept in the keyring, or the engine's encrypted
+  vault on a server, until it expires. A username and password (kept there too) is the fallback for proxies without
+  single sign-on. In a browser without the app, an advanced field takes a session cookie you copy yourself.
+* When the session expires you get one notification "Library sign-in needed"; the engine never retries a failed
+  login in a loop.
+* The library is used **only for the papers chosen for an edition** (never for candidates or in bulk), at most 5 a
+  day (a setting; 10 at the very most), one request at a time with pauses — and on demand when you press *Get full
+  text*. *Test with a DOI* shows whether a full text is found, and how.
+* Downloaded PDFs stay in the private data folder and are deleted with their edition (unless the article is starred).
+  They are only ever served to your own paired devices.
+
+## Printing
+
+Settings › Daily Paper › Printing: print time (05:00 by default), printer, copies, two-sided, paper size (A4 or
+Letter) and a **page limit** (2 by default). To fit the limit Agent Hub uses the short versions, then smaller figures,
+then leaves out the glossary, then the exploration article, then the background article — rendering and counting the
+pages after each step. Body text never goes below 10 pt.
+
+Where it prints:
+
+* **On the server**: when the server can reach your printer through CUPS (for example a network printer at home),
+  the engine prints with `lp` itself. Printers are listed with `lpstat` (Windows: the system's printer list).
+* **On a paired desktop**: in server mode the printer is often at home, not next to the server. The engine prepares
+  the PDF and, at the print time, the Agent Hub app running on your PC receives the edition and prints it on its own
+  printer. If no desktop is online, it prints when one comes online later that day, or skips the day (a setting).
+
+Scheduled printing is a local action you set up once in the settings; it sends nothing away on your behalf, so it does
+not ask for approval each day. The settings page says exactly what will be printed, where and when. *Print a test
+page* checks the printer.
+
+## Magic Mirror feed
+
+Settings › Daily Paper › Feed & notifications › *Magic Mirror feed* turns on
+`GET /feed/daily-paper.rss?token=…`: the titles, the one-line reason each paper was chosen, authors, venue and the DOI
+link of the recent editions — no images and no commentary beyond that one line. The address shows its own token;
+*Regenerate feed address* replaces it (the old address stops working). The feed is reachable only where the engine
+is reachable: on the engine's computer, or on your tailnet through Tailscale Serve, with the engine's usual host check.
+
+Add it as one more feed of MagicMirror's default `newsfeed` module, next to the feeds you already have
+(`config/config.js`; host and token are placeholders):
+
+```js
+{
+  module: "newsfeed",
+  position: "bottom_bar",
+  config: {
+    feeds: [
+      // … your existing feeds stay as they are …
+      {
+        title: "The Daily Paper",
+        url: "https://myserver.tail1234.ts.net/feed/daily-paper.rss?token=PASTE-THE-FEED-TOKEN",
+      },
+    ],
+    showSourceTitle: true,
+    showPublishDate: true,
+    showDescription: true,
+  },
+},
+```
+
+The Magic Mirror must be on the same tailnet (or on the engine's computer, with `http://127.0.0.1:8765/…`).
+
+## Privacy
+
+* **Stored on the engine only** (the data folder, owner-only): your Daily Paper settings and interests, your contact
+  e-mail, the editions, the extracted texts and presentations (`newspaper/cache/`), downloaded PDFs (deleted with their
+  edition after the retention period, 14 days by default, unless starred), your ratings, comments and writing notes.
+* **Secrets** (library password and session, feed token) are in the keyring or the engine's encrypted vault — never
+  in a plain file, never sent to a device (the settings show only whether they are set).
+* **What leaves the engine**: requests to the literature services (arXiv, OpenAlex, Crossref, Unpaywall, Semantic
+  Scholar, your journal feeds) with your contact e-mail in the `User-Agent` when you set one; downloads of legal full
+  texts; requests through your library's proxy when you turned that on; and, for each chosen paper, the extracted text
+  and your interests sent to **the writing model you chose** (none of it when you use a local model). Nothing else.
+* "Export setup" (moving to another computer) does not include the Daily Paper's data.
+
+## For developers
+
+The package `agent_hub.newspaper` is Qt-free: `settings`, `profile`, `net` (the one HTTP client: timeouts, retries
+with backoff, per-host rate limits, a polite `User-Agent`), `sources`, `rank`, `edition`, `fulltext`, `write`,
+`verify`, `render`, `printing`, `feed`, `feedback`, `store` and `job` (the schedule and the pipeline). The engine
+connects it in `engine/paper.py` (routes in [API.md](API.md), the 30 s ticker in `engine/background.py`); the native
+window uses it directly (`ui/newspaper_view.py`) when no engine runs. Tests run offline on recorded generic responses
+(`tests/fixtures/newspaper`).
