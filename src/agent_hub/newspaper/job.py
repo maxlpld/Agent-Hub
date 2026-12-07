@@ -448,6 +448,7 @@ class Newspaper:
                 'reason', 'helps', 'access', 'abstract_only', 'license', 'text', 'checks', 'writer', 'concepts',
                 'sources', 'fulltext_url', 'pdf_file', 'oa_url')
         out = {k: a.get(k) for k in keep if k in a}
+        out['key'] = st.cache_key(a['id'])             # URL-safe id of the article
         out['star'] = False
         fig = None
         t = a.get('text') or {}
@@ -509,7 +510,7 @@ class Newspaper:
 
     def article(self, eid: str, aid: str) -> dict:
         e = self.store.edition(eid)
-        a = next((x for x in e.get('articles') or [] if x['id'] == aid), None)
+        a = next((x for x in e.get('articles') or [] if aid in (x['id'], x.get('key'))), None)
         if a is None:
             raise KeyError('no such article')
         return a
@@ -521,7 +522,7 @@ class Newspaper:
                                         if k in ('quality', 'relevance', 'tags', 'comment')})
 
     def star(self, eid: str, aid: str, on: bool) -> dict:
-        return self.store.update_article(eid, aid, star=bool(on))
+        return self.store.update_article(eid, self.article(eid, aid)['id'], star=bool(on))
 
     def open_pdf(self, eid: str, aid: str) -> dict:
         """{'path'} of the cached legal copy, else {'url'}: the open-access link, else the DOI link (through the
@@ -532,7 +533,7 @@ class Newspaper:
             if path.is_file():
                 return {'path': str(path)}
         if a.get('star'):
-            path = self.store.starred_dir / (st.cache_key(aid) + '.pdf')
+            path = self.store.starred_dir / (st.cache_key(a['id']) + '.pdf')
             if path.is_file():
                 return {'path': str(path)}
         if a.get('oa_url') or a.get('fulltext_url'):
@@ -607,7 +608,7 @@ class Newspaper:
         """A new chat in "Research & literature" with the stored summary and extracted text (no new download, no
         new summary)."""
         a = self.article(eid, aid)
-        cached = self.store.cached(aid) or {}
+        cached = self.store.cached(a['id']) or {}
         summary = render_markdown(a)
         context = cached.get('source_text') or f"[Abstract] {a.get('abstract', '')}"
         return self.hooks.create_chat(a.get('title', 'Paper')[:80], summary, context)

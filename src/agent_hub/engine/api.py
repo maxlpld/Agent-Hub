@@ -14,6 +14,7 @@ from pathlib import Path
 from .. import __version__
 from . import API_VERSION
 from .server import ApiError, dumps
+from .paper import NewspaperRoutes
 
 
 class Route:
@@ -25,7 +26,7 @@ class Route:
         self.local = local
 
 
-class Api:
+class Api(NewspaperRoutes):
     def __init__(self, server):
         self.server = server
         self.engine = server.engine
@@ -154,6 +155,8 @@ class Api:
         r('GET', '/api/v1/diagnose', self.diagnose)
         r('GET', '/api/v1/service', self.service_status)
         r('POST', '/api/v1/service', self.service_set, local=True)
+        # ---- the Daily Paper (engine.paper)
+        self.newspaper_routes(r)
 
     def add(self, method, pattern, fn, public=False, local=False):
         self.routes.append(Route(method, pattern, fn, public, local))
@@ -740,7 +743,12 @@ class Api:
     def badges(self, q):
         """Sidebar badges: events left today, tasks due today or overdue, unread mail and drafts waiting."""
         from ..organizer.badges import counts
-        return counts(self.engine.organizer)
+        out = counts(self.engine.organizer)
+        try:
+            out['paper'] = self.paper.store.unread()             # unread Daily Paper editions (a dot)
+        except Exception:
+            out['paper'] = 0
+        return out
 
     def refresh_usage(self, q):
         """Refresh one ring now (Claude: one tiny Claude Code request; Codex: its logs). Runs off the engine loop."""
