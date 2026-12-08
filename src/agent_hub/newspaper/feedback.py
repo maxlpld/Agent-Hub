@@ -119,6 +119,12 @@ class Feedback:
         with self._lock:
             return [dict(c, article=aid) for aid, e in self._load()['articles'].items() for c in e.get('comments') or []]
 
+    def ratings(self) -> list[dict]:
+        """Each rated article's two ratings (for the research crew's lessons)."""
+        with self._lock:
+            return [{'article': aid, 'quality': e.get('quality'), 'relevance': e.get('relevance')}
+                    for aid, e in self._load()['articles'].items() if e.get('quality') or e.get('relevance')]
+
     def style_tags(self) -> dict:
         counts = {}
         with self._lock:

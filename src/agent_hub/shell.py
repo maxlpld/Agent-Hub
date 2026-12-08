@@ -43,6 +43,42 @@ class _UiDispatcher(QObject):
             traceback.print_exc()
 
 
+SERVER_TOKEN_PREFIX = 'agent-hub-server:'
+
+
+def _server_key(url: str) -> str:
+    from urllib.parse import urlsplit
+    parts = urlsplit(url.strip())
+    return SERVER_TOKEN_PREFIX + f'{parts.scheme}://{parts.netloc}'.lower()
+
+
+def server_token(url: str) -> str:
+    """This computer's device token for a server, kept in the keyring (never in plain JSON). Every Agent Hub window
+    on this computer — the app and the panel inside SPM Studio — reads the same one, so pairing once is enough."""
+    if not url:
+        return ''
+    try:
+        from .agents.security import CredentialStore
+        return CredentialStore().get(_server_key(url)) or ''
+    except Exception:
+        return ''
+
+
+def remember_server_token(url: str, token: str) -> bool:
+    if not url:
+        return False
+    try:
+        from .agents.security import CredentialStore
+        store = CredentialStore()
+        if token:
+            store.put(_server_key(url), token)
+        else:
+            store.clear(_server_key(url))
+        return True
+    except Exception:
+        return False
+
+
 class EngineLink:
     """Where the interface comes from: an embedded engine, a running local engine, or a remote server."""
 
@@ -55,6 +91,7 @@ class EngineLink:
     def open(self) -> 'EngineLink':
         if self.remote:
             self.url = self.remote
+            self.token = server_token(self.remote)       # paired once: the app and SPM Studio share it (0.9.2)
             return self
         from .engine.runner import open_shared, start_embedded
         shared = open_shared()                       # one engine per data folder: connect when one runs
@@ -133,6 +170,16 @@ class Bridge(QObject):
         # only the local engine's pages get this computer's device token
         page = self.view.url().toString()
         return self.view.link.token if self.view.link.token and page.startswith(self.view.link.url) else ''
+
+    @Slot(str, result=bool)
+    def rememberToken(self, token: str) -> bool:
+        """The page paired with the server (or found an older pairing): keep the token for every window here."""
+        link = self.view.link
+        page = self.view.url().toString()
+        if not link.remote or not page.startswith(link.url):
+            return False
+        link.token = token or ''
+        return remember_server_token(link.remote, link.token)
 
     @Slot(result=str)
     def theme(self) -> str:
@@ -598,6 +645,18 @@ class HubWebDock(QDockWidget):
     def open_settings(self, page: str = ''):
         self.open_panel()
         self.web.page.runJavaScript(f"location.hash = '#/settings/{page}'")
+
+    PAGES = ('chat', 'calendar', 'todo', 'notes', 'mail', 'paper', 'settings')
+
+    def open_page(self, page: str, detach: bool = False):
+        """Show one page of the web interface (0.9.2): the calendar, the to-do list, the notes, the mail, the Daily
+        Paper … — the same pages as on the phone, from the same engine."""
+        name = page if page in self.PAGES else 'chat'
+        self.detach() if detach else self.open_panel()
+        if self.web.page_ready:
+            self.web.page.runJavaScript(f"location.hash = '#/{name}'")
+        else:
+            self.web.view.setUrl(QUrl(self.web.link.url + '/#/' + name))
 
     def shutdown(self):
         self.web.link.close()

@@ -582,3 +582,9 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
   .rating > span { min-width: 0; width: 100%; }
   .edition .masthead h2 { font-size: 24px; }
 }
+
+/* ---- Notes (0.9.2) */
+.notes-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 16px; }
+.notes-editor { flex: 1; min-height: 0; width: 100%; resize: none; font: inherit; line-height: 1.55; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--input, var(--bg)); color: inherit; }
+@media (max-width: 760px) { .notes-page { padding: 8px; } }

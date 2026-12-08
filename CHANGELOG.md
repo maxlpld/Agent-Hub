@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.2 — The research crew practises on the Daily Paper; Notes on every device; one pairing for every window
+
+- **The research crew.** Five agent roles — Scout (finds sources), Reader (reads a paper faithfully), Explainer
+  (explains and writes clearly), Synthesist (connects papers, builds an argument, theorises carefully) and Critic
+  (checks a text against its sources) — practise on every Daily Paper edition, the way reading papers is practice
+  for a researcher. They learn from the fact checker's corrections, your ratings, tags and comments, and which
+  sources gave you good papers, and the Synthesist keeps a research notebook of every paper read (finding, DOI,
+  terms, topics) with a glossary and its sources. They become skills for Claude Code, Codex and Pi (and context for
+  chat models), so they help when you write an article or a report, look for sources or want something explained;
+  each ends with "What practice has taught", rewritten after every edition. Learning costs no tokens; an optional
+  weekly reflection (one small request within the budget) writes practice notes you can edit. The paper's own
+  writing follows what the crew learned. Settings › Daily Paper › Research crew; turn any role off in Settings ›
+  Skills (it stays off).
+- **Notes on every device.** The to-do list's Notes page, until now only in the native window, is in the web
+  interface (sidebar › Notes, Ctrl+6) on the phone, the browser, the app and SPM Studio. It saves by itself on the
+  engine — your server when you use one — so you continue on the PC what you wrote on the phone. A change saved
+  meanwhile on another device is never overwritten: you keep yours, take theirs or keep both. Text typed while the
+  connection is lost is kept on the device and saved when it is back.
+- **SPM Studio finds the one-command app.** A host app also uses the Agent Hub installed by `install-desktop.sh`
+  when it is newer than its bundled copy.
+- **Pair once, every window connects.** A server pairing is kept in the keyring of the computer instead of each
+  window's own storage, so the Agent Hub app and the panel inside SPM Studio share it: pair in one, the other
+  connects by itself. An existing pairing is moved over the first time the window opens.
+- **For host apps (contract 1.4, nothing changes for 1.3 hosts):** `settings.interface_choice(conf)` tells a host
+  which window to show (the user's server, the web interface here, or the native one), and `HubWebDock.open_page()`
+  opens one page (calendar, to-do, notes, mail, Daily Paper), so a host's menus open the same pages as the phone.
+
 ## 0.9.1 — One-command install, one Update button everywhere, the app opens your server, a real app icon
 
 - **One command to install.** On a PC: `curl -fsSL …/install-desktop.sh | bash` installs the app for your user with

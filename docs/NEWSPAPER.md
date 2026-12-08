@@ -92,6 +92,32 @@ Your interests, your contact e-mail, your proxy and your printer are settings in
 * When you change your focus, the previous focus fades out slowly (half its weight after 30 days, a setting)
   instead of vanishing.
 
+## The research crew: the agents practise on every edition
+
+Reading papers every day is how a researcher learns a field and learns to write about it; the Daily Paper is that
+practice for the agents. Five roles learn from each edition and help with your own research work afterwards:
+
+| Role | Helps you with | Learns from |
+|---|---|---|
+| **Scout** | finding sources for an article, a report or a question | which sources, venues and topics gave papers you rated relevant; which routes to a full text worked |
+| **Reader** | reading a paper faithfully | every number, page reference, figure or reference the fact checker had to remove |
+| **Explainer** | explaining, writing and rewriting clearly | your ratings of the presentation, the quick tags and the writing notes |
+| **Synthesist** | connecting papers, building an argument or a theory | its research notebook: every paper read (finding, DOI, terms, topics) and a glossary with sources |
+| **Critic** | checking a text against its sources before it goes out | the checker's rules and the mistakes found so far |
+
+* Each role is a skill in Settings › Skills, given to Claude Code, Codex and Pi (chat models get it as context when
+  a message matches). Its instructions end with **What practice has taught**, rewritten after every edition. You
+  can turn any of them off there; a turned-off role stays off.
+* Learning costs no tokens: it counts and copies what each edition already contains. Optionally (on by default),
+  once a week, one small request within the Daily Paper's budget reflects on the week's corrections, ratings and
+  comments and writes **practice notes** for the Reader and the Explainer, which you can read and edit.
+* The Daily Paper's own writing also follows what the crew learned (Settings › Daily Paper › Research crew ›
+  Use in the Daily Paper).
+* Settings › Daily Paper › Research crew shows what each role has learned, can practise on the editions already
+  stored ("Learn from past editions") and can start the practice again (the notebook, counts and practice notes are
+  erased; your editions, ratings and comments stay).
+* Everything the crew learns stays in the data folder (`newspaper/crew/`) on the computer that runs the engine.
+
 ## Library access (optional)
 
 > Your institution's terms of use for e-resources apply. Check them before turning this on.

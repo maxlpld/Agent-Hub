@@ -100,6 +100,14 @@ class EngineHooks:
         return eng.call(collect)
 
 
+    def install_skills(self, skills):
+        """The research crew's skills, written into the engine's skill library (0.9.2)."""
+        lib = getattr(self.engine, 'skills', None)
+        if lib is None:
+            return []
+        return lib.install_builtin(skills, source='Agent Hub research crew (Daily Paper)')
+
+
 def service(engine):
     """The engine's one Newspaper (created on first use)."""
     paper = getattr(engine, '_newspaper', None)
@@ -165,6 +173,12 @@ class NewspaperRoutes:
                                              'comments': len(self.paper.feedback.comments())})
         r('PUT', base + '/notes', lambda q: {'notes': self.paper.feedback.set_notes(str(q.get('notes', '')))})
         r('POST', base + '/notes/regenerate', lambda q: {'notes': self.paper.regenerate_notes()})
+        # the research crew (0.9.2): agents that practise on every edition
+        r('GET', base + '/crew', lambda q: self.paper.crew_summary())
+        r('POST', base + '/crew/learn', lambda q: self.paper.learn_all())
+        r('POST', base + '/crew/reflect', lambda q: {'practice_notes': self.paper.reflect_now()})
+        r('PUT', base + '/crew/notes', self.np_crew_notes)
+        r('POST', base + '/crew/forget', self.np_crew_forget)
         r('POST', base + '/feed/token', self.np_feed_token)
         r('GET', base + '/suggestions', lambda q: {'suggestions': [s for s in self.paper.suggestions.items()
                                                                    if s['state'] == 'open']})
@@ -176,6 +190,18 @@ class NewspaperRoutes:
         return service(self.engine)
 
     # ---- editions
+    def np_crew_notes(self, q):
+        notes = self.paper.crew.set_practice_notes(str(q.get('notes', '')))
+        self.paper.refresh_crew()
+        return {'practice_notes': notes}
+
+    def np_crew_forget(self, q):
+        if q.get('confirm') is not True:
+            raise ApiError(400, 'send {"confirm": true} to start the practice again')
+        self.paper.crew.forget()
+        self.paper.refresh_crew()
+        return {'ok': True}
+
     def np_html(self, q):
         from ..newspaper import render
         e = self.paper.edition(q.params['id'])

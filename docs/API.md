@@ -143,6 +143,8 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/todo/quick` | `{text, list?}` natural-language quick add |
 | PATCH | `/api/v1/todo/tasks/{id}` | fields, or `{done}`, or `{subtask, subtask_done}` |
 | DELETE | `/api/v1/todo/tasks/{id}` | |
+| GET | `/api/v1/todo/notes` | the notes page: `{notes, version, updated}` |
+| PUT | `/api/v1/todo/notes` | `{notes, base}`: save; with `base` (the version the editor started from) a change saved meanwhile elsewhere answers 409 with the current notes |
 | GET | `/api/v1/mail/accounts` | (no passwords) |
 | GET | `/api/v1/mail/messages` | `?account=&folder=&q=&cached=0|1` |
 | GET | `/api/v1/outbox` | waiting items with their digest |
@@ -200,6 +202,11 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 | GET | `/api/v1/newspaper/notes` | the writing notes and the number of comments |
 | PUT | `/api/v1/newspaper/notes` | `{notes}` (300 words at most) |
 | POST | `/api/v1/newspaper/notes/regenerate` | condense every comment again (one small model call) |
+| GET | `/api/v1/newspaper/crew` | the research crew: practice counts, notebook size, each role's lessons, practice notes |
+| POST | `/api/v1/newspaper/crew/learn` | practise on every stored edition not learned yet, and rewrite the crew's skills |
+| POST | `/api/v1/newspaper/crew/reflect` | the weekly reflection now (one small model call) |
+| PUT | `/api/v1/newspaper/crew/notes` | `{notes}`: edit the practice notes |
+| POST | `/api/v1/newspaper/crew/forget` | `{confirm: true}`: start the practice again |
 | POST | `/api/v1/newspaper/feed/token` | a new feed token (the old feed address stops working) |
 | GET | `/api/v1/newspaper/suggestions` | open profile suggestions from recent chats (only when that option is on) |
 | POST | `/api/v1/newspaper/suggestions/{id}` | `{accept}` — accepted suggestions are added to the keywords; nothing is applied otherwise |

@@ -23,6 +23,7 @@ import time
 import traceback
 from pathlib import Path
 
+from . import crew as crewmod
 from . import edition as ed
 from . import feedback as fb
 from . import fulltext, net, printing, profile as prof, rank, render, settings, sources, store as st, verify, write
@@ -67,6 +68,10 @@ class Hooks:
     def chat_texts(self, projects):
         return []
 
+    def install_skills(self, skills: dict):
+        """The research crew's skills (0.9.2): the engine writes them into its skill library."""
+        return []
+
 
 def _hm(text: str) -> dt.time:
     h, m = text.split(':')
@@ -79,6 +84,7 @@ class Newspaper:
         self.hooks = hooks or Hooks()
         self.store = st.Store(self.root)
         self.feedback = fb.Feedback(self.root)
+        self.crew = crewmod.Crew(self.root)
         self.devices = printing.Devices()
         self.suggestions = prof.Suggestions(self.root)
         self._lock = threading.Lock()
@@ -304,6 +310,10 @@ class Newspaper:
         # 6. write — cached papers are never summarised again
         self._progress(edition, 'write', 0, len(prepared))
         notes = self.feedback.notes()
+        if conf.get('crew_enabled') and conf.get('crew_in_writing'):
+            learned = self.crew.writer_notes()                # what the crew learned from the fact checker
+            if learned:
+                notes = (notes.rstrip() + '\n' if notes.strip() else '') + learned
         pre = write.prefix(notes, conf['language'])
         jobs = []
         for a in prepared:
@@ -374,6 +384,8 @@ class Newspaper:
                 self.regenerate_notes(writers)
             except Exception as exc:
                 self._log('notes-error', str(exc)[:200])
+        if conf.get('crew_enabled'):
+            self.practise(edition, writers)
         if conf.get('suggest_from_chats') and conf.get('suggest_projects'):
             words = prof.suggest_from_texts(conf, self.hooks.chat_texts(conf['suggest_projects']))
             if words:
@@ -631,6 +643,65 @@ class Newspaper:
                                          edition='writing-notes'))
             return text, usage
         return self.feedback.regenerate_notes(call)
+
+    # ---------------------------------------------------------------- the research crew (0.9.2)
+    def practise(self, edition: dict, writers=None):
+        """After an edition: the crew learns from it (no tokens), reflects once a week (one small call) and its
+        skills are rewritten in the engine's skill library."""
+        try:
+            self.crew.learn(edition)
+            if writers and self.crew.reflection_due(self.conf):
+                w = writers[0]
+
+                def call(prompt):
+                    text, usage = w.complete(prompt)
+                    self.hooks.record_usage(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud,
+                                                 edition='research-crew'))
+                    return text, usage
+                try:
+                    self.crew.reflect(call, self.feedback)
+                except Exception as exc:
+                    self._log('crew-reflection-error', str(exc)[:200])
+            self.refresh_crew()
+        except Exception as exc:
+            self._log('crew-error', str(exc)[:200])
+
+    def refresh_crew(self) -> list:
+        """Write the crew's skills (with the current lessons) into the engine's skill library."""
+        if not self.conf.get('crew_enabled'):
+            return []
+        return self.hooks.install_skills(self.crew.skills(self.feedback)) or []
+
+    def learn_all(self) -> dict:
+        """Practice on every stored edition not learned yet (for example right after turning the crew on)."""
+        learned = 0
+        for e in self.editions():
+            try:
+                full = self.store.edition(e['id'])
+            except Exception:
+                continue
+            if full.get('status') == 'ready' and self.crew.learn(full):
+                learned += 1
+        written = self.refresh_crew()
+        return {'learned': learned, 'skills': written}
+
+    def reflect_now(self) -> str:
+        writers = self._writers(self.conf, self.hooks.client(self.conf.get('contact_email', '')), [])
+        if not writers:
+            raise RuntimeError('no model is available for the reflection')
+        w = writers[0]
+
+        def call(prompt):
+            text, usage = w.complete(prompt)
+            self.hooks.record_usage(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud,
+                                         edition='research-crew'))
+            return text, usage
+        notes = self.crew.reflect(call, self.feedback)
+        self.refresh_crew()
+        return notes
+
+    def crew_summary(self) -> dict:
+        return dict(self.crew.summary(self.feedback), enabled=bool(self.conf.get('crew_enabled')))
 
     # ---------------------------------------------------------------- printing
     def print_pdf(self, eid: str) -> Path:

@@ -132,6 +132,8 @@ class Api(NewspaperRoutes):
         r('POST', '/api/v1/todo/quick', self.todo_quick)
         r('PATCH', '/api/v1/todo/tasks/{id}', self.todo_update)
         r('DELETE', '/api/v1/todo/tasks/{id}', self.todo_delete)
+        r('GET', '/api/v1/todo/notes', self.todo_notes)                 # 0.9.2: the Notes page on every device
+        r('PUT', '/api/v1/todo/notes', self.todo_set_notes)
         r('GET', '/api/v1/mail/accounts', lambda q: {'accounts': self.org_call(
             lambda o: [self._account(a) for a in o.mail.accounts()])})
         r('GET', '/api/v1/mail/messages', self.mail_messages)
@@ -982,6 +984,38 @@ class Api(NewspaperRoutes):
         task = self.org_call(go)
         self.engine.events.publish('organizer.changed', kind='todo')
         return task
+
+    @staticmethod
+    def _notes_version(text: str) -> str:
+        import hashlib
+        return hashlib.sha256(text.encode('utf8')).hexdigest()[:16]
+
+    def todo_notes(self, q):
+        def go(o):
+            text = o.todo.notes()                              # reloads the file
+            return {'notes': text, 'version': self._notes_version(text),
+                    'updated': str(o.todo.file.data['meta'].get('notes_updated', ''))}
+        return self.org_call(go)
+
+    def todo_set_notes(self, q):
+        """Save the notes. With ``base`` (the ``version`` the editor started from), a change saved meanwhile on
+        another device is never overwritten: the answer is 409 with the current notes, to merge."""
+        text = str(q.get('notes', ''))
+        base = q.get('base')
+
+        def go(o):
+            current = o.todo.notes()
+            if base is not None and str(base) != self._notes_version(current) and current != text:
+                return {'conflict': True, 'notes': current, 'version': self._notes_version(current)}
+            o.todo.set_notes(text)
+            saved = o.todo.notes()
+            return {'notes': saved, 'version': self._notes_version(saved),
+                    'updated': str(o.todo.file.data['meta'].get('notes_updated', ''))}
+        out = self.org_call(go)
+        if out.get('conflict'):
+            raise ApiError(409, json.dumps({'notes': out['notes'], 'version': out['version']}))
+        self.engine.events.publish('organizer.changed', kind='notes')
+        return out
 
     def todo_delete(self, q):
         self.org_call(lambda o: o.delete_task(q.params['id']))

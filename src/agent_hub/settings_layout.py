@@ -268,6 +268,13 @@ NEWSPAPER_SETTINGS = {
     'print_offline': ('Printing', 'No desktop online', 'Print when one comes online later today, or skip.'),
     'feed_enabled': ('Feed & notifications', 'Magic Mirror feed', 'An RSS address with its own token, for a MagicMirror.'),
     'push_ready': ('Feed & notifications', 'Notify when ready', 'A notification when the edition is ready.'),
+    'crew_enabled': ('Research crew', 'Practise on each edition', 'The research agents learn from every edition and '
+                     'are given to Claude Code, Codex and Pi as skills.'),
+    'crew_reflection': ('Research crew', 'Weekly reflection', 'One small request a week writes practice notes from '
+                        'the corrections, ratings and comments.'),
+    'crew_reflect_days': ('Research crew', 'Reflect every', 'Days between two reflections.'),
+    'crew_in_writing': ('Research crew', 'Use in the Daily Paper', "The paper's own writing follows what the crew "
+                        'learned.'),
 }
 
 # Actions (not stored settings) that the search also finds.
@@ -305,6 +312,10 @@ ACTIONS = [
     ('newspaper', 'Feed & notifications', 'Regenerate feed address', 'A new token; the old feed address stops working.'),
     ('newspaper', 'Writing notes', 'Writing notes', 'What the writer learned from your comments; you can edit it.'),
     ('newspaper', 'Writing notes', 'Regenerate from comments', 'Condenses every comment again with one small request.'),
+    ('newspaper', 'Research crew', 'Research crew', 'Scout, Reader, Explainer, Synthesist and Critic: what each has '
+                                                    'learned so far.'),
+    ('newspaper', 'Research crew', 'Learn from past editions', 'Practice on the editions already stored.'),
+    ('newspaper', 'Research crew', 'Research notebook', 'The papers read and the terms met, with their sources.'),
 ]
 
 

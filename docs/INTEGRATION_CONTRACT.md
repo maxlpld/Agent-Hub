@@ -58,5 +58,12 @@ if guard.acquire():
   fits the host contract (bundled, user-installed or the standalone app) and falls back to the bundled one, with a
   one-line note, when that copy fails. `integrations()` is no longer shown in the settings (the host's own page
   shows those connections).
+* **1.4 additions** (Agent Hub 0.9.2, all optional, nothing changes for a 1.3 host): `settings.interface_choice(conf)`
+  (Qt-free) says which window the host shows — `(True, address)` for the user's server when "My server" is chosen,
+  `(True, '')` for the web interface of the engine on this computer, `(False, '')` for the native interface — so the
+  host's panel opens what the Agent Hub app opens. `HubWebDock.open_page(page, detach=False)` shows one page of the
+  web interface (`calendar`, `todo`, `notes`, `mail`, `paper`, `settings`, `chat`): a host's own menu entries for the
+  calendar, to-do list or notes open the same pages as the phone, from the same engine. A server pairing is kept in
+  the keyring (`shell.server_token(url)`), so the app and the host's panel connect with one pairing.
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.
