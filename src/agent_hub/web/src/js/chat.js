@@ -37,9 +37,9 @@ export class ChatView {
     container.append(h('div', { class: 'chat' }, top, this.messagesEl, this.composer));
     if (!chatId) { this.renderEmpty(); this.syncComposer(); return; }
     let chat;
-    const seen = runEvents(this.state, chatId);
+    let seen;
     try {
-      chat = await api.get(`/api/v1/chats/${chatId}`);
+      [chat, seen] = await steadyChat(this.state, chatId);
     } catch (err) {
       if (this.chatId === chatId) this.renderEmpty(err.message);
       return;
@@ -68,9 +68,9 @@ export class ChatView {
 
   async reload() {
     if (!this.chatId) return;
-    const chatId = this.chatId, seen = runEvents(this.state, chatId);
-    let chat;
-    try { chat = await api.get(`/api/v1/chats/${chatId}`); } catch { return; }
+    const chatId = this.chatId;
+    let chat, seen;
+    try { [chat, seen] = await steadyChat(this.state, chatId); } catch { return; }
     if (this.chatId !== chatId) return;
     this.chat = chat;
     keepRun(this.state, chatId, chat.run, seen);
@@ -797,6 +797,17 @@ function subscription(m) {
 // 0.11: a chat fetched while its run was changing must not overwrite the newer state the live events brought
 // (a reply that finished during the fetch stayed "running" and the composer kept its Stop button).
 function runEvents(state, chatId) { return (state.runSeq || {})[chatId] || 0; }
+// 0.11.1: the chat as it is once no live event came in during the fetch: a reply that arrived meanwhile is in the
+// fetched copy, not lost (it vanished until the next reload). Returns [chat, the event count it was fetched at].
+async function steadyChat(state, chatId) {
+  let chat, seen;
+  for (let i = 0; i < 4; i++) {
+    seen = runEvents(state, chatId);
+    chat = await api.get(`/api/v1/chats/${chatId}`);
+    if (runEvents(state, chatId) === seen) break;
+  }
+  return [chat, seen];
+}
 function keepRun(state, chatId, run, seen) {
   if (!run) return;
   const now = state.runs[chatId];

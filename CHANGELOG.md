@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1 — A reply no longer vanishes
+
+- **Replies stay on the page.** When the page fetched the chat again while a reply was arriving (after the live
+  connection reconnected, for instance on a phone or a slow computer), the older copy replaced the reply, which
+  only came back after a reload, and the Stop button could stay. The page now fetches again until it has the newer
+  copy.
+
 ## 0.11.0 — One Update button for everything, notes that grow with you, mail accounts everywhere
 
 - **One Update button, with progress.** Settings › Updates › Update Mona updates everything the device uses: the

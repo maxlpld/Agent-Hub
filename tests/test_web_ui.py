@@ -3,8 +3,10 @@ Studio panel). Skipped, with the reason, only when the browser or Qt WebEngine c
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -244,3 +246,38 @@ def test_any_file_shows_a_card_and_project_files_page(served, tmp_path):
     finally:
         browser.close()
         pw.stop()
+
+
+def test_reply_survives_a_refetch_during_the_reply(served):
+    """0.11.1: the page fetched the chat while a reply came in; the older copy replaced the reply, which vanished
+    until the next reload (macOS CI showed it). The chat GET here is answered late, after the reply."""
+    handle, api = served
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        armed = {'on': False}
+        def slow(route):
+            if armed['on'] and route.request.method == 'GET' and re.search(r'/api/v1/chats/[^/?]+$', route.request.url):
+                armed['on'] = False
+                body = route.fetch().body()           # the chat as it is now, delivered after the reply
+                time.sleep(2.5)
+                return route.fulfill(status=200, body=body, headers={'Content-Type': 'application/json'})
+            route.continue_()
+        page.route('**/api/v1/**', slow)
+        page.goto(handle.url + '/')
+        page.wait_for_selector('.sidebar .brand')
+        page.keyboard.press('Control+n')
+        page.wait_for_selector('.chat .topbar h1 >> text=New chat')
+        page.click('.composer .model-pill'); page.click('.picker-row[data-key="fake"]')
+        page.fill('.composer textarea', 'first'); page.keyboard.press('Enter')
+        page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
+        page.wait_for_selector('.composer [aria-label="Send"]')
+        armed['on'] = True
+        page.fill('.composer textarea', 'second'); page.keyboard.press('Enter')
+        page.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")   # the page refetches the chat
+        page.locator('.msg.assistant').nth(1).wait_for(timeout=20000)
+        page.wait_for_selector('.composer [aria-label="Send"]', timeout=20000)
+    finally:
+        browser.close(); pw.stop()

@@ -423,9 +423,10 @@ function scheduleReload(ms = 150) {
 
 function onEvent(e) {
   const chat = e.chat;
+  if (chat && (e.type.startsWith('run.') || e.type.startsWith('chat.') || e.type.startsWith('approval.')))
+    (state.runSeq ||= {})[chat] = (state.runSeq[chat] || 0) + 1;     // chat.js fetches again when these came in meanwhile
   if (chat && e.type.startsWith('run.')) {
     const run = state.runs[chat] ||= { chat, state: 'idle', partial: '', approvals: [], tool_approvals: [], cards: [] };
-    (state.runSeq ||= {})[chat] = (state.runSeq[chat] || 0) + 1;     // chat.js keeps this newer state over a fetch
     if (e.type === 'run.state') {
       run.state = e.state;
       if (e.state === 'running') run.partial = '';
