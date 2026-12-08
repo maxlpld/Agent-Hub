@@ -85,6 +85,7 @@ class Newspaper:
         self.store = st.Store(self.root)
         self.feedback = fb.Feedback(self.root)
         self.crew = crewmod.Crew(self.root)
+        self._crew_thread: threading.Thread | None = None
         self.devices = printing.Devices()
         self.suggestions = prof.Suggestions(self.root)
         self._lock = threading.Lock()
@@ -190,6 +191,8 @@ class Newspaper:
     def wait(self, timeout: float = 60.0):
         if self._thread is not None:
             self._thread.join(timeout)
+        if self._crew_thread is not None:                 # and the research crew's practice after it
+            self._crew_thread.join(timeout)
 
     # ---------------------------------------------------------------- pipeline
     def _log(self, *entry):
@@ -385,7 +388,10 @@ class Newspaper:
             except Exception as exc:
                 self._log('notes-error', str(exc)[:200])
         if conf.get('crew_enabled'):
-            self.practise(edition, writers)
+            # on its own thread: the edition is finished, and preparing another one is not blocked by the practice
+            self._crew_thread = threading.Thread(target=self.practise, args=(edition, writers), daemon=True,
+                                                 name='research-crew')
+            self._crew_thread.start()
         if conf.get('suggest_from_chats') and conf.get('suggest_projects'):
             words = prof.suggest_from_texts(conf, self.hooks.chat_texts(conf['suggest_projects']))
             if words:
