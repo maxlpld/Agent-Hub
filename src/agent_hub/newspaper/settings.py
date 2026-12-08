@@ -78,6 +78,11 @@ DEFAULTS = {
     # ---- Feed & notifications
     'feed_enabled': False,
     'push_ready': True,
+    # ---- Research crew (0.9.2): the agents practise on every edition
+    'crew_enabled': True,                 # learn from each edition and keep the crew's skills current
+    'crew_reflection': True,              # one small weekly call writes practice notes (inside the budget)
+    'crew_reflect_days': 7,
+    'crew_in_writing': True,              # the Daily Paper's own writing follows what the crew learned
 }
 SECRET_KEYS = ('library_password', 'library_session', 'feed_token')
 LIBRARY_HARD_MAX = 10
@@ -132,6 +137,7 @@ def validate(found: dict) -> dict:
     out['notes_every_days'] = max(1, min(60, out['notes_every_days']))
     out['notes_after_comments'] = max(1, min(200, out['notes_after_comments']))
     out['library_daily_max'] = max(0, min(LIBRARY_HARD_MAX, out['library_daily_max']))
+    out['crew_reflect_days'] = max(1, min(60, out['crew_reflect_days']))
     out['copies'] = max(1, min(10, out['copies']))
     out['max_pages'] = max(1, min(20, out['max_pages']))
     if out['fallback'] not in ('chain', 'abstract'):

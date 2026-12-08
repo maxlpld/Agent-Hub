@@ -37,7 +37,8 @@ const SECTIONS = {
   voice: [['', 'page_voice']],
   newspaper: [['', 'np_intro'], ['Schedule', 'np_schedule'], ['Edition', 'np_edition'], ['Interests', 'np_interests'],
     ['Sources', 'np_sources'], ['Writing model & budget', 'np_model'], ['Library access', 'np_library'],
-    ['Printing', 'np_printing'], ['Feed & notifications', 'np_feed'], ['Writing notes', 'np_notes']],
+    ['Printing', 'np_printing'], ['Feed & notifications', 'np_feed'], ['Writing notes', 'np_notes'],
+    ['Research crew', 'np_crew']],
   updates: [['', 'page_updates']],
   about: [['', 'page_about']],
 };
@@ -817,6 +818,46 @@ export class SettingsView {
           try { const r = await api.post('/api/v1/newspaper/notes/regenerate'); area.value = r.notes; toast('Regenerated'); } catch (e) { toast(e.message, 'error'); } } })),
       this.npNumber('Condense every (days)', 'notes_every_days', c, 1, 60),
       this.npNumber('Or after comments', 'notes_after_comments', c, 1, 200)));
+  }
+
+  // the research crew (0.9.2): five agent roles that practise on every edition and help with research work
+  async np_crew(p) {
+    let cr = null;
+    try { cr = await api.get('/api/v1/newspaper/crew'); } catch {}
+    const c = await this.npConf();
+    p.append(h('p', { class: 'muted' }, 'Every edition is practice for the research agents, the way reading papers is ' +
+      'practice for you. They learn from the fact checker\'s corrections, your ratings, tags and comments, and which ' +
+      'sources gave you good papers, and they keep a notebook of the papers read. Claude Code, Codex and Pi get them as ' +
+      'skills (Settings › Skills), so they help when you write, search for sources or want something explained. ' +
+      'Learning costs no tokens; the weekly reflection is one small request within the budget.'));
+    p.append(h('div', { class: 'section' },
+      toggle('Practise on each edition', c.crew_enabled !== false, async (v) => { await this.npSave({ crew_enabled: v }); this.render(); },
+        'The research agents learn from every edition and are given to Claude Code, Codex and Pi as skills.'),
+      toggle('Weekly reflection', c.crew_reflection !== false, (v) => this.npSave({ crew_reflection: v }),
+        'One small request a week writes practice notes from the corrections, ratings and comments.'),
+      this.npNumber('Reflect every (days)', 'crew_reflect_days', c, 1, 60),
+      toggle('Use in the Daily Paper', c.crew_in_writing !== false, (v) => this.npSave({ crew_in_writing: v }),
+        "The paper's own writing follows what the crew learned.")));
+    if (!cr) return;
+    p.append(h('p', { class: 'muted small-text' }, `Practice so far: ${cr.papers} paper(s) in ${cr.editions} edition(s); ` +
+      `notebook: ${cr.notebook} paper(s), ${cr.glossary} term(s).`),
+      h('div', { class: 'row' },
+        button('Learn from past editions', { kind: 'small', icon: 'refresh', onclick: async () => {
+          try { const r = await api.post('/api/v1/newspaper/crew/learn'); toast(`Learned from ${r.learned} edition(s)`); this.render(); } catch (e) { toast(e.message, 'error'); } } }),
+        button('Reflect now', { kind: 'small', icon: 'ai', onclick: async () => {
+          try { await api.post('/api/v1/newspaper/crew/reflect'); toast('Practice notes written'); this.render(); } catch (e) { toast(e.message, 'error'); } } }),
+        button('Start the practice again', { kind: 'small', icon: 'trash', onclick: async () => {
+          if (!(await confirmDialog('Start the practice again?', 'The notebook, the counts and the practice notes are erased; your editions, ratings and comments stay.', 'Start again'))) return;
+          await api.post('/api/v1/newspaper/crew/forget', { confirm: true }); this.render(); } })));
+    for (const r of cr.roles || []) {
+      p.append(h('div', { class: 'section' }, h('h4', {}, r.title), h('p', { class: 'muted small-text' }, r.description),
+        (r.lessons || []).length ? h('ul', { class: 'small-text' }, r.lessons.map((l) => h('li', { style: { whiteSpace: 'pre-wrap' } }, l)))
+          : h('p', { class: 'muted small-text' }, 'Nothing learned yet.')));
+    }
+    const area = h('textarea', { rows: 6, placeholder: 'Written by the weekly reflection; you can edit them.' }, cr.practice_notes || '');
+    p.append(h('div', { class: 'section' }, field('Practice notes', area, 'For the Reader and the Explainer; they also go into the Daily Paper\'s writing.'),
+      h('div', { class: 'row' }, button('Save notes', { kind: 'small', onclick: async () => {
+        await api.put('/api/v1/newspaper/crew/notes', { notes: area.value }); toast('Saved'); } }))));
   }
 
   async page_voice(p) {

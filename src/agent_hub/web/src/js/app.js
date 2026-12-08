@@ -5,6 +5,7 @@ import { initBridge, bridge, call, applyHostTheme } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView, meetingPopup } from './calendar.js';
 import { TodoView } from './todo.js';
+import { NotesView } from './notes.js';
 import { MailView } from './mail.js';
 import { SettingsView } from './settings.js';
 import { ProjectView, importProject } from './project.js';
@@ -26,9 +27,10 @@ async function boot() {
   if (theme) document.documentElement.dataset.theme = theme;
   await initBridge();
   const b = bridge();
+  let hostToken = '';
   if (b) {
-    const token = await call('token');
-    if (token) api.setToken(token);
+    hostToken = await call('token');
+    if (hostToken) api.setToken(hostToken);
     applyHostTheme(await call('theme'));
     if (b.themeChanged) b.themeChanged.connect(applyHostTheme);
     // the host (an editor, the to-do list …) asks: a new chat with the text, sent when asked to
@@ -42,9 +44,12 @@ async function boot() {
     state.hello = await api.get('/api/v1/hello');
     state.device = await api.get('/api/v1/me');
   } catch (err) {
-    if (err.status === 401) { api.setToken(''); return pairScreen(''); }
+    if (err.status === 401) { api.setToken(''); if (b && b.rememberToken) call('rememberToken', ''); return pairScreen(''); }
     return offlineScreen(err);
   }
+  // 0.9.2: a server pairing made in this window before is shared with every window on this computer (the app
+  // and the SPM Studio panel), so the other one connects by itself
+  if (b && b.rememberToken && !hostToken && state.device && state.device.kind !== 'local') call('rememberToken', api.token);
   await loadAll();
   if (!state.settings.first_run_done && state.device.kind === 'local') {
     await runWizard(document.getElementById('root'), state);
@@ -53,7 +58,7 @@ async function boot() {
   layout();
   api.addEventListener('event', (e) => onEvent(e.detail));
   api.addEventListener('status', (e) => onStatus(e.detail));
-  api.addEventListener('unauthorized', () => { api.setToken(''); pairScreen(''); });
+  api.addEventListener('unauthorized', () => { api.setToken(''); if (b && b.rememberToken) call('rememberToken', ''); pairScreen(''); });
   api.connect();
   startPrintAgent();                 // the app window prints the Daily Paper when the engine asks (Settings › Daily Paper)
   window.addEventListener('hashchange', route);
@@ -94,6 +99,7 @@ function pairScreen(code) {
     try {
       const r = await api.post('/api/v1/pair', { code: codeInput.value, name: nameInput.value });
       api.setToken(r.token);
+      if (bridge() && bridge().rememberToken) await call('rememberToken', r.token);   // for every window here
       location.hash = '';
       location.reload();
     } catch (err) {
@@ -169,6 +175,7 @@ function layout() {
   views.chat = new ChatView(state, { openChat, newChat, refreshList: renderChatList, menuButton });
   views.calendar = new CalendarView(state, { menuButton });
   views.todo = new TodoView(state, { menuButton });
+  views.notes = new NotesView(state, { menuButton });
   views.mail = new MailView(state, { menuButton });
   views.project = new ProjectView(state, { menuButton, newChat });
   views.paper = new NewspaperView(state, { menuButton, refreshBadges: loadBadges });
@@ -209,7 +216,8 @@ function renderNav() {
     icon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
   put(els.nav,
     item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
-    item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
+    item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('notes', 'Notes', 'notes', 'Ctrl+6'),
+    item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
     paper, item('settings', 'Settings', 'gear', 'Ctrl+,'));
 }
 
@@ -342,7 +350,7 @@ export function openChat(id) {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const view = ['chat', 'calendar', 'todo', 'mail', 'settings', 'project', 'paper'].includes(parts[0]) ? parts[0] : 'chat';
+  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper'].includes(parts[0]) ? parts[0] : 'chat';
   state.view = view;
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
@@ -465,7 +473,7 @@ function globalKeys(e) {
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
   else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); els.search.focus(); }
-  else if (mod && ['1', '2', '3', '4', '5'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper'][+e.key - 1]; }
+  else if (mod && ['1', '2', '3', '4', '5', '6'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes'][+e.key - 1]; }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }

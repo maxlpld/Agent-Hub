@@ -176,3 +176,17 @@ def save(root: Path, conf: dict) -> dict:
             clean[key] = conf[key]
     _atomic(Path(root) / 'settings.json', clean)
     return load(root)
+
+
+def interface_choice(conf: dict) -> tuple[bool, str]:
+    """Which window a host shows (0.9.2, Qt-free; the app's own start follows the same rule): with "My server"
+    chosen and an address given, the web interface of that server — ``(True, address)``; otherwise the web
+    interface of the engine on this computer — ``(True, '')`` — unless the native interface was chosen —
+    ``(False, '')``. A host such as SPM Studio uses it so its panel opens what the Agent Hub app opens."""
+    remote = str((conf or {}).get('remote_url') or '').strip()
+    if (conf or {}).get('mode') == 'remote' and remote:
+        return True, remote
+    if (conf or {}).get('interface', 'web') == 'web':
+        return True, ''
+    return False, ''
+
