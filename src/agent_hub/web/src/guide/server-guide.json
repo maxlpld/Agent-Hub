@@ -42,7 +42,7 @@
               "text": "Or with Docker Compose (the engine is published on 127.0.0.1 only):"
             },
             {
-              "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d"
+              "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
             }
           ]
         },
@@ -53,7 +53,7 @@
               "text": "The agents use their own sign-in, on the machine where they run. Sign in once as the Agent Hub user; each command prints a link you open on your PC."
             },
             {
-              "code": "sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent\nsudo -iu agenthub claude          # then /login\nsudo -iu agenthub codex login\nsudo -iu agenthub pi              # then /login"
+              "code": "sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent\nsudo -iu agenthub claude          # then /login\nsudo -iu agenthub codex login --device-auth\nsudo -iu agenthub pi              # then /login"
             }
           ]
         },
@@ -100,7 +100,7 @@
           "title": "7. Updating",
           "body": [
             {
-              "code": "sudo bash install.sh --update\n# or, with Docker:\ndocker compose pull && docker compose up -d"
+              "code": "sudo bash install.sh --update\n# or, with Docker (in the folder of docker-compose.yml):\ncurl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
             }
           ]
         },
@@ -149,7 +149,7 @@
               "text": "Or Docker Compose:"
             },
             {
-              "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d"
+              "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
             }
           ]
         },
@@ -157,7 +157,7 @@
           "title": "3. Sign in to Claude Code, Codex and Pi on the server",
           "body": [
             {
-              "code": "sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent\nsudo -iu agenthub claude          # then /login\nsudo -iu agenthub codex login\nsudo -iu agenthub pi              # then /login"
+              "code": "sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent\nsudo -iu agenthub claude          # then /login\nsudo -iu agenthub codex login --device-auth\nsudo -iu agenthub pi              # then /login"
             }
           ]
         },
@@ -201,7 +201,7 @@
           "title": "7. Updating",
           "body": [
             {
-              "code": "sudo bash install.sh --update\n# or: docker compose pull && docker compose up -d"
+              "code": "sudo bash install.sh --update\n# or, with Docker: download the new docker-compose.yml, then\ndocker compose up -d --build"
             }
           ]
         },

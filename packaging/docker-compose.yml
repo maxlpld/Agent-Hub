@@ -2,8 +2,8 @@
 # Remote access: on the host, `sudo tailscale serve --bg --https=443 http://127.0.0.1:8765`, and put the host's
 # tailnet name in AGENT_HUB_SERVE_HOSTS below (e.g. myserver.tail1234.ts.net).
 #
-#   docker compose up -d
-#   docker compose exec agent-hub claude          # sign in to Claude Code (then codex login, pi)
+#   docker compose up -d --build
+#   docker compose exec agent-hub claude          # sign in to Claude Code (then: codex login --device-auth, pi)
 #   docker compose exec agent-hub agent-hub pair --qr
 services:
   agent-hub:
@@ -17,12 +17,15 @@ services:
         RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv git ca-certificates curl \
             && rm -rf /var/lib/apt/lists/*
         RUN useradd --create-home --shell /bin/bash agenthub && python3 -m venv /opt/agent-hub
-        RUN curl -fsSL -o /tmp/agent_hub.whl \
-              "https://github.com/maxlpld/Agent-Hub/releases/download/v${AGENT_HUB_VERSION}/agent_hub-${AGENT_HUB_VERSION}-py3-none-any.whl" \
-            && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub.whl \
-            && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" && rm /tmp/agent_hub.whl
+        # The doubled dollar signs hand the variable to Docker's build (a single one would be filled in by Compose
+        # from the host's shell); pip needs the wheel's real file name.
+        RUN curl -fsSL -o /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
+              "https://github.com/maxlpld/Agent-Hub/releases/download/v$${AGENT_HUB_VERSION}/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl" \
+            && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
+            && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" \
+            && rm /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl
         RUN npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent || true
-        ENV PATH=/opt/agent-hub/bin:$PATH AGENT_HUB_CONTAINER=1
+        ENV PATH=/opt/agent-hub/bin:$$PATH AGENT_HUB_CONTAINER=1
         USER agenthub
         WORKDIR /home/agenthub
         CMD ["agent-hub", "serve", "--container", "--port", "8765"]
