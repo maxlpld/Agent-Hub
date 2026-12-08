@@ -1,4 +1,4 @@
-# Agent Hub engine API (v1)
+# Mona engine API (v1)
 
 Base: the engine's address (`http://127.0.0.1:<port>` locally, `https://<server>.<tailnet>.ts.net` through
 Tailscale Serve). JSON in and out unless stated. Every route needs `Authorization: Bearer <device token>`
@@ -96,9 +96,10 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | GET | `/api/v1/settings/layout` | settings pages (one-sentence intros) and every option's label and help, for the search; `?pages=<json>` adds the host app's own pages (`[{title, icon, intro, place}]`, named by what they contain) |
 | GET | `/api/v1/accounts` | sign-in states of Claude Code, Codex and Pi (names and states only, never a secret) and one plain line each |
 | POST | `/api/v1/accounts/refresh` | look again for agents, sign-ins and local models, and refresh the usage rings |
-| GET | `/api/v1/updates/check` | the latest Agent Hub release: version, newer, changelog, wheel and checksum file |
-| POST | `/api/v1/engine/handoff` | this computer only: a newer Agent Hub asks for the data folder; accepted only when no agent is working (the windows reconnect to the newer engine) |
+| GET | `/api/v1/updates/check` | the latest Mona release: version, newer, changelog, wheel and checksum file |
+| POST | `/api/v1/engine/handoff` | this computer only: a newer Mona asks for the data folder; accepted only when no agent is working (the windows reconnect to the newer engine) |
 | POST | `/api/v1/updates/install` | this computer only: download the wheel, verify its SHA-256, install it (pipx / pip); `{hosted: true, needs: [1, 3]}` inside a host: also check the release pin (wheel and package tree hash) and unpack it into the user versions folder |
+| GET | `/api/v1/updates/progress` | the running update: `{state, percent, message, version, error, current}` (with `{background: true}` the install returns at once) |
 | GET | `/api/v1/badges` | sidebar badges: `calendar` (events left today), `todo` (due today or overdue), `mail` (unread + drafts waiting) |
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |
@@ -143,8 +144,18 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/todo/quick` | `{text, list?}` natural-language quick add |
 | PATCH | `/api/v1/todo/tasks/{id}` | fields, or `{done}`, or `{subtask, subtask_done}` |
 | DELETE | `/api/v1/todo/tasks/{id}` | |
+| GET | `/api/v1/notes` | the notes (`?q=`, `?project=`, `?tag=`, `?task=`, `?event=`, `?archived=1`): list with previews, and every tag |
+| POST | `/api/v1/notes` | `{title, body, project, tags, pinned, task, event}`: a new note |
+| GET | `/api/v1/notes/{id}` | one note with its text and `version` |
+| PUT | `/api/v1/notes/{id}` | change it; with `base` (the version the editor started from) a change made meanwhile elsewhere answers 409 with the current note |
+| DELETE | `/api/v1/notes/{id}` | delete a note |
 | GET | `/api/v1/todo/notes` | the notes page: `{notes, version, updated}` |
 | PUT | `/api/v1/todo/notes` | `{notes, base}`: save; with `base` (the version the editor started from) a change saved meanwhile elsewhere answers 409 with the current notes |
+| GET | `/api/v1/mail/presets` | the mail providers (servers and hints) and whether passwords are kept safely |
+| POST | `/api/v1/mail/accounts` | add an IMAP account (`address`, `preset` or servers, `password`, `aliases`, `display_name`) |
+| POST | `/api/v1/mail/accounts/test` | connect with the fields as typed: the folders, or why not |
+| PATCH | `/api/v1/mail/accounts/{id}` | change an account (and its password) |
+| DELETE | `/api/v1/mail/accounts/{id}` | remove an account and its password |
 | GET | `/api/v1/mail/accounts` | (no passwords) |
 | GET | `/api/v1/mail/messages` | `?account=&folder=&q=&cached=0|1` |
 | GET | `/api/v1/outbox` | waiting items with their digest |

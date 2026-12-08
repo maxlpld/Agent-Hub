@@ -2,13 +2,31 @@
 
 <img src="docs/mona-wordmark.svg" alt="Mona" height="56">
 
-Mona (technical name: Agent Hub) — your AI agents on your own engine, with a black cat as its mascot.
+Mona is your AI assistant on your own engine, with a black cat as its mascot (technical name: Agent Hub — the
+`agent-hub` command and package).
 
 Your AI agents on your own engine: Claude Code, Codex, Pi, cloud APIs and local models, with chats and projects,
 several agents at the same time, approval cards, economical brainstorming, skills, a git worktree per chat, voice
 input, honest usage figures, a calendar, a to-do list and e-mail where nothing is ever sent without your click.
-One interface everywhere: the Agent Hub app, a browser, the iPhone (installable web app) and SPM Studio's docked
+One interface everywhere: the Mona app, a browser, the iPhone (installable web app) and SPM Studio's docked
 panel. Linux, macOS, Windows.
+
+## The look
+
+Quiet, black and white, with Mona the cat. The colours of the Mona theme (Settings › Personalisation also has
+Mona Night and every SPM Studio theme):
+
+| | Mona | Mona Night |
+|---|---|---|
+| Background | `#FFFFFF` | `#0E0E0E` |
+| Surfaces, buttons, chips | `#F5F4F2` | `#1E1E1D` |
+| Text and the accent | `#141414` | `#F5F4F2` |
+| Secondary text | `#5F5E5A` | `#A3A19C` |
+| Lines | `#E9E7E3` | `#2A2A28` |
+
+Usage is shown as the fish (Claude), the kibble bowl (ChatGPT) and the yarn (other cloud accounts), each emptying
+as its limit is used; the cat thinks while Mona prepares a reply. The logo, icons and mascot come from the Mona brand
+board (`src/agent_hub/web/src/img/`).
 
 ## Three ways to use it
 
@@ -65,7 +83,7 @@ curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install
 curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
 ```
 
-iPhone: open your server's address in Safari, Share › Add to Home Screen: Agent Hub gets its icon like an app.
+iPhone: open your server's address in Safari, Share › Add to Home Screen: Mona gets its icon like an app.
 Updates: Settings › Updates, one button, from any device; the update is installed where the engine runs.
 
 Desktop step by step (the app window, with the engine inside):
@@ -87,7 +105,7 @@ Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md
 * [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
 * [docs/NEWSPAPER.md](docs/NEWSPAPER.md) — the Daily Paper: setup on a server, model and budget, library access,
   printing, the Magic Mirror feed, privacy
-* [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Agent Hub (pinned version + hash)
+* [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Mona (pinned version + hash)
 * [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/INSTALL.md](docs/INSTALL.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Development

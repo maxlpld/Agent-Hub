@@ -5,7 +5,7 @@ import { h, icon, button, clear, toast, menu, markdown, dialog, confirmDialog, p
 import { ModelPicker, mentionMenu } from './picker.js';
 import { bridge, call } from './bridge.js';
 import { Recorder } from './voice.js';
-import { providerColor } from './usage.js';
+import { providerColor, providerIcon } from './usage.js';
 import { fileCard, upload, openFile, openUrl, looksLikePath, kindOf } from './files.js';
 
 export class ChatView {
@@ -189,12 +189,16 @@ export class ChatView {
       const u = m.usage || {};
       const tokens = (u.input_tokens || 0) + (u.output_tokens || 0);
       const meta = h('div', { class: 'meta' },
-        m.group ? h('span', { class: 'prov', style: { background: providerColor(m.group, (m.backend || '').split(':')[1]) } }) : null,
+        m.group ? providerIcon(m.group, (m.backend || '').split(':')[1] || '', m.local) : null,
         m.model ? h('span', { class: 'answered-by', title: 'Answered by ' + m.model + (m.actual_model ? ' · ' + m.actual_model : '') },
           m.model + (m.actual_model && !String(m.model).includes(m.actual_model) ? ' · ' + m.actual_model : ''))
           : m.actual_model ? h('span', {}, m.actual_model) : null,
         tokens ? h('span', {}, `${tokens.toLocaleString()} tokens${u.source ? '' : ' (estimated)'}`) : null,
-        u.cost_usd ? h('span', {}, `$${Number(u.cost_usd).toFixed(4)}`) : null,
+        // 0.11: a subscription (Claude Code, Codex) costs nothing extra: no price. Claude Code reports what the
+        // turn would cost on the API; that stays in the tooltip only. A price is shown for API keys, which bill.
+        subscription(m) ? h('span', { class: 'plan', title: u.cost_usd ? `Included in your subscription (on the API it would cost $${Number(u.cost_usd).toFixed(4)})` : 'Included in your subscription' }, 'included in your plan')
+          : u.cost_usd ? h('span', { title: 'Billed to your API key' }, `$${Number(u.cost_usd).toFixed(4)}`) : null,
+        (m.route || []).length ? h('span', { class: 'route', title: m.route.join(' · ') }, m.route[m.route.length - 1]) : null,
         m.duration_s ? h('span', {}, `${m.duration_s} s`) : null,
         h('span', { class: 'msg-actions' },
           button('Copy', { icon: 'copy', iconOnly: true, kind: 'ghost small', onclick: () => { navigator.clipboard.writeText(m.content); toast('Copied'); } })));
@@ -775,4 +779,12 @@ export async function editDraft(item) {
 
 function notifyLocal(title) {
   try { if (Notification.permission === 'granted') new Notification('Mona: approval needed', { body: title }); } catch {}
+}
+
+// Answered through a subscription (no extra cost): Claude Code, Codex, Pi signed in with an account, or any agent
+// whose account group is a subscription. API keys bill per token; local models are free.
+function subscription(m) {
+  const kind = m.connection || '';
+  if (kind === 'api' || kind === 'ollama' || m.local) return false;
+  return ['claude-code', 'codex', 'pi'].includes(kind) || ['anthropic', 'openai'].includes(m.group || '');
 }
