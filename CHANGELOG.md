@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.9.1 — The app opens your server, a real app icon, and a Docker file that builds
+## 0.9.1 — One-command install, one Update button everywhere, the app opens your server, a real app icon
+
+- **One command to install.** On a PC: `curl -fsSL …/install-desktop.sh | bash` installs the app for your user with
+  its icon in the applications menu and on the desktop, then opens it; the first start asks how to work (your
+  server, cloud AI accounts, local models). On a server: `curl -fsSL …/install.sh | sudo bash` installs what is
+  missing, the service, Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready (never over
+  something already on port 443) and prints a pairing code; `--docker` does the same in Docker, with memory and CPU
+  limits sized to the computer and a free local port. Both check the wheel against `SHA256SUMS.txt`.
+- **One Update button, wherever the engine runs.** Settings › Updates installs the new release on the computer that
+  runs the engine, whichever device you press it on: on the iPhone or a PC connected to your server it reads
+  "Update the server", and nothing has to be typed on the server. In Docker the update goes to the container's
+  volume and the container restarts into it (a newer image always wins); a server service updates its own
+  environment and restarts; the desktop app installs and restarts itself. The page reloads by itself when the new
+  version answers. Nothing is installed while agents are working, and only the checksum-verified official wheel.
+- **The side panel always comes back.** Hiding it in the browser left an empty page with no way back: the page sat in
+  the hidden panel's empty column. The page now uses the whole width and the menu button brings the panel back.
 
 - **The app opens the web interface by default** — the same pages as in the browser, with everything in them. With
   Settings › Mode & server set to **My server**, the app always opens your server (and asks for a pairing code the

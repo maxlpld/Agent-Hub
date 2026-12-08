@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QIODevice, QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QMainWindow, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDockWidget, QFileDialog, QMainWindow, QMessageBox, QVBoxLayout, QWidget
 
 from .host import current as current_host
 
@@ -301,6 +301,21 @@ class Bridge(QObject):
     def openExternal(self, url: str):
         if url.startswith(('https://', 'http://')):
             QDesktopServices.openUrl(QUrl(url))
+
+    @Slot(result=bool)
+    def restartApp(self) -> bool:
+        """After an update installed on this computer: start the app again once this one has exited."""
+        import os
+        import subprocess
+        import sys
+        cmd = [sys.executable, '-m', 'agent_hub.updates', '--wait-pid', str(os.getpid()), '--',
+               sys.executable, '-m', 'agent_hub', *sys.argv[1:]]
+        try:
+            subprocess.Popen(cmd, start_new_session=True) if os.name != 'nt' else subprocess.Popen(cmd)
+        except OSError:
+            return False
+        QTimer.singleShot(300, QApplication.instance().quit)
+        return True
 
     # ---- the Daily Paper (0.9): this desktop opens and prints PDFs, and signs in to the library
     @Slot(str, str, result=bool)

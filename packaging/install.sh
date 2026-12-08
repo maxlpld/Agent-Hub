@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
-# Agent Hub server installer (Linux with systemd). Read it before running it.
+# Agent Hub server installer (Linux with systemd). One command does everything; read it before running it.
 #
-#   sudo bash install.sh                 # install version @VERSION@
-#   sudo bash install.sh --update        # update to the latest release
+#   curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+#
+#   sudo bash install.sh                 # install version @VERSION@ as a system service
+#   sudo bash install.sh --docker        # the same in Docker (folder /srv/agent-hub; --dir another folder)
+#   sudo bash install.sh --update        # update to the latest release (later: the Update button does it)
 #   sudo bash install.sh --wheel FILE    # install a wheel you downloaded
 #   sudo bash install.sh --port 8765     # another local port
+#   options: --no-agents (skip Claude Code, Codex, Pi) · --no-serve (skip Tailscale Serve) · --no-pair
 #
-# What it does: creates the system user "agenthub" (home /home/agenthub), a virtual environment in
-# /opt/agent-hub, and the systemd service "agent-hub" that runs the engine on 127.0.0.1 only, for that user.
-# It opens no port and changes no firewall. Remote access: Tailscale Serve (see the server guide).
+# What it does: installs what is missing (Python venv, git, Node.js) with apt; creates the system user "agenthub"
+# (home /home/agenthub), a virtual environment in /opt/agent-hub and the systemd service "agent-hub" that runs the
+# engine on 127.0.0.1 only (or, with --docker, a container published on 127.0.0.1 only, with memory and CPU
+# limits); installs Claude Code, Codex and Pi for that user; gives the engine a private address on your tailnet
+# with Tailscale Serve (never Funnel) when Tailscale is set up; prints a pairing code for your first device.
+# It opens no port, changes no firewall and touches no other service or container.
 set -euo pipefail
 
 VERSION="@VERSION@"
@@ -16,6 +23,11 @@ REPO="maxlpld/Agent-Hub"
 PORT=8765
 WHEEL=""
 UPDATE=0
+DOCKER=0
+DIR="/srv/agent-hub"
+AGENTS=1
+SERVE=1
+PAIR=1
 SERVICE_USER="agenthub"
 PREFIX="/opt/agent-hub"
 
@@ -25,22 +37,143 @@ while [ $# -gt 0 ]; do
     --wheel) WHEEL="$2"; shift ;;
     --port) PORT="$2"; shift ;;
     --version) VERSION="$2"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --docker) DOCKER=1 ;;
+    --dir) DIR="$2"; shift ;;
+    --no-agents) AGENTS=0 ;;
+    --no-serve) SERVE=0 ;;
+    --no-pair) PAIR=0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
 
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo (it creates a user and a system service)." >&2; exit 1; fi
-command -v python3 >/dev/null || { echo "python3 (3.10 or newer) is required." >&2; exit 1; }
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || { echo "Python 3.10 or newer is required." >&2; exit 1; }
-python3 -m venv --help >/dev/null 2>&1 || { echo "python3-venv is required (apt install python3-venv)." >&2; exit 1; }
-command -v git >/dev/null || echo "note: git is not installed; agents and worktrees need it (apt install git)."
-command -v node >/dev/null || echo "note: Node.js 20+ is not installed; Claude Code, Codex and Pi need it."
 
 if [ "$UPDATE" = 1 ] && [ -z "$WHEEL" ]; then
-  latest=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))')
+  latest=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))' || true)
   VERSION="${latest:-$VERSION}"
+fi
+
+port_busy() { ss -lnt 2>/dev/null | awk '{print $4}' | grep -Eq "(^|:)$1\$"; }
+
+tailscale_name() {
+  command -v tailscale >/dev/null || return 0
+  tailscale status --json 2>/dev/null | python3 -c 'import json,sys
+try: print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))
+except Exception: pass' || true
+}
+
+serve_https() {   # Tailscale Serve on 443 -> 127.0.0.1:$1, unless 443 already serves something else
+  [ "$SERVE" = 1 ] || return 0
+  local name; name=$(tailscale_name)
+  if [ -z "$name" ]; then
+    echo "Tailscale is not set up on this computer: install it and run 'sudo tailscale up', then run this again"
+    echo "(or later: sudo tailscale serve --bg --https=443 http://127.0.0.1:$1)."
+    return 0
+  fi
+  local current; current=$(tailscale serve status --json 2>/dev/null || echo '{}')
+  if echo "$current" | python3 -c 'import json,sys
+d=json.load(sys.stdin) or {}
+web=d.get("Web") or {}
+used=[h for k,v in web.items() if k.endswith(":443") for h in (v.get("Handlers") or {}).values()]
+sys.exit(0 if used and not any(str(h.get("Proxy","")).endswith(":'"$1"'") for h in used) else 1)'; then
+    echo "Tailscale Serve already uses port 443 for something else: left as it is."
+    echo "Add Agent Hub on another port:  sudo tailscale serve --bg --https=8443 http://127.0.0.1:$1"
+    return 0
+  fi
+  if tailscale serve --bg --https=443 "http://127.0.0.1:$1" >/dev/null 2>&1; then
+    ADDRESS="https://$name"
+  else
+    echo "Tailscale Serve did not start. Turn on HTTPS certificates in your Tailscale settings on the web (DNS › Enable HTTPS),"
+    echo "then run:  sudo tailscale serve --bg --https=443 http://127.0.0.1:$1"
+  fi
+}
+
+ADDRESS=""
+NAME=$(tailscale_name)
+
+# ------------------------------------------------------------------ prerequisites
+if command -v apt-get >/dev/null; then
+  need=()
+  command -v python3 >/dev/null || need+=(python3)
+  python3 -m venv --help >/dev/null 2>&1 || need+=(python3-venv)
+  command -v git >/dev/null || need+=(git)
+  command -v curl >/dev/null || need+=(curl)
+  if [ "$DOCKER" = 0 ] && [ "$AGENTS" = 1 ] && ! command -v node >/dev/null; then need+=(nodejs npm); fi
+  if [ ${#need[@]} -gt 0 ]; then
+    say "Installing ${need[*]}"
+    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${need[@]}"
+  fi
+fi
+command -v python3 >/dev/null || { echo "python3 (3.10 or newer) is required." >&2; exit 1; }
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || { echo "Python 3.10 or newer is required." >&2; exit 1; }
+
+# ------------------------------------------------------------------ Docker
+if [ "$DOCKER" = 1 ]; then
+  command -v docker >/dev/null && docker compose version >/dev/null 2>&1 \
+    || { echo "Docker with the Compose plugin is required for --docker (https://docs.docker.com/engine/install/)." >&2; exit 1; }
+  mkdir -p "$DIR"
+  cd "$DIR"
+  say "Agent Hub $VERSION in Docker ($DIR)"
+  curl -fsSL -o docker-compose.yml "https://github.com/$REPO/releases/download/v$VERSION/docker-compose.yml"
+  curl -fsSL -o SHA256SUMS.txt "https://github.com/$REPO/releases/download/v$VERSION/SHA256SUMS.txt"
+  sha256sum --ignore-missing -c SHA256SUMS.txt >/dev/null || { echo "checksum mismatch: not installing" >&2; exit 1; }
+  running=$(docker compose ps -q agent-hub 2>/dev/null || true)
+  if [ -z "$running" ]; then
+    while port_busy "$PORT"; do PORT=$((PORT + 1)); done           # never take a port another program uses
+  fi
+  sed -i "s#\"127.0.0.1:8765:8765\"#\"127.0.0.1:$PORT:8765\"#" docker-compose.yml
+  if [ ! -f compose.override.yaml ]; then                         # your own settings, kept by updates
+    mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+    mem_mb=$(( mem_kb / 1024 / 3 )); [ "$mem_mb" -lt 1024 ] && mem_mb=1024
+    cores=$(nproc); cpus=$(( cores / 2 )); [ "$cpus" -lt 1 ] && cpus=1
+    cat > compose.override.yaml <<YAML
+services:
+  agent-hub:
+    environment:
+      AGENT_HUB_SERVE_HOSTS: "$NAME"
+    mem_limit: ${mem_mb}m
+    memswap_limit: $(( mem_mb + 512 ))m
+    cpus: "$cpus.0"
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+YAML
+    echo "limits: ${mem_mb} MB of memory, $cpus CPU core(s) (edit $DIR/compose.override.yaml to change)"
+  fi
+  say "Building and starting (the first time takes a while)"
+  docker compose up -d --build
+  for _ in $(seq 1 60); do docker compose exec -T agent-hub agent-hub pair --help >/dev/null 2>&1 && break; sleep 2; done
+  serve_https "$PORT"
+  say "Agent Hub $VERSION is running in Docker on 127.0.0.1:$PORT"
+  if [ "$PAIR" = 1 ]; then
+    for _ in $(seq 1 30); do docker compose exec -T agent-hub agent-hub pair --qr 2>/dev/null && break; sleep 2; done
+  fi
+  echo
+  echo "Open ${ADDRESS:-the address of this computer on your tailnet} on your phone or PC (Tailscale connected) and type the code."
+  echo "In the app: Settings › AI accounts to add API keys. For a Claude or ChatGPT subscription, once:"
+  echo "  cd $DIR && sudo docker compose exec agent-hub claude            (then /login)"
+  echo "  cd $DIR && sudo docker compose exec agent-hub codex login --device-auth"
+  echo "Updates: Settings › Updates › Update the server, from any device."
+  exit 0
+fi
+
+# ------------------------------------------------------------------ system service
+command -v git >/dev/null || echo "note: git is not installed; agents and worktrees need it (apt install git)."
+if command -v node >/dev/null; then
+  node -e 'process.exit(parseInt(process.versions.node) >= 20 ? 0 : 1)' \
+    || echo "note: Node.js $(node --version) is older than 20; Claude Code, Codex and Pi need Node.js 20 or newer."
+else
+  echo "note: Node.js 20+ is not installed; Claude Code, Codex and Pi need it."
 fi
 
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
@@ -50,6 +183,7 @@ fi
 sudo -u "$SERVICE_USER" mkdir -p "/home/$SERVICE_USER/github" "/home/$SERVICE_USER/.npm-global"
 sudo -u "$SERVICE_USER" bash -c 'command -v npm >/dev/null && npm config set prefix "$HOME/.npm-global" || true'
 
+say "Agent Hub $VERSION"
 mkdir -p "$PREFIX"
 [ -x "$PREFIX/venv/bin/python" ] || python3 -m venv "$PREFIX/venv"
 "$PREFIX/venv/bin/pip" install -q --upgrade pip
@@ -63,7 +197,20 @@ fi
 # the server needs no Qt: the wheel without its desktop dependency, plus what the engine uses
 "$PREFIX/venv/bin/pip" install -q --no-deps --force-reinstall "$WHEEL"
 "$PREFIX/venv/bin/pip" install -q "cryptography>=41" "segno>=1.5" "keyring>=24"
+chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update button can update it later
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub
+
+if [ "$AGENTS" = 1 ] && command -v npm >/dev/null; then
+  say "Claude Code, Codex and Pi for $SERVICE_USER"
+  sudo -iu "$SERVICE_USER" npm install -g -s @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent \
+    || echo "note: the agents could not all be installed; the app works with API keys meanwhile."
+fi
+
+if [ "$UPDATE" = 0 ] || [ ! -f /etc/systemd/system/agent-hub.service ]; then
+  if ! systemctl is-active --quiet agent-hub.service; then
+    while port_busy "$PORT"; do PORT=$((PORT + 1)); done
+  fi
+fi
 
 cat > /etc/systemd/system/agent-hub.service <<UNIT
 [Unit]
@@ -89,9 +236,17 @@ systemctl daemon-reload
 systemctl enable --now agent-hub.service
 systemctl restart agent-hub.service
 
+for _ in $(seq 1 30); do port_busy "$PORT" && break; sleep 1; done
+serve_https "$PORT"
+
+say "Agent Hub $VERSION is running on 127.0.0.1:$PORT (user $SERVICE_USER)"
+if [ "$PAIR" = 1 ] && [ "$UPDATE" = 0 ]; then
+  sleep 2
+  sudo -iu "$SERVICE_USER" agent-hub pair --qr || echo "pair later:  sudo -iu $SERVICE_USER agent-hub pair --qr"
+fi
 echo
-echo "Agent Hub $VERSION is running on 127.0.0.1:$PORT (user $SERVICE_USER)."
-echo "Next steps (see the server guide):"
-echo "  1. sign in to the agents:   sudo -iu $SERVICE_USER claude ; sudo -iu $SERVICE_USER codex login ; sudo -iu $SERVICE_USER pi"
-echo "  2. Tailscale Serve:         sudo tailscale serve --bg --https=443 http://127.0.0.1:$PORT"
-echo "  3. pair your devices:       sudo -iu $SERVICE_USER agent-hub pair --qr"
+echo "Open ${ADDRESS:-the address of this computer on your tailnet} on your phone or PC (Tailscale connected) and type the code."
+echo "In the app: Settings › AI accounts to add API keys. For a Claude or ChatGPT subscription, once:"
+echo "  sudo -iu $SERVICE_USER claude            (then /login)"
+echo "  sudo -iu $SERVICE_USER codex login --device-auth"
+echo "Updates: Settings › Updates › Update the server, from any device."

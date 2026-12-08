@@ -32,6 +32,18 @@ A free Tailscale account, with Tailscale installed on the server, your PC and yo
 
 ### 2. Install
 
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+
+```sh
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+# or in Docker:
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
+
+Prefer to do it step by step? Read the installer first:
+
 Download the installer from the latest release, read it, then run it. It creates a user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1.
 
 ```sh
@@ -114,6 +126,18 @@ Settings › Mode & server › Test connection checks each step: address, engine
 A small Linux VPS (2 GB of memory is enough; more for many parallel agents) with Python 3.10 or newer, git and Node.js 20 or newer, and a free Tailscale account.
 
 ### 2. Install
+
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+
+```sh
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+# or in Docker:
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
+
+Prefer to do it step by step? Read the installer first:
 
 Same installer as on a home server (it creates the user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1):
 

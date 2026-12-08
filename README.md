@@ -52,7 +52,19 @@ the app (Settings › Mode & server), with a *Test connection* button.
 
 ## Install
 
-Desktop (the app window, with the engine inside):
+One command, then the app asks at its first start how to work (your server, cloud AI accounts or local models):
+
+```bash
+# PC (Linux, macOS): the app with its icon in the applications menu and on the desktop
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install-desktop.sh | bash
+# Server (Linux with systemd; add "-s -- --docker" after bash for Docker)
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+```
+
+iPhone: open your server's address in Safari, Share › Add to Home Screen: Agent Hub gets its icon like an app.
+Updates: Settings › Updates, one button, from any device; the update is installed where the engine runs.
+
+Desktop step by step (the app window, with the engine inside):
 
 ```bash
 pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.5.0/agent_hub-0.5.0-py3-none-any.whl
