@@ -3,8 +3,10 @@ Studio panel). Skipped, with the reason, only when the browser or Qt WebEngine c
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -40,6 +42,43 @@ def _browser():
     return pw, browser
 
 
+def _wait(page, api, selector, timeout=30000, trace=None):
+    """page.wait_for_selector that, on a timeout, says what the page and the engine showed (for CI-only failures)."""
+    try:
+        return page.wait_for_selector(selector, timeout=timeout)
+    except Exception as exc:
+        try:
+            chats = api.get('/api/v1/chats').get('chats', [])
+            cid = chats[0]['id'] if chats else ''
+            c = api.get(f'/api/v1/chats/{cid}') if cid else {}
+            engine = {'messages': [(m.get('role'), (m.get('content') or '')[:60]) for m in c.get('messages', [])],
+                      'run': {k: (c.get('run') or {}).get(k) for k in ('state', 'approvals', 'partial')}}
+            shown = page.inner_text('.chat')[:1500]
+            composer = page.get_attribute('.send-btn', 'aria-label')
+        except Exception as inner:
+            engine, shown, composer = repr(inner), '', ''
+        raise AssertionError(f'{selector} did not show: {exc}\nengine: {engine}\nsend button: {composer}\n'
+                             f'live events and page errors: {(trace or [])[-60:]}\npage:\n{shown}') from None
+
+
+def _trace(page):
+    """What the page received on its event stream (type, chat, seq, resync) and its errors, for _wait's report."""
+    import json as _json
+    seen = []
+    def frame(payload):
+        try:
+            data = _json.loads(payload)
+        except Exception:
+            return
+        for e in (data if isinstance(data, list) else data.get('events', [data])):
+            if isinstance(e, dict):
+                seen.append((e.get('type'), str(e.get('chat', ''))[:6], e.get('seq'), e.get('state') or e.get('resync')))
+    page.on('websocket', lambda ws: (seen.append(('ws open',)), ws.on('framereceived', frame),
+                                     ws.on('close', lambda _ws: seen.append(('ws closed',)))))
+    page.on('pageerror', lambda e: seen.append(('page error', str(e)[:200])))
+    return seen
+
+
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
@@ -62,36 +101,37 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        trace = _trace(page)
         page.goto(handle.url + '/')
-        page.wait_for_selector('.sidebar .brand')
+        _wait(page, api, '.sidebar .brand', trace=trace)
         page.keyboard.press('Control+n')
-        page.wait_for_selector('.composer textarea')
-        page.wait_for_selector('.chat .topbar h1 >> text=New chat')      # the new chat is open (not still loading)
+        _wait(page, api, '.composer textarea', trace=trace)
+        _wait(page, api, '.chat .topbar h1 >> text=New chat', trace=trace)      # the new chat is open (not still loading)
         page.click('.composer .model-pill')                              # 0.5: the model picker is a pill + list
         page.click('.picker-row[data-key="fake"]')
         page.fill('.composer textarea', 'hello from the browser')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
+        _wait(page, api, '.msg.assistant .body >> text=Part 3 of the answer', trace=trace)
         # the reply is finished (send button back): Enter during a running turn does nothing, by design
-        page.wait_for_selector('.composer [aria-label="Send"]')
+        _wait(page, api, '.composer [aria-label="Send"]', trace=trace)
         page.fill('.composer textarea', 'now push it')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.approval-card')
+        _wait(page, api, '.approval-card', trace=trace)
         assert 'always asks' in page.inner_text('.approval-card')
         assert page.locator('.approval-card button:has-text("Always allow")').count() == 0   # outbound: no "always"
         page.click('.approval-card button:has-text("Allow")')
-        page.wait_for_selector('.msg.assistant .body >> text=Pushed.')
+        _wait(page, api, '.msg.assistant .body >> text=Pushed.', trace=trace)
         page.keyboard.press('Control+2')
-        page.wait_for_selector('.cal-body > *')
+        _wait(page, api, '.cal-body > *', trace=trace)
         page.keyboard.press('Control+3')
         page.fill('input[aria-label="Quick add"]', 'Buy sample holders today #lab')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.task >> text=Buy sample holders')
+        _wait(page, api, '.task >> text=Buy sample holders', trace=trace)
         page.keyboard.press('Control+,')
-        page.wait_for_selector('.settings-nav')
+        _wait(page, api, '.settings-nav', trace=trace)
         page.click('.settings-nav >> text=Mode & server')                # 0.5: paired devices are in Mode & server
         page.click('text=Pair a device')
-        page.wait_for_selector('.code-big')
+        _wait(page, api, '.code-big', trace=trace)
         assert not errors, errors
     finally:
         browser.close()
@@ -244,3 +284,38 @@ def test_any_file_shows_a_card_and_project_files_page(served, tmp_path):
     finally:
         browser.close()
         pw.stop()
+
+
+def test_reply_survives_a_refetch_during_the_reply(served):
+    """0.11.1: the page fetched the chat while a reply came in; the older copy replaced the reply, which vanished
+    until the next reload (macOS CI showed it). The chat GET here is answered late, after the reply."""
+    handle, api = served
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        armed = {'on': False}
+        def slow(route):
+            if armed['on'] and route.request.method == 'GET' and re.search(r'/api/v1/chats/[^/?]+$', route.request.url):
+                armed['on'] = False
+                body = route.fetch().body()           # the chat as it is now, delivered after the reply
+                time.sleep(2.5)
+                return route.fulfill(status=200, body=body, headers={'Content-Type': 'application/json'})
+            route.continue_()
+        page.route('**/api/v1/**', slow)
+        page.goto(handle.url + '/')
+        page.wait_for_selector('.sidebar .brand')
+        page.keyboard.press('Control+n')
+        page.wait_for_selector('.chat .topbar h1 >> text=New chat')
+        page.click('.composer .model-pill'); page.click('.picker-row[data-key="fake"]')
+        page.fill('.composer textarea', 'first'); page.keyboard.press('Enter')
+        page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
+        page.wait_for_selector('.composer [aria-label="Send"]')
+        armed['on'] = True
+        page.fill('.composer textarea', 'second'); page.keyboard.press('Enter')
+        page.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")   # the page refetches the chat
+        page.locator('.msg.assistant').nth(1).wait_for(timeout=20000)
+        page.wait_for_selector('.composer [aria-label="Send"]', timeout=20000)
+    finally:
+        browser.close(); pw.stop()

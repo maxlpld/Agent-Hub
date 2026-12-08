@@ -89,8 +89,11 @@ def test_status_events_notes_and_suggestions(served):
     handle, api, _fake = served
     seq = api.get('/api/v1/state')['seq']
     _edition(api)
-    types = [ev['type'] for ev in api.get(f'/api/v1/events?since={seq}&wait=0')['events']]
-    assert 'newspaper.progress' in types and 'newspaper.ready' in types
+    # the edition is saved as ready, then its page is written, then "newspaper.ready" goes out (slow on Windows)
+    def types():
+        return [ev['type'] for ev in api.get(f'/api/v1/events?since={seq}&wait=0')['events']]
+    api.wait(lambda: 'newspaper.ready' in types(), timeout=20)
+    assert 'newspaper.progress' in types()
     st = api.get('/api/v1/newspaper/status')
     assert st['running'] is False and 'renderer' in st
     assert api.call('PUT', '/api/v1/newspaper/notes', {'notes': 'Shorter approach sections.'})['notes'] == \
