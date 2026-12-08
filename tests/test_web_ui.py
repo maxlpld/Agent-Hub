@@ -42,7 +42,7 @@ def _browser():
     return pw, browser
 
 
-def _wait(page, api, selector, timeout=30000):
+def _wait(page, api, selector, timeout=30000, trace=None):
     """page.wait_for_selector that, on a timeout, says what the page and the engine showed (for CI-only failures)."""
     try:
         return page.wait_for_selector(selector, timeout=timeout)
@@ -58,7 +58,25 @@ def _wait(page, api, selector, timeout=30000):
         except Exception as inner:
             engine, shown, composer = repr(inner), '', ''
         raise AssertionError(f'{selector} did not show: {exc}\nengine: {engine}\nsend button: {composer}\n'
-                             f'page:\n{shown}') from None
+                             f'live events and page errors: {(trace or [])[-60:]}\npage:\n{shown}') from None
+
+
+def _trace(page):
+    """What the page received on its event stream (type, chat, seq, resync) and its errors, for _wait's report."""
+    import json as _json
+    seen = []
+    def frame(payload):
+        try:
+            data = _json.loads(payload)
+        except Exception:
+            return
+        for e in (data if isinstance(data, list) else data.get('events', [data])):
+            if isinstance(e, dict):
+                seen.append((e.get('type'), str(e.get('chat', ''))[:6], e.get('seq'), e.get('state') or e.get('resync')))
+    page.on('websocket', lambda ws: (seen.append(('ws open',)), ws.on('framereceived', frame),
+                                     ws.on('close', lambda _ws: seen.append(('ws closed',)))))
+    page.on('pageerror', lambda e: seen.append(('page error', str(e)[:200])))
+    return seen
 
 
 @pytest.fixture
@@ -83,36 +101,37 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        trace = _trace(page)
         page.goto(handle.url + '/')
-        _wait(page, api, '.sidebar .brand')
+        _wait(page, api, '.sidebar .brand', trace=trace)
         page.keyboard.press('Control+n')
-        _wait(page, api, '.composer textarea')
-        _wait(page, api, '.chat .topbar h1 >> text=New chat')      # the new chat is open (not still loading)
+        _wait(page, api, '.composer textarea', trace=trace)
+        _wait(page, api, '.chat .topbar h1 >> text=New chat', trace=trace)      # the new chat is open (not still loading)
         page.click('.composer .model-pill')                              # 0.5: the model picker is a pill + list
         page.click('.picker-row[data-key="fake"]')
         page.fill('.composer textarea', 'hello from the browser')
         page.keyboard.press('Enter')
-        _wait(page, api, '.msg.assistant .body >> text=Part 3 of the answer')
+        _wait(page, api, '.msg.assistant .body >> text=Part 3 of the answer', trace=trace)
         # the reply is finished (send button back): Enter during a running turn does nothing, by design
-        _wait(page, api, '.composer [aria-label="Send"]')
+        _wait(page, api, '.composer [aria-label="Send"]', trace=trace)
         page.fill('.composer textarea', 'now push it')
         page.keyboard.press('Enter')
-        _wait(page, api, '.approval-card')
+        _wait(page, api, '.approval-card', trace=trace)
         assert 'always asks' in page.inner_text('.approval-card')
         assert page.locator('.approval-card button:has-text("Always allow")').count() == 0   # outbound: no "always"
         page.click('.approval-card button:has-text("Allow")')
-        _wait(page, api, '.msg.assistant .body >> text=Pushed.')
+        _wait(page, api, '.msg.assistant .body >> text=Pushed.', trace=trace)
         page.keyboard.press('Control+2')
-        _wait(page, api, '.cal-body > *')
+        _wait(page, api, '.cal-body > *', trace=trace)
         page.keyboard.press('Control+3')
         page.fill('input[aria-label="Quick add"]', 'Buy sample holders today #lab')
         page.keyboard.press('Enter')
-        _wait(page, api, '.task >> text=Buy sample holders')
+        _wait(page, api, '.task >> text=Buy sample holders', trace=trace)
         page.keyboard.press('Control+,')
-        _wait(page, api, '.settings-nav')
+        _wait(page, api, '.settings-nav', trace=trace)
         page.click('.settings-nav >> text=Mode & server')                # 0.5: paired devices are in Mode & server
         page.click('text=Pair a device')
-        _wait(page, api, '.code-big')
+        _wait(page, api, '.code-big', trace=trace)
         assert not errors, errors
     finally:
         browser.close()
