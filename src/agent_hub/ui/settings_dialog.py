@@ -208,10 +208,9 @@ class SettingsDialog(SectionsMixin, QDialog):
             'voice': [('', self._voice)],
             'newspaper': [('', self._sec_newspaper)],
             # 0.10: themes and adding a device live in the web interface (the default window); here a pointer
-            'personalization': [('', lambda: self._note_label(
-                'The themes (Mona, Mona Night and the shared themes) are chosen in the web interface: '
-                'Settings › Interface › Web pages, then Settings › Personalisation.'))],
-            'devices': [('', lambda: self._note_label('Paired devices and pairing codes: Mode & server › Devices.'))],
+            'personalization': [('', lambda: self._note_label('Themes are chosen in the web pages, under '
+                                                              'Personalisation.'))],
+            'devices': [('', lambda: self._note_label('Your devices and pairing codes are under Mode & server.'))],
             'updates': [('', self._sec_updates)],
             'about': [('', self._sec_about), ('Diagnostics', self._diagnostics)],
             **host_built,

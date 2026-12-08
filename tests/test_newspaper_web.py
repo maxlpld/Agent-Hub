@@ -52,6 +52,7 @@ def test_sidebar_entry_opens_the_edition_and_feedback_works(served):
         item = page.locator('.nav-item[data-view="paper"]')
         assert item.count() == 1 and 'Daily Paper' in item.inner_text()
         assert item.locator('.icon svg').count() == 1                       # the line icon
+        item.locator('.unread-dot').wait_for(timeout=10000)                 # the counts arrive after the sidebar
         assert item.locator('.unread-dot').count() == 1                     # an unread edition: a dot
         item.click()
         page.wait_for_selector('.edition .masthead >> text=The Daily Paper')
