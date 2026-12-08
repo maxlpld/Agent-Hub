@@ -12,7 +12,7 @@ def main(argv=None) -> int:
         return engine_main(argv)
     if argv and argv[0] == 'install-desktop':
         return install_desktop(argv[1:])
-    parser = argparse.ArgumentParser(prog='agent-hub', description='Agent Hub — AI assistant')
+    parser = argparse.ArgumentParser(prog='agent-hub', description='Mona (Agent Hub) — AI assistant')
     parser.add_argument('--data', help='data folder (default: the per-user Agent Hub folder)')
     parser.add_argument('--version', action='store_true')
     parser.add_argument('--native', action='store_true', help='the native Qt interface')
@@ -28,12 +28,13 @@ def main(argv=None) -> int:
         os.environ['AGENT_HUB_DATA'] = args.data
     from PySide6.QtWidgets import QApplication, QMessageBox
     app = QApplication.instance() or QApplication([sys.argv[0], *qt_args])
-    app.setApplicationName('Agent Hub')
+    app.setApplicationName('Mona')
     app.setOrganizationName('SPM Studio')
     app.setDesktopFileName('agent-hub')
     from .host import current
     from . import settings as hubsettings
-    use_web, connect = choose_interface(hubsettings.load(current().data_dir()), args)
+    conf = remember_server(current().data_dir(), getattr(args, 'connect', None))
+    use_web, connect = choose_interface(conf, args)
     if use_web:
         from .shell import run_app
         return run_app(app, connect=connect)
@@ -87,6 +88,17 @@ def main(argv=None) -> int:
     return code
 
 
+def remember_server(root, address) -> dict:
+    """0.10: opened once with a server address (the installer does this): remember it, so the desktop icon opens
+    the same server next time instead of an empty engine on this computer. Returns the settings."""
+    from . import settings as hubsettings
+    conf = hubsettings.load(root)
+    address = str(address or '').strip().rstrip('/')
+    if address and (conf.get('mode') != 'remote' or conf.get('remote_url') != address):
+        conf = hubsettings.save(root, dict(conf, mode='remote', remote_url=address))
+    return conf
+
+
 def choose_interface(conf: dict, args) -> tuple[bool, str | None]:
     """(open the web interface?, server address to connect to). The web interface is the default. With "My server"
     chosen (mode remote and an address), the app always opens that server: the native interface only ever works on
@@ -124,7 +136,7 @@ def check_updates_later(hub):
     class Relay(QObject):
         found = Signal(str)
     relay = Relay(hub)
-    relay.found.connect(lambda version: hub.show_banner(f'Agent Hub {version} is available: Settings › Updates '
+    relay.found.connect(lambda version: hub.show_banner(f'Mona {version} is available: Settings › Updates '
                                                         'shows what is new and installs it.'))
     hub._update_relay = relay
 

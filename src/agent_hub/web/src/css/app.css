@@ -588,3 +588,32 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .notes-editor { flex: 1; min-height: 0; width: 100%; resize: none; font: inherit; line-height: 1.55; padding: 12px 14px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--input, var(--bg)); color: inherit; }
 @media (max-width: 760px) { .notes-page { padding: 8px; } }
+
+/* ---- Mona (0.10): wordmark, module icons, the thinking cat, usage meters, themes */
+.brand .mona-wordmark { display: inline-flex; height: 24px; color: var(--text); }
+.brand .mona-wordmark svg { height: 100%; width: auto; }
+.icon.mona-icon svg { width: 100%; height: 100%; }
+.nav-item .icon.mona-icon { width: 19px; height: 19px; }
+.mona-thinking { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; margin: 0 0 6px -2px; }
+.mona-thinking img { width: 34px; height: 34px; flex: none; }
+.empty .mona-mascot { width: 72px; height: 72px; opacity: .92; }
+:root[data-tone="dark"] .mona-thinking img, :root[data-tone="dark"] .empty .mona-mascot { filter: invert(1); }
+.mona-meter { display: inline-flex; width: 30px; height: 20px; color: var(--text); flex: none; }
+.mona-meter svg { width: 100%; height: 100%; }
+.mona-meter.unknown { opacity: .35; }
+.ring .mona-meter svg { width: 30px; height: 20px; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.theme-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 10px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; color: var(--text); }
+.theme-card:hover { border-color: var(--subtle); }
+.theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.theme-card small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.theme-swatch { position: relative; width: 100%; height: 64px; border: 1px solid; border-radius: 8px; overflow: hidden; margin-bottom: 4px; }
+.theme-swatch span { position: absolute; }
+.theme-swatch span:nth-child(1) { left: 0; top: 0; bottom: 0; width: 28%; }
+.theme-swatch span:nth-child(2) { left: 36%; right: 8%; top: 14px; height: 14px; border-radius: 7px; }
+.theme-swatch .dot { right: 10px; bottom: 10px; width: 16px; height: 16px; border-radius: 50%; }
+.theme-swatch .line { left: 36%; width: 34%; bottom: 14px; height: 4px; border-radius: 2px; opacity: .8; }
+:root[data-mona-theme^="mona"] .btn.primary { border-radius: 999px; }
+:root[data-mona-theme^="mona"] .btn { border-radius: 999px; }
+:root[data-mona-theme^="mona"] .composer { border-radius: 18px; }

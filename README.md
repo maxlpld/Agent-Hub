@@ -1,4 +1,8 @@
-# Agent Hub
+# Mona
+
+<img src="docs/mona-wordmark.svg" alt="Mona" height="56">
+
+Mona (technical name: Agent Hub) — your AI agents on your own engine, with a black cat as its mascot.
 
 Your AI agents on your own engine: Claude Code, Codex, Pi, cloud APIs and local models, with chats and projects,
 several agents at the same time, approval cards, economical brainstorming, skills, a git worktree per chat, voice

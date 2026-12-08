@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.10.0 — Mona
+
+Agent Hub is now **Mona**, with a black cat as its mascot and a quiet black-and-white look (the program, its
+commands and its data folder keep their technical names, so nothing has to be installed again).
+
+- **Pair once.** A device stays signed in. The desktop app remembers the server it was opened with, so the icon opens
+  your server next time instead of a new engine on the PC. Browsers and the iPhone home-screen app get their sign-in
+  back from a cookie of the site itself (HttpOnly, SameSite=Strict, about a year) when their storage was cleared, so
+  closing the app no longer asks for a code.
+- **Add a device from any device.** Settings › Devices (also under Mode & server) shows a QR code and a code from
+  the phone or a PC already connected, not only from the server; "New code" makes another one. Revoking a device
+  stays on the engine computer.
+- **Auto works again, and picks the strength.** Auto only chooses agents that are signed in (it chose Pi without an
+  account, which answered "No API key found"); when an agent still fails for lack of a sign-in, Auto gives the
+  request to the next one and skips it from then on. Like the Pi router's Fast and Smart tiers, Auto also matches
+  the model to the request: a faster, cheaper model for short requests (Claude Code: sonnet; Codex: low effort) and
+  the strongest for development tasks (Settings › Routing & usage › Model by request).
+- **Personalisation.** A new settings page with Mona, Mona Night and every SPM Studio theme (Clean Slate, Monolith,
+  Porcelain, The Grid, Apricot, Ember, Imperial, Rebel, Unibasel Light and Dark), and the Classic look from before.
+  The choice is kept in the settings: the same on every device and still chosen the next time. "Mona (automatic)",
+  the default, follows the system's light or dark mode.
+- **The Mona look.** New logo, wordmark and app icons; the sidebar uses the brand board's module icons; the cat
+  thinks (a small loop) while Mona prepares and writes a reply; usage is shown as the fish (Claude), the kibble bowl
+  (ChatGPT) and the yarn (every other cloud account), each emptying as its limit is used (or rings, as before:
+  Settings › Personalisation).
+- **A clean icon on the iPhone.** The home-screen icon is the white M on full-bleed black, with no transparent or
+  light margin, so iOS no longer draws a white border around it (remove the old bookmark and add it again).
+
 ## 0.9.3 — The research crew no longer holds up the next edition
 
 - After an edition is ready, the research crew practises on its own, so "Prepare an edition now" works at once

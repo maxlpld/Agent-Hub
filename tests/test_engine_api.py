@@ -129,8 +129,10 @@ def test_pairing_tokens_hash_only_and_revoke(hub, tmp_path):
     assert phone.token not in raw and hashlib.sha256(phone.token.encode()).hexdigest() in raw
     if os.name != 'nt':                       # POSIX modes; on Windows the user profile's ACL protects the folder
         assert oct((tmp_path / 'data' / 'engine' / 'devices.json').stat().st_mode)[-3:] == '600'
-    phone.post('/api/v1/devices/pairing', expect=403)          # only the engine computer pairs new devices
+    # 0.10 (asked for): any paired device can add another one; only the engine computer revokes
+    assert len(phone.post('/api/v1/devices/pairing')['code']) == 8
     device = phone.get('/api/v1/me')
+    phone.call('DELETE', f"/api/v1/devices/{device['id']}", expect=403)
     api.call('DELETE', f"/api/v1/devices/{device['id']}")
     phone.get('/api/v1/state', expect=401)
 

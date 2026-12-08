@@ -4,7 +4,7 @@
 1. ``web/src/js/icons.js`` is generated from ``agent_hub/ui/svg_icons.py`` (one icon set for the native and the
    web interface).
 2. ``web/src/`` is copied to ``web/dist/`` (shipped in the wheel), with the service worker's cache list and
-   version filled in from the file hashes, and PNG app icons rendered from ``resources/agent-hub.svg``.
+   version filled in from the file hashes, and PNG app icons rendered from ``resources/mona-logo-white.svg`` (full-bleed, 0.10).
 3. Checks: nothing is loaded from another host at runtime (no ``http(s)://`` in HTML/CSS/JS except the links
    in plain text and the product page), and no emoji in the interface.
 ``--check`` only verifies that icons.js is up to date (used by the tests).
@@ -59,15 +59,18 @@ def render_pngs(out: Path):
     except ImportError:
         return
     app = QGuiApplication.instance() or QGuiApplication(['build'])
-    svg = (PKG / 'resources' / 'agent-hub.svg').read_bytes()
+    # 0.10, Mona: the white M on a full-bleed black square. No transparent or light margin: iOS fills a transparent
+    # icon edge with white, which gave the home-screen bookmark a white border.
+    svg = (PKG / 'resources' / 'mona-logo-white.svg').read_bytes()
     renderer = QSvgRenderer(QByteArray(svg))
-    for size, name, pad in ((192, 'icon-192.png', 0.12), (512, 'icon-512.png', 0.12), (180, 'apple-touch-icon.png', 0.14),
-                            (512, 'icon-maskable-512.png', 0.22)):
-        img = QImage(size, size, QImage.Format.Format_ARGB32)
-        img.fill(QColor('#F7F5F0'))
+    for size, name, scale in ((192, 'icon-192.png', 0.62), (512, 'icon-512.png', 0.62),
+                              (180, 'apple-touch-icon.png', 0.62), (512, 'icon-maskable-512.png', 0.56)):
+        img = QImage(size, size, QImage.Format.Format_RGB32)
+        img.fill(QColor('#141414'))
         p = QPainter(img)
-        m = size * pad
-        renderer.render(p, QRectF(m, m, size - 2 * m, size - 2 * m))
+        w = size * scale
+        h = w * 225 / 275                     # the logo's proportions
+        renderer.render(p, QRectF((size - w) / 2, (size - h) / 2 + size * 2 / 128, w, h))
         p.end()
         img.save(str(out / 'img' / name))
     del app

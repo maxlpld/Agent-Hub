@@ -36,6 +36,10 @@ PAGES = [
      'intro': 'Dictate messages with your microphone, offline by default.'},
     {'key': 'newspaper', 'title': 'Daily Paper', 'icon': 'newspaper',
      'intro': 'A short daily newspaper of new papers chosen for you.'},
+    {'key': 'personalization', 'title': 'Personalisation', 'icon': 'palette',
+     'intro': 'Choose the theme and how usage is shown.'},
+    {'key': 'devices', 'title': 'Devices', 'icon': 'devices',
+     'intro': 'Your paired phones and computers; add another one here.'},
     {'key': 'updates', 'title': 'Updates', 'icon': 'download',
      'intro': 'Your Agent Hub version and new releases.'},
     {'key': 'about', 'title': 'About', 'icon': 'info',
@@ -69,6 +73,10 @@ def host_page_specs(host_pages) -> list[dict]:
 # key: (page, section, label, help). 'where' (5th, optional): 'toolbar' when it is changed from the main window.
 SETTINGS = {
     # ---- General
+    'theme_name': ('personalization', 'Theme', 'Theme', 'Mona, Mona Night or one of the SPM Studio themes; kept on '
+                   'every device.'),
+    'usage_icons': ('personalization', 'Usage', 'Usage icons', 'The fish, the kibble bowl and the yarn empty as a '
+                    'limit is used; or rings.'),
     'interface': ('general', 'Interface', 'Interface', 'Native window or web pages; applies the next time Agent Hub '
                                                        'starts.'),
     'standalone_theme': ('general', 'Interface', 'Theme', 'Light, dark or a theme file. Inside a host app, its theme '
@@ -103,6 +111,16 @@ SETTINGS = {
                         'Eco saves money, Balanced fits the task, Performance tries strong models first, Local never '
                         'uses the cloud.'),
     'preference': ('routing', 'Profiles', 'Agent order', 'The order Auto tries agents in for large tasks.'),
+    'auto_tiers': ('routing', 'Profiles', 'Model by request',
+                   'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
+    'fast_model_claude': ('routing', 'Profiles', 'Claude Code, short requests', 'A Claude Code model name such as '
+                          'sonnet or haiku; empty: its default.'),
+    'smart_model_claude': ('routing', 'Profiles', 'Claude Code, development', 'Such as opus; empty: its '
+                           'default.'),
+    'fast_effort_codex': ('routing', 'Profiles', 'Codex, short requests', 'low, medium or high; empty: its '
+                          'default.'),
+    'smart_effort_codex': ('routing', 'Profiles', 'Codex, development', 'low, medium or high; empty: '
+                           'its default.'),
     'local_for_small': ('routing', 'Profiles', 'Local for short questions',
                         'Use a local model for short questions when one is installed. Saves tokens.'),
     'limits': ('routing', 'At the same time', 'Requests at once',
