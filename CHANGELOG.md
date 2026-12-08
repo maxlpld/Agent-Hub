@@ -4,6 +4,8 @@
 
 - After an edition is ready, the research crew practises on its own, so "Prepare an edition now" works at once
   instead of answering "an edition is being prepared" while the crew's skills are written (seen on Windows).
+- The settings page no longer fails to open when a skill changes while it is loading (for example when the crew's
+  skills are rewritten right then).
 
 ## 0.9.2 — The research crew practises on the Daily Paper; Notes on every device; one pairing for every window
 
