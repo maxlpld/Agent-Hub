@@ -2,6 +2,7 @@
 a menu entry, app icons and a desktop shortcut in place; the release's Docker Compose file builds as published."""
 from __future__ import annotations
 
+import os
 import re
 import types
 from pathlib import Path
@@ -65,7 +66,9 @@ def test_install_desktop_entry_icons_and_shortcut(tmp_path, monkeypatch):
         png = home / f'.local/share/icons/hicolor/{size}x{size}/apps/agent-hub.png'
         assert png.is_file() and png.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n', size
     shortcut = home / 'Desktop/agent-hub.desktop'
-    assert shortcut.read_text(encoding='utf8') == text and shortcut.stat().st_mode & 0o111
+    assert shortcut.read_text(encoding='utf8') == text
+    if os.name != 'nt':                                  # Windows has no executable bit
+        assert shortcut.stat().st_mode & 0o111
     # without the shortcut
     shortcut.unlink()
     assert app.install_desktop(['--no-desktop-shortcut']) == 0

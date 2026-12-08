@@ -129,7 +129,9 @@ def test_web_update_button_for_remote_devices():
 @pytest.mark.parametrize('name', ['install.sh', 'install-desktop.sh'])
 def test_installers_are_valid_shell_and_shipped(name):
     path = ROOT / 'packaging' / name
-    assert subprocess.run(['bash', '-n', str(path)]).returncode == 0
+    text = path.read_text(encoding='utf8').replace('\r\n', '\n')       # fed on stdin: works with any bash
+    done = subprocess.run(['bash', '-n'], input=text, text=True, capture_output=True)
+    assert done.returncode == 0, done.stderr
     assert '@VERSION@' in path.read_text(encoding='utf8')
     assert name in (ROOT / 'tools' / 'build_dist.py').read_text(encoding='utf8')
     assert f'dist/{name}' in (ROOT / '.github' / 'workflows' / 'release.yml').read_text(encoding='utf8')
