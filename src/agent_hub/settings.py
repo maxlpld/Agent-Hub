@@ -83,7 +83,7 @@ DEFAULTS = {
     'usage_auto_refresh': True,            # at start, refresh rings older than 3 h (one tiny Claude request)
     # ---- 0.4: one engine for every client (app window, SPM Studio panel, browser, iPhone)
     'mode': '',                            # '' (first run not done) · direct · local · remote
-    'interface': 'native',                 # native (Qt widgets) · web (the engine's web interface)
+    'interface': 'web',                    # web (the engine's web interface, the default) · native (Qt widgets)
     'first_run_done': False,
     'keep_running': False,                 # local background service: runs continue after the window closes
     'remote_url': '',                      # mode 3: address of the Agent Hub server (https://….ts.net)
@@ -159,7 +159,7 @@ def load(root: Path) -> dict:
     if out['mode'] not in ('', 'direct', 'local', 'remote'):
         out['mode'] = ''
     if out['interface'] not in ('native', 'web'):
-        out['interface'] = 'native'
+        out['interface'] = 'web'
     out['server_port'] = max(1024, min(65535, out['server_port']))
     out['serve_hosts'] = [str(h).strip().lower() for h in out['serve_hosts'] if str(h).strip()][:20]
     out['mcp_servers'] = [m for m in out['mcp_servers'] if isinstance(m, dict) and m.get('name')][:50]

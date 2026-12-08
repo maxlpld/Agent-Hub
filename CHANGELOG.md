@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.1 — The app opens your server, a real app icon, and a Docker file that builds
+
+- **The app opens the web interface by default** — the same pages as in the browser, with everything in them. With
+  Settings › Mode & server set to **My server**, the app always opens your server (and asks for a pairing code the
+  first time), whatever interface was chosen before: the native interface only ever worked on this computer. Choosing
+  My server in the native settings now offers to open the server at once. The native interface stays available
+  (`agent-hub --native`, or Settings › General › Interface).
+- **A real app on the desktop.** A new app icon (a hub linking agents, on the Agent Hub orange), installed in every
+  size the desktop asks for, and `agent-hub install-desktop` now also puts a shortcut on the desktop
+  (`--no-desktop-shortcut` skips it). The iPhone home-screen icon uses the same picture.
+- **Docker Compose builds as published.** The release's `docker-compose.yml` used Compose variables that Compose
+  filled in from the server's shell (an empty version, so the download failed) and saved the wheel under a name pip
+  refuses. Both are fixed and tested. Updating with Docker is now documented as it works: download the new
+  `docker-compose.yml`, then `docker compose up -d --build` (a `compose.override.yaml` next to it is kept).
+- The server guide signs in to Codex with `codex login --device-auth`, which works on a server without a browser.
+
 ## 0.9.0 — The Daily Paper: a short newspaper of new papers chosen for you, every morning
 
 - **The Daily Paper.** Every day at the time you set (03:00 by default, the server's local time), the engine prepares
