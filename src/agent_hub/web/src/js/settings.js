@@ -267,15 +267,23 @@ export class SettingsView {
     const status = h('p', { class: 'muted', role: 'status' }, 'Not checked yet.');
     const notes = h('div', { class: 'release-notes' });
     const local = this.state.device && this.state.device.kind === 'local';
-    const install = button('Download and install', { kind: 'primary', icon: 'download', disabled: true, onclick: async () => {
+    const remote = !local && !hosted;              // a phone or a PC connected to a server: the server is updated
+    const install = button(remote ? 'Update the server' : 'Update now', { kind: 'primary', icon: 'download', disabled: true, onclick: async () => {
       install.disabled = true;
       status.textContent = 'Downloading and checking the SHA-256 checksum…';
       try {
         const r = await api.post('/api/v1/updates/install', hosted ? { hosted: true, needs: hosted.needs } : {});
-        status.textContent = !r.ok ? 'Not installed: ' + r.error : hosted
-          ? `Installed Agent Hub ${r.version} (checksum, wheel and files verified) in your user folder. ${host.host} uses it from its next start.`
-          : `Installed Agent Hub ${r.version} (checksum verified). Restart Agent Hub to use it.`;
-        if (!r.ok) install.disabled = false;
+        if (!r.ok) { status.textContent = 'Not installed: ' + r.error; install.disabled = false; return; }
+        if (hosted) {
+          status.textContent = `Installed Agent Hub ${r.version} (checksum, wheel and files verified) in your user folder. ${host.host} uses it from its next start.`;
+        } else if (r.restarting) {
+          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Agent Hub restarts now; this page reloads by itself when it is back.`;
+        } else if (bridge()) {
+          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Restarting the app…`;
+          setTimeout(() => call('restartApp').catch(() => { status.textContent = `Installed Agent Hub ${r.version}. Close and open the app to use it.`; }), 800);
+        } else {
+          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Restart Agent Hub to use it.`;
+        }
       } catch (e) { status.textContent = 'Not installed: ' + e.message; install.disabled = false; }
     } });
     const check = async () => {
@@ -284,7 +292,7 @@ export class SettingsView {
         const r = await api.get('/api/v1/updates/check');
         if (r.error) { status.textContent = r.error; return; }
         status.textContent = r.newer ? `Agent Hub ${r.version} is available (you have ${r.current}).` : `You have the latest version (${r.current}).`;
-        install.disabled = !(r.newer && (local || hosted) && r.wheel);
+        install.disabled = !(r.newer && r.wheel);
         put(notes, r.notes ? h('div', { class: 'section' }, h('h3', {}, `What's new in ${r.version}`), h('pre', { class: 'notes-text' }, r.notes)) : null);
       } catch (e) { status.textContent = e.message; }
     };
@@ -298,11 +306,11 @@ export class SettingsView {
     p.append(h('div', { class: 'section' }, h('p', {}, h('strong', {}, `Agent Hub ${hosted ? hosted.active : hello.version || ''}`), source ? ' — ' + source : ''),
       hosted ? h('p', { class: 'muted small-text' }, `Comes with ${host.host} ${hosted.host_version || ''}: Agent Hub ${hosted.bundled}. Agent Hub can also be updated on its own; ${host.host} then uses the newest version that fits it.`) : null,
       hosted && hosted.note ? h('p', { class: 'warn-text small-text' }, hosted.note) : null,
-      h('div', { class: 'row' }, button(hosted ? 'Check for Agent Hub updates' : 'Check now', { icon: 'refresh', onclick: check }), local || hosted ? install : null),
+      h('div', { class: 'row' }, button(hosted ? 'Check for Agent Hub updates' : 'Check now', { icon: 'refresh', onclick: check }), install),
       back,
       toggle('Check at start', this.conf.update_check_at_start !== false, (v) => this.save({ update_check_at_start: v }),
         'Look for a new release once when the app opens.'),
-      status, local || hosted ? null : h('p', { class: 'muted small-text' }, 'Installing happens on the engine computer.')), notes, hostButton);
+      status, remote ? h('p', { class: 'muted small-text' }, 'The update is installed on your server, whichever device you press it on; nothing to type there.') : null), notes, hostButton);
   }
 
   // one of the host app's own pages (its widgets are Qt: they open in their own window)

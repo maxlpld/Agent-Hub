@@ -1,6 +1,6 @@
 name: Release
 # Public repository: push a tag vX.Y.Z (after local CI passed on that commit) and this workflow tests, builds the
-# wheel with the web interface, install.sh, docker-compose.yml, the pin file and SHA256SUMS.txt, and publishes.
+# wheel with the web interface, install.sh, install-desktop.sh, docker-compose.yml, the pin file and SHA256SUMS.txt, and publishes.
 on:
   push:
     tags: ['v*']
@@ -59,8 +59,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/docker-compose.yml dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/install-desktop.sh dist/docker-compose.yml dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/docker-compose.yml dist/SHA256SUMS.txt \
+            gh release create "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/install-desktop.sh dist/docker-compose.yml dist/SHA256SUMS.txt \
               --verify-tag --title "Agent Hub $TAG" --notes-file notes.md
           fi

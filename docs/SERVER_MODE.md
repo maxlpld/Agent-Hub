@@ -32,6 +32,18 @@ A free Tailscale account, with Tailscale installed on the server, your PC and yo
 
 ### 2. Install
 
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+
+```sh
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+# or in Docker:
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
+
+Prefer to do it step by step? Read the installer first:
+
 Download the installer from the latest release, read it, then run it. It creates a user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1.
 
 ```sh
@@ -44,7 +56,7 @@ Or with Docker Compose (the engine is published on 127.0.0.1 only):
 
 ```sh
 curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
-docker compose up -d
+docker compose up -d --build
 ```
 
 ### 3. Sign in to Claude Code, Codex and Pi on the server
@@ -54,7 +66,7 @@ The agents use their own sign-in, on the machine where they run. Sign in once as
 ```sh
 sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent
 sudo -iu agenthub claude          # then /login
-sudo -iu agenthub codex login
+sudo -iu agenthub codex login --device-auth
 sudo -iu agenthub pi              # then /login
 ```
 
@@ -90,8 +102,9 @@ iPhone: with the Tailscale app connected, scan the QR code (or open the address 
 
 ```sh
 sudo bash install.sh --update
-# or, with Docker:
-docker compose pull && docker compose up -d
+# or, with Docker (in the folder of docker-compose.yml):
+curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
+docker compose up -d --build
 ```
 
 ### 8. Backups
@@ -114,6 +127,18 @@ A small Linux VPS (2 GB of memory is enough; more for many parallel agents) with
 
 ### 2. Install
 
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+
+```sh
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+# or in Docker:
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
+
+Prefer to do it step by step? Read the installer first:
+
 Same installer as on a home server (it creates the user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1):
 
 ```sh
@@ -126,7 +151,7 @@ Or Docker Compose:
 
 ```sh
 curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
-docker compose up -d
+docker compose up -d --build
 ```
 
 ### 3. Sign in to Claude Code, Codex and Pi on the server
@@ -134,7 +159,7 @@ docker compose up -d
 ```sh
 sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent
 sudo -iu agenthub claude          # then /login
-sudo -iu agenthub codex login
+sudo -iu agenthub codex login --device-auth
 sudo -iu agenthub pi              # then /login
 ```
 
@@ -174,7 +199,8 @@ PC: Settings › Mode & server › My server, then Connect. iPhone: scan the cod
 
 ```sh
 sudo bash install.sh --update
-# or: docker compose pull && docker compose up -d
+# or, with Docker: download the new docker-compose.yml, then
+docker compose up -d --build
 ```
 
 ### 8. Backups

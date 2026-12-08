@@ -1168,7 +1168,7 @@ class SettingsDialog(SectionsMixin, QDialog):
                     QMessageBox.warning(self, 'Settings', f'{_title}: {exc}')
         c['monitor'] = self.mon.isChecked()
         c['monitor_interval_ms'] = self.mon_ms.value()
-        c['interface'] = self.interface_combo.currentData() or 'native'
+        c['interface'] = self.interface_combo.currentData() or 'web'
         c['keep_running'] = self.keep_running.isChecked()
         for key, box in self.push_boxes.items():
             c[key] = box.isChecked()

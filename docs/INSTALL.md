@@ -6,34 +6,62 @@ installation, their sign-ins, or `~/.pi`.
 Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web interface), `install.sh`,
 `docker-compose.yml`, `agent_hub.pin.json` (for hosts that vendor it) and `SHA256SUMS.txt`.
 
+## One command
+
+```bash
+# PC (Linux, macOS)
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install-desktop.sh | bash
+# with your server opened directly:  ... | bash -s -- --server https://<server>.<tailnet>.ts.net
+# Server (Linux with systemd)
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+# Server in Docker (folder /srv/agent-hub, memory and CPU limits from the computer's size)
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+The desktop installer puts Agent Hub in `~/.local/share/agent-hub-app` with its icon in the applications menu
+and on the desktop, then opens it; the first start asks how to work (your server, cloud AI accounts, local models).
+The server installer also installs Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready and
+prints a pairing code. Both download the release's wheel and check it against `SHA256SUMS.txt`. Prefer to read
+them first: download them with `curl -fsSLO`, read, then run with `bash`.
+
+iPhone and iPad: open the server's address in Safari, then Share › Add to Home Screen; Agent Hub opens full screen
+with its icon.
+
 ## Desktop (Linux, macOS, Windows)
 
 With [pipx](https://pipx.pypa.io) (one command, its own environment):
 
 ```bash
-pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.5.0/agent_hub-0.5.0-py3-none-any.whl
-agent-hub install-desktop          # Linux: applications-menu entry and icon
+pipx install "agent-hub[all] @ https://github.com/maxlpld/Agent-Hub/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
+agent-hub install-desktop          # Linux: applications-menu entry, app icon and a desktop shortcut
 agent-hub                          # first start: choose the mode, sign in, add models
 ```
 
-Without pipx:
+Without pipx (Linux; Ubuntu also needs `sudo apt install python3-venv libxcb-cursor0`):
 
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
-~/.local/share/agent-hub-venv/bin/pip install "./agent_hub-0.5.0-py3-none-any.whl[all]"
-~/.local/share/agent-hub-venv/bin/agent-hub
+~/.local/share/agent-hub-venv/bin/pip install \
+  "agent-hub[all] @ https://github.com/maxlpld/Agent-Hub/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
+mkdir -p ~/.local/bin && ln -sf ~/.local/share/agent-hub-venv/bin/agent-hub ~/.local/bin/agent-hub
+agent-hub install-desktop          # --no-desktop-shortcut: menu entry and icon only
 ```
 
 Windows (PowerShell):
 
 ```powershell
 py -3 -m venv "$env:LOCALAPPDATA\agent-hub-venv"
-& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.5.0-py3-none-any.whl[all]"
+& "$env:LOCALAPPDATA\agent-hub-venv\Scripts\pip.exe" install ".\agent_hub-0.9.1-py3-none-any.whl[all]"
 & "$env:LOCALAPPDATA\agent-hub-venv\Scripts\agent-hub.exe"
 ```
 
-`[all]` adds offline voice (vosk, numpy), the OS keyring and psutil. `agent-hub --web` opens the web interface
-in the app window, `agent-hub --native` the native one (Settings › General › Interface chooses the default).
+`[all]` adds offline voice (vosk, numpy), the OS keyring and psutil.
+
+**Which window opens.** The app opens the web interface (the same pages as in a browser) by default. When
+Settings › Mode & server is set to **My server**, it always opens your server, and asks for a pairing code the first
+time. `agent-hub --connect https://<server>.<tailnet>.ts.net` opens a server given by hand, and
+`agent-hub --native` the older native interface, which works only on this computer (Settings › General › Interface
+makes it the default again).
 
 ### Keep running after the window closes
 
@@ -51,13 +79,21 @@ less install.sh
 sudo bash install.sh               # user "agenthub", /opt/agent-hub, systemd service on 127.0.0.1:8765
 ```
 
-or Docker Compose: `docker compose up -d` with the release's `docker-compose.yml` (published on 127.0.0.1 only).
+or Docker Compose: `docker compose up -d --build` with the release's `docker-compose.yml` (published on 127.0.0.1
+only).
 
 ## Update
 
+Settings › Updates › Update now (on the engine computer) or Update the server (on a phone or a PC connected to
+a server): the release is downloaded, checked against `SHA256SUMS.txt` and installed where the engine runs, then
+Agent Hub restarts and the page reloads. Nothing is installed while agents are working. In Docker the update goes
+to the container's volume and a newer image always wins; a server installed by an older `install.sh` (whose
+environment belongs to root) needs `sudo bash install.sh --update` once. By hand:
+
 * pipx: `pipx install --force <new wheel URL>`; venv: `pip install --force-reinstall "<new wheel>[all]"`.
-* Server: `sudo bash install.sh --update`, or `docker compose pull && docker compose up -d` (rebuilds with the
-  version in the compose file).
+* Server: `sudo bash install.sh --update`, or with Docker: download the new release's `docker-compose.yml` into
+  the same folder and run `docker compose up -d --build` (the image is built on the server with the version written
+  in that file, so `docker compose pull` has nothing to fetch). A `compose.override.yaml` next to it is kept.
 
 Data (chats, projects, settings, skills) is kept: it lives in the data folder, not in the environment.
 

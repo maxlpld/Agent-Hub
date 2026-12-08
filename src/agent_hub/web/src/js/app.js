@@ -181,6 +181,11 @@ function layout() {
 export function menuButton() {
   return button('Menu', { icon: 'menu', iconOnly: true, kind: 'ghost only-phone menu-toggle', onclick: (e) => {
     e.stopPropagation();
+    // 0.9.1: on a wide window this button only shows while the sidebar is hidden, and brings it back
+    if (els.app.classList.contains('no-sidebar')) {          // the side panel was closed: this button brings it back
+      toggleSidebar();
+      if (!window.matchMedia('(max-width: 760px)').matches) return;
+    }
     els.app.classList.add('drawer');
     const first = els.sidebar.querySelector('.nav-item');
     if (first) first.focus();
@@ -357,7 +362,15 @@ function onStatus(s) {
   put(els.conn, icon(s.connected ? 'check' : 'wifi-off'),
     h('span', {}, s.connected ? (state.hello && state.device && state.device.kind !== 'local' ? 'Connected to the server' : 'Connected')
       : 'Reconnecting…'));
-  if (s.resync) { scheduleReload(); }
+  if (s.resync) { reloadIfUpdated(); scheduleReload(); }
+}
+
+// 0.9.1: after an update the engine restarts; when it comes back with another version, load the new pages
+async function reloadIfUpdated() {
+  try {
+    const hello = await api.get('/api/v1/hello');
+    if (state.hello && hello.version && state.hello.version && hello.version !== state.hello.version) location.reload();
+  } catch {}
 }
 
 function scheduleReload(ms = 150) {

@@ -1166,11 +1166,36 @@ class HubWidget(QWidget):
 
     def open_settings(self, page: str = ''):
         from .settings_dialog import SettingsDialog
+        before = (self.core.conf.get('mode'), self.core.conf.get('remote_url'))
         dialog = SettingsDialog(self.core, self)
         if page:
             dialog.select(page)
         dialog.exec()
         self.apply_theme()
+        self.offer_server_switch(before)
+
+    def offer_server_switch(self, before):
+        """"My server" was just chosen in the standalone app: this window works only on this computer, so offer to
+        open the server's interface now (a host such as SPM Studio decides this itself)."""
+        from ..host import current
+        conf = self.core.conf
+        url = str(conf.get('remote_url') or '').strip()
+        if current().name != 'standalone' or conf.get('mode') != 'remote' or not url or \
+                (conf.get('mode'), conf.get('remote_url')) == before:
+            return
+        answer = QMessageBox.question(
+            self, 'Agent Hub', f'Open Agent Hub on your server now?\n\n{url}\n\nThis window only works on this '
+            'computer. The server opens in a new window and asks for a pairing code the first time.')
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self._start_detached(['-m', 'agent_hub', '--connect', url]):
+            QApplication.instance().quit()
+
+    @staticmethod
+    def _start_detached(args) -> bool:
+        import sys
+        from PySide6.QtCore import QProcess
+        return bool(QProcess.startDetached(sys.executable, list(args)))
 
     def open_organizer(self, which: str, ident: str = ''):
         """Calendar, to-do or e-mail window (one each, shared with the host); 'paper': the Daily Paper window."""

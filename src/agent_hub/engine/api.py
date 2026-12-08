@@ -95,7 +95,7 @@ class Api(NewspaperRoutes):
         r('GET', '/api/v1/accounts', self.accounts)
         r('POST', '/api/v1/accounts/refresh', self.refresh_accounts)
         r('GET', '/api/v1/updates/check', self.updates_check)
-        r('POST', '/api/v1/updates/install', self.updates_install, local=True)
+        r('POST', '/api/v1/updates/install', self.updates_install)    # 0.9.1: any paired device; runs on the engine
         r('POST', '/api/v1/engine/handoff', self.engine_handoff, local=True)
         r('PUT', '/api/v1/settings', self.put_settings)
         r('GET', '/api/v1/providers', self.providers)
@@ -726,6 +726,8 @@ class Api(NewspaperRoutes):
         if release.get('error') or not release.get('newer'):
             return {'ok': False, 'error': release.get('error') or 'Already up to date.', 'version': release.get('version')}
         if q.get('hosted'):                       # inside a host app: into the user versions folder
+            if (q.device or {}).get('kind') != 'local':
+                raise PermissionError('a host app updates its own copy from this computer')
             from ..host import CONTRACT
             needs = tuple(int(x) for x in (q.get('needs') or CONTRACT)[:2])
             try:
@@ -733,12 +735,8 @@ class Api(NewspaperRoutes):
             except Exception as exc:
                 return {'ok': False, 'error': str(exc), 'version': release['version']}
             return {'ok': True, 'error': '', 'version': info['version'], 'hosted': True}
-        try:
-            wheel = updates.download(release, self.engine.root / 'updates')
-        except Exception as exc:
-            return {'ok': False, 'error': str(exc), 'version': release['version']}
-        ok, log = updates.install(wheel)
-        return {'ok': ok, 'error': '' if ok else log[-600:], 'version': release['version']}
+        from . import selfupdate
+        return selfupdate.apply(self.engine, release, self.engine.root / 'updates')
 
     def badges(self, q):
         """Sidebar badges: events left today, tasks due today or overdue, unread mail and drafts waiting."""

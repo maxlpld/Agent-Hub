@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.9.1 — One-command install, one Update button everywhere, the app opens your server, a real app icon
+
+- **One command to install.** On a PC: `curl -fsSL …/install-desktop.sh | bash` installs the app for your user with
+  its icon in the applications menu and on the desktop, then opens it; the first start asks how to work (your
+  server, cloud AI accounts, local models). On a server: `curl -fsSL …/install.sh | sudo bash` installs what is
+  missing, the service, Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready (never over
+  something already on port 443) and prints a pairing code; `--docker` does the same in Docker, with memory and CPU
+  limits sized to the computer and a free local port. Both check the wheel against `SHA256SUMS.txt`.
+- **One Update button, wherever the engine runs.** Settings › Updates installs the new release on the computer that
+  runs the engine, whichever device you press it on: on the iPhone or a PC connected to your server it reads
+  "Update the server", and nothing has to be typed on the server. In Docker the update goes to the container's
+  volume and the container restarts into it (a newer image always wins); a server service updates its own
+  environment and restarts; the desktop app installs and restarts itself. The page reloads by itself when the new
+  version answers. Nothing is installed while agents are working, and only the checksum-verified official wheel.
+- **The side panel always comes back.** Hiding it in the browser left an empty page with no way back: the page sat in
+  the hidden panel's empty column. The page now uses the whole width and the menu button brings the panel back.
+
+- **The app opens the web interface by default** — the same pages as in the browser, with everything in them. With
+  Settings › Mode & server set to **My server**, the app always opens your server (and asks for a pairing code the
+  first time), whatever interface was chosen before: the native interface only ever worked on this computer. Choosing
+  My server in the native settings now offers to open the server at once. The native interface stays available
+  (`agent-hub --native`, or Settings › General › Interface).
+- **A real app on the desktop.** A new app icon (a hub linking agents, on the Agent Hub orange), installed in every
+  size the desktop asks for, and `agent-hub install-desktop` now also puts a shortcut on the desktop
+  (`--no-desktop-shortcut` skips it). The iPhone home-screen icon uses the same picture.
+- **Docker Compose builds as published.** The release's `docker-compose.yml` used Compose variables that Compose
+  filled in from the server's shell (an empty version, so the download failed) and saved the wheel under a name pip
+  refuses. Both are fixed and tested. Updating with Docker is now documented as it works: download the new
+  `docker-compose.yml`, then `docker compose up -d --build` (a `compose.override.yaml` next to it is kept).
+- The server guide signs in to Codex with `codex login --device-auth`, which works on a server without a browser.
+
 ## 0.9.0 — The Daily Paper: a short newspaper of new papers chosen for you, every morning
 
 - **The Daily Paper.** Every day at the time you set (03:00 by default, the server's local time), the engine prepares

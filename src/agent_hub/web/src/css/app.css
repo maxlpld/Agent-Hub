@@ -87,6 +87,8 @@ textarea { resize: vertical; }
 #app { display: grid; grid-template-columns: 280px 1fr; height: 100dvh; }
 #app.no-sidebar { grid-template-columns: 0 1fr; }
 #app.no-sidebar .sidebar { display: none; }
+#app.no-sidebar .menu-toggle { display: inline-flex; }        /* the way back when the sidebar is hidden */
+#app.no-sidebar > main { grid-column: 1 / -1; }                   /* the page uses the whole width (it sat in the empty column) */
 .sidebar { background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column;
   min-width: 0; overflow: hidden; padding-top: env(safe-area-inset-top); }
 .side-top { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; }
