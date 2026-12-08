@@ -48,7 +48,7 @@ explanation, Great pick, Not my field), a comment box and a **Star** (keeps the 
 
 1. Install and pair the server as in [SERVER_MODE.md](SERVER_MODE.md).
 2. For printing and PDF extraction on the server: `pip install "agent-hub[newspaper]"` (PyMuPDF, WeasyPrint, pypdf).
-   Without it, Agent Hub uses Playwright's headless Chromium for the print PDF when it is installed, and pypdf for
+   Without it, Mona uses Playwright's headless Chromium for the print PDF when it is installed, and pypdf for
    reading PDFs; Settings › Daily Paper › Printing says which renderer it found.
 3. In the app (any device): **Settings › Daily Paper**.
    * *Interests*: your current focus in your own words, keywords, other interests with weights, seed papers (DOIs
@@ -87,7 +87,7 @@ Your interests, your contact e-mail, your proxy and your printer are settings in
 * Comments are kept as you wrote them. Once a week (or after 10 new comments) one small request condenses them into
   the **writing notes** (300 words at most), which you can read, edit or regenerate in Settings › Daily Paper ›
   Writing notes. They go into the cached part of every writing request.
-* Optional (off by default): Agent Hub can suggest new keywords from recent chats of projects you choose. Each
+* Optional (off by default): Mona can suggest new keywords from recent chats of projects you choose. Each
   suggestion is a card you accept or reject; nothing changes without your click.
 * When you change your focus, the previous focus fades out slowly (half its weight after 30 days, a setting)
   instead of vanishing.
@@ -143,7 +143,7 @@ Settings › Daily Paper › Library access (off by default):
 ## Printing
 
 Settings › Daily Paper › Printing: print time (05:00 by default), printer, copies, two-sided, paper size (A4 or
-Letter) and a **page limit** (2 by default). To fit the limit Agent Hub uses the short versions, then smaller figures,
+Letter) and a **page limit** (2 by default). To fit the limit Mona uses the short versions, then smaller figures,
 then leaves out the glossary, then the exploration article, then the background article — rendering and counting the
 pages after each step. Body text never goes below 10 pt.
 
@@ -152,7 +152,7 @@ Where it prints:
 * **On the server**: when the server can reach your printer through CUPS (for example a network printer at home),
   the engine prints with `lp` itself. Printers are listed with `lpstat` (Windows: the system's printer list).
 * **On a paired desktop**: in server mode the printer is often at home, not next to the server. The engine prepares
-  the PDF and, at the print time, the Agent Hub app running on your PC receives the edition and prints it on its own
+  the PDF and, at the print time, the Mona app running on your PC receives the edition and prints it on its own
   printer. If no desktop is online, it prints when one comes online later that day, or skips the day (a setting).
 
 Scheduled printing is a local action you set up once in the settings; it sends nothing away on your behalf, so it does

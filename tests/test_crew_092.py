@@ -226,7 +226,7 @@ def test_web_has_notes_page_crew_settings_and_shared_pairing():
     assert "item('notes', 'Notes', 'notes'" in app and "'notes'" in app and 'rememberToken' in app
     assert 'np_crew' in (js / 'settings.js').read_text(encoding='utf8')
     notes = (js / 'notes.js').read_text(encoding='utf8')
-    assert 'base: this.version' in notes and '409' in notes
+    assert 'base: this.current.version' in notes and '409' in notes          # 0.11: several notes, same safety
     from agent_hub import settings_layout
     assert 'crew_enabled' in settings_layout.NEWSPAPER_SETTINGS
 
@@ -255,17 +255,22 @@ def test_notes_page_in_the_browser(tmp_path, monkeypatch):
         page = browser.new_page(viewport={'width': 390, 'height': 760})               # a phone
         page.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
         page.goto(handle.url + '/#/notes')
-        page.wait_for_selector('.notes-editor')
-        page.fill('.notes-editor', 'Idea for the article: compare the two samples.')
-        api.wait(lambda: api.get('/api/v1/todo/notes')['notes'].startswith('Idea for the article'), timeout=10)
+        page.wait_for_selector('.notes-side')
+        page.locator('.notes-side-head button').click()                                # New
+        page.wait_for_selector('.note-body')
+        page.fill('.note-title', 'Article idea')
+        page.fill('.note-body', 'Idea for the article: compare the two samples.')
+        api.wait(lambda: any(n['title'] == 'Article idea' and 'compare the two samples' in n.get('preview', '')
+                             for n in api.get('/api/v1/notes')['notes']), timeout=10)
+        note = next(n for n in api.get('/api/v1/notes')['notes'] if n['title'] == 'Article idea')
         # another device saves: the page shows it (nothing typed here meanwhile)
-        cur = api.get('/api/v1/todo/notes')
-        api.call('PUT', '/api/v1/todo/notes', {'notes': 'Changed on the PC.', 'base': cur['version']})
+        cur = api.get(f"/api/v1/notes/{note['id']}")
+        api.call('PUT', f"/api/v1/notes/{note['id']}", {'body': 'Changed on the PC.', 'base': cur['version']})
         import time
         end = time.time() + 10
-        while page.input_value('.notes-editor') != 'Changed on the PC.' and time.time() < end:
+        while page.input_value('.note-body') != 'Changed on the PC.' and time.time() < end:
             page.wait_for_timeout(100)
-        assert page.input_value('.notes-editor') == 'Changed on the PC.'
+        assert page.input_value('.note-body') == 'Changed on the PC.'
     finally:
         browser.close()
         pw.stop()

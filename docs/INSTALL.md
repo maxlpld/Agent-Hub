@@ -1,6 +1,6 @@
 # Install, update, uninstall, rollback
 
-Agent Hub installs into its **own environment**. It never touches an existing Pi, Ollama, Claude Code or Codex
+Mona installs into its **own environment**. It never touches an existing Pi, Ollama, Claude Code or Codex
 installation, their sign-ins, or `~/.pi`.
 
 Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web interface), `install.sh`,
@@ -18,13 +18,13 @@ curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install
 curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
 ```
 
-The desktop installer puts Agent Hub in `~/.local/share/agent-hub-app` with its icon in the applications menu
+The desktop installer puts Mona in `~/.local/share/agent-hub-app` with its icon in the applications menu
 and on the desktop, then opens it; the first start asks how to work (your server, cloud AI accounts, local models).
 The server installer also installs Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready and
 prints a pairing code. Both download the release's wheel and check it against `SHA256SUMS.txt`. Prefer to read
 them first: download them with `curl -fsSLO`, read, then run with `bash`.
 
-iPhone and iPad: open the server's address in Safari, then Share › Add to Home Screen; Agent Hub opens full screen
+iPhone and iPad: open the server's address in Safari, then Share › Add to Home Screen; Mona opens full screen
 with its icon.
 
 ## Desktop (Linux, macOS, Windows)
@@ -86,7 +86,7 @@ only).
 
 Settings › Updates › Update now (on the engine computer) or Update the server (on a phone or a PC connected to
 a server): the release is downloaded, checked against `SHA256SUMS.txt` and installed where the engine runs, then
-Agent Hub restarts and the page reloads. Nothing is installed while agents are working. In Docker the update goes
+Mona restarts and the page reloads. Nothing is installed while agents are working. In Docker the update goes
 to the container's volume and a newer image always wins; a server installed by an older `install.sh` (whose
 environment belongs to root) needs `sudo bash install.sh --update` once. By hand:
 
@@ -112,7 +112,7 @@ Server: `sudo systemctl disable --now agent-hub && sudo rm /etc/systemd/system/a
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Chats, projects, settings, skills, engine state | `~/.local/share/agent-hub` | `~/Library/Application Support/Agent Hub` | `%APPDATA%\Agent Hub` |
+| Chats, projects, settings, skills, engine state | `~/.local/share/agent-hub` | `~/Library/Application Support/Agent Hub` | `%APPDATA%\Mona` |
 | Secrets | system keyring (`spm-studio-ai`, `agent-hub`) — on a server without keyring: `hub/engine/vault.enc` + `vault.key` (owner only) | Keychain | Credential Manager |
 
 `AGENT_HUB_DATA=/path agent-hub` (or `--data /path`) uses another folder (portable install, tests).

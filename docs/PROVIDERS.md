@@ -14,7 +14,7 @@
 
 Notes:
 
-* A **website subscription is not an API**. Agent Hub uses only supported interfaces: the official CLIs (Claude
+* A **website subscription is not an API**. Mona uses only supported interfaces: the official CLIs (Claude
   Code, Codex), Pi's own provider sign-ins, API keys and local servers. It never reads browser cookies or private
   website endpoints, and it cannot see website conversations, projects or memory.
 * **Subscription quotas** (five-hour / weekly windows, remaining usage, reset times) are not exposed to these

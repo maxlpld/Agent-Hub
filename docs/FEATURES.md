@@ -1,6 +1,6 @@
-# Agent Hub — feature checklist
+# Mona — feature checklist
 
-Every feature Agent Hub has, wherever it lived before 0.4 (this repository, the public SPM Studio, the private
+Every feature Mona has, wherever it lived before 0.4 (this repository, the public SPM Studio, the private
 SPM Studio extension, `docs/AGENT_HUB_INVENTORY.md` of the extension). Each must keep working.
 
 Columns: **Engine** — available through the engine / API (`/api/v1`), so in every window, on every device and on a server.

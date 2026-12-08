@@ -3,7 +3,7 @@
 ![How the server setup fits together](img/server-overview.svg)
 
 ```
-                 ┌──────────── Agent Hub engine (agent_hub.engine, no Qt) ─────────────┐
+                 ┌──────────── Mona engine (agent_hub.engine, no Qt) ─────────────┐
                  │ chats, projects, runs (Pi, Claude Code, Codex, APIs, local models),  │
                  │ router / scheduler, approvals, usage, skills, worktrees, calendar,   │
                  │ to-do, e-mail, voice, settings, storage                             │
@@ -90,7 +90,7 @@ and talks to its host through a small set of hooks (backends, usage, notificatio
 ## Storage and privacy
 
 * Code and defaults in the repository. User data in the data folder (`~/.local/share/agent-hub` on Linux,
-  `~/Library/Application Support/Agent Hub` on macOS, `%APPDATA%\Agent Hub` on Windows; `AGENT_HUB_DATA`
+  `~/Library/Application Support/Agent Hub` on macOS, `%APPDATA%\Mona` on Windows; `AGENT_HUB_DATA`
   overrides): `hub/` (chats, projects, settings, usage, skills, engine state) and `organizer/`. Settings live in
   the data folder too (one folder to back up).
 * Secrets: keyring, or `hub/engine/vault.enc` + `vault.key` (owner only) on a server.

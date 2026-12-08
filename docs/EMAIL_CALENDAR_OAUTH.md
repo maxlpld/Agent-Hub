@@ -1,7 +1,7 @@
 # E-mail and calendar accounts — step by step
 
-Agent Hub connects to your mailbox and calendars **from your own computer**. Nothing goes through a server of
-ours, and no OAuth client id or secret ships with Agent Hub: when you want "Sign in with Google / Microsoft", you
+Mona connects to your mailbox and calendars **from your own computer**. Nothing goes through a server of
+ours, and no OAuth client id or secret ships with Mona: when you want "Sign in with Google / Microsoft", you
 create your own (free) client id once. Passwords, app passwords, refresh tokens and an optional client secret are
 stored only in the **system keyring** (GNOME Keyring / KWallet, macOS Keychain, Windows Credential Manager). Without
 a keyring they are kept in memory for the session only — never in a file.
@@ -14,7 +14,7 @@ leaves only when you press Send. Full access does not change this.
 
 Works with Gmail, Outlook.com, iCloud, Yahoo, GMX, Fastmail and almost every university or company server.
 
-1. Agent Hub › Settings › **E-mail accounts** › *Add account…*
+1. Mona › Settings › **E-mail accounts** › *Add account…*
 2. Choose your provider (the servers are filled in) or *Other* and type the IMAP / SMTP servers your IT service
    gives you (usually IMAP port 993 SSL, SMTP port 587 STARTTLS or 465 SSL).
 3. Type your address and an **app password**:
@@ -31,10 +31,10 @@ Works with Gmail, Outlook.com, iCloud, Yahoo, GMX, Fastmail and almost every uni
    yourself under *Test users*. (While the app is in "testing", only test users can sign in — that is you.)
    Scopes: `https://mail.google.com/` (e-mail) and `https://www.googleapis.com/auth/calendar` (calendar).
 4. *APIs & Services › Credentials › Create credentials › OAuth client ID* › application type **Desktop app**.
-5. Copy the **Client ID** into Agent Hub (E-mail account › *Sign in with Google*, or Calendar › Two-way sync ›
+5. Copy the **Client ID** into Mona (E-mail account › *Sign in with Google*, or Calendar › Two-way sync ›
    Google Calendar). Google also shows a "client secret" for desktop clients; Google documents that it is not
-   confidential for installed apps, but Agent Hub still keeps it only in the keyring. Never commit it anywhere.
-6. Your browser opens; sign in and allow access. Agent Hub receives the code on `http://127.0.0.1:<port>` (PKCE,
+   confidential for installed apps, but Mona still keeps it only in the keyring. Never commit it anywhere.
+6. Your browser opens; sign in and allow access. Mona receives the code on `http://127.0.0.1:<port>` (PKCE,
    no server involved) and keeps the refresh token in the keyring.
 
 ## 3. Sign in with Microsoft (Microsoft 365 / Outlook, through Microsoft Graph)
@@ -46,7 +46,7 @@ Works with Gmail, Outlook.com, iCloud, Yahoo, GMX, Fastmail and almost every uni
 4. *Authentication*: enable **Allow public client flows**.
 5. *API permissions › Microsoft Graph › Delegated*: `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`,
    `User.Read`, `offline_access`.
-6. Copy the **Application (client) ID** into Agent Hub. For a work or school account restricted to your
+6. Copy the **Application (client) ID** into Mona. For a work or school account restricted to your
    organisation, also type the **Directory (tenant) ID** (otherwise `common`). No client secret is needed.
 7. Sign in in the browser; the refresh token goes to the keyring.
 

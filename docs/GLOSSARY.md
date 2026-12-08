@@ -6,13 +6,13 @@ user-visible string or a user guide. The machine-readable list is `src/agent_hub
 
 | Term | Meaning | Do not write |
 |---|---|---|
-| **Engine** | The part of Agent Hub that runs the AI work: chats, agents, approvals, calendar and to-do. It runs inside the app, in the background on this computer, or on your server. | backend, host engine, hub engine, core |
+| **Engine** | The part of Mona that runs the AI work: chats, agents, approvals, calendar and to-do. It runs inside the app, in the background on this computer, or on your server. | backend, host engine, hub engine, core |
 | **Server** | A computer of yours, other than this one, that runs the engine (a home server or a VPS). | remote agent, remote engine, host |
 | **Device** | A phone, tablet or PC paired with a server, so it can use that server's engine. | client, paired client |
 | **Account** | A cloud AI subscription (Claude, ChatGPT) or an API key, or a local model server you added. | connection, provider connection, backend |
 | **Agent** | An AI program that can use tools and work on your files: Pi, Claude Code or Codex. | bot, autonomous assistant |
 | **Model** | One AI model an account gives access to (Claude Sonnet, GPT-5, a local Llama …). | LLM, backend, engine (for a model) |
-| **Routing** | How Agent Hub picks the model when you choose Auto. | auto-router, dispatch |
+| **Routing** | How Mona picks the model when you choose Auto. | auto-router, dispatch |
 | **Approval** | Your OK for one action an agent wants to take (run a command, change a file, send something). | permission request, confirmation prompt |
 | **Full access** | Agents run file and shell tools without asking for approval. Sending anything still asks. | autonomy mode, yolo mode, unrestricted mode |
 
@@ -29,7 +29,7 @@ user-visible string or a user guide. The machine-readable list is `src/agent_hub
 - *Connection* only for a network link: "Test connection", "no internet connection".
 - *Client* only in the technical names of other products: "OAuth client id", "client secret", "mail client".
 - *Provider* for the company behind a model or a meeting link (Anthropic, Zoom).
-- *Host app* for the program Agent Hub is shown in (for example SPM Studio).
+- *Host app* for the program Mona is shown in (for example SPM Studio).
 
 ## Writing rules for settings
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.11.0 — One Update button for everything, notes that grow with you, mail accounts everywhere
+
+- **One Update button, with progress.** Settings › Updates › Update Mona updates everything the device uses: the
+  server (or the engine on this computer) and, in the desktop app connected to a server, the app itself, side by
+  side with a progress bar each (download, check, install, restart). The page reloads, or the app restarts, by
+  itself at the end. The applications-menu entry is refreshed too, so the taskbar shows Mona instead of the old name.
+- **Notes.** As many notes as you like: a title, Markdown text with a preview, a project, tags and a pin; a list with
+  search and filters by project and tag; several notes open at once as tabs; archive and delete. A task (Task ›
+  Note) and an event (Event › Notes) open their own note. On the phone: the list, then the note, full screen. The
+  to-do list's single Notes page became the first note and stays in step. Every note saves by itself and is never
+  overwritten by another device.
+- **Calendar and to-do on the phone.** A round + button, swipe left and right in the calendar, a compact toolbar,
+  larger rows; the to-do list groups Upcoming and All open by day and its lists sit in a row of chips.
+- **Mail accounts from any device.** Settings › Email adds, tests, edits and removes accounts from the web pages
+  too (it only said "add accounts in the desktop app", which a server cannot do): several accounts, each with its
+  other addresses. **Replies go out from the address the e-mail was written to** (an alias or a forwarded address),
+  not always from the main one. Reply to all lost its Cc list when the original had no Cc: fixed.
+- **No price for subscriptions.** Claude Code and Codex use your Claude and ChatGPT plans: replies now say "included
+  in your plan" (what the turn would cost on the API stays in the tooltip). A price shows only for API keys, which
+  bill per token.
+- **Who answered, as Mona's icons**: the fish (Claude), the kibble bowl (ChatGPT), the yarn (other clouds) instead
+  of coloured dots; the reply also says which strength Auto chose (quick · sonnet, strongest …).
+- **Agents see the settings as they are now.** Claude Code and Codex kept the context of the first message of a chat
+  (so they still said "routing profile: manual" after a change); it is read fresh for every message.
+- The documentation follows the Mona look and name.
+
 ## 0.10.0 — Mona
 
 Agent Hub is now **Mona**, with a black cat as its mascot and a quiet black-and-white look (the program, its

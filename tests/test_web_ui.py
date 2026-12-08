@@ -72,6 +72,8 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         page.fill('.composer textarea', 'hello from the browser')
         page.keyboard.press('Enter')
         page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
+        # the reply is finished (send button back): Enter during a running turn does nothing, by design
+        page.wait_for_selector('.composer [aria-label="Send"]')
         page.fill('.composer textarea', 'now push it')
         page.keyboard.press('Enter')
         page.wait_for_selector('.approval-card')
