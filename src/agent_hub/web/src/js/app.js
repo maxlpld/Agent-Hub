@@ -99,6 +99,7 @@ function forgetSignIn(b) {
 function safeGet(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
 
 export async function loadAll() {
+  const seen = { ...(state.runSeq || {}) };
   const [projects, chats, settings, backends, st] = await Promise.all([
     api.get('/api/v1/projects'), api.get('/api/v1/chats?archived=all'), api.get('/api/v1/settings'),
     api.get('/api/v1/backends'), api.get('/api/v1/state')]);
@@ -106,7 +107,12 @@ export async function loadAll() {
   state.chats = chats.chats;
   state.settings = settings;
   state.backends = backends.backends;
-  state.runs = st.runs;
+  // 0.11.1: a chat whose live events came in during these requests keeps the newer state they brought
+  const runs = st.runs || {};
+  for (const [chat, run] of Object.entries(state.runs || {})) {
+    if (((state.runSeq || {})[chat] || 0) !== (seen[chat] || 0)) runs[chat] = run;
+  }
+  state.runs = runs;
   loadBadges();
 }
 

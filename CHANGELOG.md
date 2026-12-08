@@ -5,7 +5,8 @@
 - **Replies stay on the page.** When the page fetched the chat again while a reply was arriving (after the live
   connection reconnected, for instance on a phone or a slow computer), the older copy replaced the reply, which
   only came back after a reload, and the Stop button could stay. The page now fetches again until it has the newer
-  copy.
+  copy. The same holds when the page reloads everything after a reconnection: a chat that changed meanwhile keeps
+  its newer state (an approval card could go missing).
 
 ## 0.11.0 — One Update button for everything, notes that grow with you, mail accounts everywhere
 
