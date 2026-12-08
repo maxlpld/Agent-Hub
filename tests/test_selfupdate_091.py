@@ -126,11 +126,23 @@ def test_web_update_button_for_remote_devices():
     assert 'Update the server' in js and 'restartApp' in js and 'r.restarting' in js
 
 
+def _bash() -> str:
+    """bash; on Windows Git's bash (the one in System32 only starts WSL, which may have no Linux installed)."""
+    import shutil
+    if os.name == 'nt' and shutil.which('git'):
+        git = Path(shutil.which('git')).resolve()
+        for cand in (git.parents[1] / 'bin' / 'bash.exe', git.parents[1] / 'usr' / 'bin' / 'bash.exe',
+                     git.parent / 'bash.exe'):
+            if cand.is_file():
+                return str(cand)
+    return 'bash'
+
+
 @pytest.mark.parametrize('name', ['install.sh', 'install-desktop.sh'])
 def test_installers_are_valid_shell_and_shipped(name):
     path = ROOT / 'packaging' / name
     text = path.read_text(encoding='utf8').replace('\r\n', '\n')       # fed on stdin: works with any bash
-    done = subprocess.run(['bash', '-n'], input=text, text=True, capture_output=True)
+    done = subprocess.run([_bash(), '-n'], input=text, text=True, capture_output=True)
     assert done.returncode == 0, done.stderr
     assert '@VERSION@' in path.read_text(encoding='utf8')
     assert name in (ROOT / 'tools' / 'build_dist.py').read_text(encoding='utf8')
