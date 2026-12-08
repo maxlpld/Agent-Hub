@@ -184,7 +184,7 @@ export class SettingsView {
       card('', 'Mona (automatic)', 'Mona by day, Mona Night by night, like the system.', mona.vars),
       THEMES.map((t) => card(t.id, t.name, t.note, t.vars)),
       card('classic', 'Classic', 'The warm look from before Mona.', null)),
-    bridge() ? h('p', { class: 'muted small-text' }, 'Inside SPM Studio, "Mona (automatic)" uses the colours of SPM Studio.') : null);
+    bridge() ? h('p', { class: 'muted small-text' }, `Inside ${(this.host && this.host.label) || 'a host app'}, "Mona (automatic)" uses its colours.`) : null);
   }
 
   sec_usage_icons(p) {

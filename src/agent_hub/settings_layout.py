@@ -73,8 +73,8 @@ def host_page_specs(host_pages) -> list[dict]:
 # key: (page, section, label, help). 'where' (5th, optional): 'toolbar' when it is changed from the main window.
 SETTINGS = {
     # ---- General
-    'theme_name': ('personalization', 'Theme', 'Theme', 'Mona, Mona Night or one of the SPM Studio themes; kept on '
-                   'every device.'),
+    'theme_name': ('personalization', 'Theme', 'Theme', 'Mona, Mona Night, Classic or one of the shared themes; kept '
+                   'on every device.'),
     'usage_icons': ('personalization', 'Usage', 'Usage icons', 'The fish, the kibble bowl and the yarn empty as a '
                     'limit is used; or rings.'),
     'interface': ('general', 'Interface', 'Interface', 'Native window or web pages; applies the next time Agent Hub '

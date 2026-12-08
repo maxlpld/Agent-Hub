@@ -36,6 +36,7 @@ export class NotesView {
     let r;
     try { r = await api.get('/api/v1/todo/notes'); } catch (e) { this.status.textContent = 'Offline: ' + e.message; this.restoreDraft(); return; }
     this.version = r.version;
+    if (this.dirty && !force) return;                  // typed while the notes were loading: keep it (it saves itself)
     const draft = draftGet();
     if (draft && draft.base === r.version && draft.text !== r.notes) {
       this.area.value = draft.text;                       // unsaved text from a lost connection: saved now

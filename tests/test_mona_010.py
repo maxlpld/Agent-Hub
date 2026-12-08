@@ -188,17 +188,54 @@ def test_the_theme_choice_is_kept(tmp_path):
     assert settings.load(tmp_path)['theme_name'] == 'ember'
 
 
+def _png(path):
+    """(width, height, has_alpha, pixel(x, y) -> tuple): a small PNG reader (8-bit, not interlaced), so the test
+    needs no image library."""
+    import struct
+    import zlib
+    data = path.read_bytes()
+    assert data[:8] == b'\x89PNG\r\n\x1a\n'
+    pos, idat, head = 8, b'', None
+    while pos < len(data):
+        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
+        chunk = data[pos + 8:pos + 8 + n]
+        if kind == b'IHDR':
+            head = struct.unpack('>IIBBBBB', chunk)
+        elif kind == b'IDAT':
+            idat += chunk
+        pos += 12 + n
+    w, hgt, depth, ctype, _c, _f, interlace = head
+    assert depth == 8 and interlace == 0 and ctype in (2, 6)
+    bpp = 3 if ctype == 2 else 4
+    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
+    for y in range(hgt):
+        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line)
+        prev = line
+    return w, hgt, ctype == 6, lambda x, y: tuple(rows[y][x * bpp:x * bpp + bpp]) + ((255,) if bpp == 3 else ())
+
+
 def test_home_screen_icons_have_no_transparent_edge():
-    from PIL import Image
     for name in ('apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'):
-        im = Image.open(WEB / 'img' / name)
-        assert im.mode == 'RGB', name                                           # nothing iOS could fill with white
-        rgb = im.convert('RGB')
-        w, hgt = rgb.size
-        for xy in ((0, 0), (w - 1, 0), (0, hgt - 1), (w - 1, hgt - 1)):
-            assert max(rgb.getpixel(xy)) < 40, (name, xy)                       # Mona black to the corners
-        assert max(rgb.getpixel((w // 2, hgt // 2))) > 200                      # the white M
-    assert Image.open(WEB / 'img' / 'apple-touch-icon.png').size == (180, 180)
+        w, hgt, _alpha, px = _png(WEB / 'img' / name)
+        for xy in ((0, 0), (w - 1, 0), (0, hgt - 1), (w - 1, hgt - 1), (w // 2, 0), (0, hgt // 2)):
+            assert px(*xy)[3] == 255, (name, xy)                                # opaque: nothing iOS fills with white
+            assert max(px(*xy)[:3]) < 40, (name, xy)                            # Mona black to the edges
+        assert max(px(w // 2, hgt // 2)[:3]) > 200                              # the white M
+    assert _png(WEB / 'img' / 'apple-touch-icon.png')[:2] == (180, 180)
     html = (WEB / 'index.html').read_text(encoding='utf8')
     assert 'apple-mobile-web-app-title" content="Mona"' in html and '<title>Mona</title>' in html
     manifest = json.loads((WEB / 'manifest.webmanifest').read_text(encoding='utf8'))
