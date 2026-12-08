@@ -125,6 +125,7 @@ export class SettingsView {
   }
 
   async render() {
+    if (!this.layout || !this.body) return;           // an event before the page has loaded: mount() renders it
     const spec = this.layout.pages.find((p) => p.key === this.page) || this.layout.pages[0];
     const page = clear(this.body).appendChild(h('div', {}));
     page.append(h('h2', {}, spec.title), spec.intro ? h('p', { class: 'muted page-intro' }, spec.intro) : null);
