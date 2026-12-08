@@ -50,6 +50,7 @@ def test_install_desktop_entry_icons_and_shortcut(tmp_path, monkeypatch):
     home = tmp_path / 'home'
     (home / 'Desktop').mkdir(parents=True)
     monkeypatch.setenv('HOME', str(home))
+    monkeypatch.setenv('USERPROFILE', str(home))            # Path.home() on Windows
     monkeypatch.setattr(app, 'desktop_dir', lambda: home / 'Desktop')
     import shutil
     real_which = shutil.which
