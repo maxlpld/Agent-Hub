@@ -18,6 +18,8 @@
   engine — your server when you use one — so you continue on the PC what you wrote on the phone. A change saved
   meanwhile on another device is never overwritten: you keep yours, take theirs or keep both. Text typed while the
   connection is lost is kept on the device and saved when it is back.
+- **SPM Studio finds the one-command app.** A host app also uses the Agent Hub installed by `install-desktop.sh`
+  when it is newer than its bundled copy.
 - **Pair once, every window connects.** A server pairing is kept in the keyring of the computer instead of each
   window's own storage, so the Agent Hub app and the panel inside SPM Studio share it: pair in one, the other
   connects by itself. An existing pairing is moved over the first time the window opens.

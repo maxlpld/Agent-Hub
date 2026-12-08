@@ -267,3 +267,17 @@ def test_notes_page_in_the_browser(tmp_path, monkeypatch):
         browser.close()
         pw.stop()
         handle.stop()
+
+
+def test_the_one_command_desktop_app_is_found_by_host_apps(tmp_path, monkeypatch):
+    from agent_hub import versions
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'data-home'))
+    monkeypatch.delenv('PIPX_HOME', raising=False)
+    tag = f'python{sys.version_info.major}.{sys.version_info.minor}'
+    pkg = tmp_path / 'data-home' / 'agent-hub-app' / 'venv' / 'lib' / tag / 'site-packages' / 'agent_hub'
+    pkg.mkdir(parents=True)
+    (pkg / '__init__.py').write_text("__version__ = '9.9.1'\n")
+    (pkg / 'host.py').write_text('CONTRACT = (1, 4)\n')
+    found = versions.standalone_candidates()
+    assert [f['version'] for f in found] == ['9.9.1'] and found[0]['source'] == 'standalone'
