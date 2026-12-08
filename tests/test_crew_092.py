@@ -158,6 +158,9 @@ def test_an_edition_trains_the_crew_and_installs_its_skills(served):
     crew = api.get('/api/v1/newspaper/crew')
     assert crew['enabled'] and crew['papers'] >= 1 and crew['notebook'] >= 1
     assert [r['title'] for r in crew['roles']] == ['Scout', 'Reader', 'Explainer', 'Synthesist', 'Critic']
+    # the skills are written right after the practice is counted: wait for them too
+    api.wait(lambda: len([s for s in api.get('/api/v1/skills')['skills'] if s.get('origin') == 'built-in']) == 5,
+             timeout=10)
     skills = {s['name']: s for s in api.get('/api/v1/skills')['skills']}
     for name in ('research-scout', 'research-reader', 'research-explainer', 'research-synthesist', 'research-critic'):
         assert skills[name]['origin'] == 'built-in', name
