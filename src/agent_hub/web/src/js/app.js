@@ -425,6 +425,7 @@ function onEvent(e) {
   const chat = e.chat;
   if (chat && e.type.startsWith('run.')) {
     const run = state.runs[chat] ||= { chat, state: 'idle', partial: '', approvals: [], tool_approvals: [], cards: [] };
+    (state.runSeq ||= {})[chat] = (state.runSeq[chat] || 0) + 1;     // chat.js keeps this newer state over a fetch
     if (e.type === 'run.state') {
       run.state = e.state;
       if (e.state === 'running') run.partial = '';

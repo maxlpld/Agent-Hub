@@ -37,6 +37,7 @@ export class ChatView {
     container.append(h('div', { class: 'chat' }, top, this.messagesEl, this.composer));
     if (!chatId) { this.renderEmpty(); this.syncComposer(); return; }
     let chat;
+    const seen = runEvents(this.state, chatId);
     try {
       chat = await api.get(`/api/v1/chats/${chatId}`);
     } catch (err) {
@@ -45,7 +46,7 @@ export class ChatView {
     }
     if (this.chatId !== chatId || this.container !== container) return;      // another chat was opened meanwhile
     this.chat = chat;
-    if (this.chat.run) this.state.runs[chatId] = this.chat.run;
+    keepRun(this.state, chatId, this.chat.run, seen);
     this.renderAll();
     this.input.focus();
     if (this.state.pendingAsk && this.state.pendingAsk.chat === chatId) {     // asked by the host application
@@ -67,8 +68,12 @@ export class ChatView {
 
   async reload() {
     if (!this.chatId) return;
-    try { this.chat = await api.get(`/api/v1/chats/${this.chatId}`); } catch { return; }
-    if (this.chat.run) this.state.runs[this.chatId] = this.chat.run;
+    const chatId = this.chatId, seen = runEvents(this.state, chatId);
+    let chat;
+    try { chat = await api.get(`/api/v1/chats/${chatId}`); } catch { return; }
+    if (this.chatId !== chatId) return;
+    this.chat = chat;
+    keepRun(this.state, chatId, chat.run, seen);
     this.renderAll();
   }
 
@@ -787,4 +792,18 @@ function subscription(m) {
   const kind = m.connection || '';
   if (kind === 'api' || kind === 'ollama' || m.local) return false;
   return ['claude-code', 'codex', 'pi'].includes(kind) || ['anthropic', 'openai'].includes(m.group || '');
+}
+
+// 0.11: a chat fetched while its run was changing must not overwrite the newer state the live events brought
+// (a reply that finished during the fetch stayed "running" and the composer kept its Stop button).
+function runEvents(state, chatId) { return (state.runSeq || {})[chatId] || 0; }
+function keepRun(state, chatId, run, seen) {
+  if (!run) return;
+  const now = state.runs[chatId];
+  if (now && runEvents(state, chatId) !== seen) {          // events arrived meanwhile: keep their state and text
+    state.runs[chatId] = { ...run, state: now.state, partial: now.partial, info: now.info, model: now.model,
+      activity: now.activity };
+    return;
+  }
+  state.runs[chatId] = run;
 }
