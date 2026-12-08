@@ -42,6 +42,25 @@ def _browser():
     return pw, browser
 
 
+def _wait(page, api, selector, timeout=30000):
+    """page.wait_for_selector that, on a timeout, says what the page and the engine showed (for CI-only failures)."""
+    try:
+        return page.wait_for_selector(selector, timeout=timeout)
+    except Exception as exc:
+        try:
+            chats = api.get('/api/v1/chats').get('chats', [])
+            cid = chats[0]['id'] if chats else ''
+            c = api.get(f'/api/v1/chats/{cid}') if cid else {}
+            engine = {'messages': [(m.get('role'), (m.get('content') or '')[:60]) for m in c.get('messages', [])],
+                      'run': {k: (c.get('run') or {}).get(k) for k in ('state', 'approvals', 'partial')}}
+            shown = page.inner_text('.chat')[:1500]
+            composer = page.get_attribute('.send-btn', 'aria-label')
+        except Exception as inner:
+            engine, shown, composer = repr(inner), '', ''
+        raise AssertionError(f'{selector} did not show: {exc}\nengine: {engine}\nsend button: {composer}\n'
+                             f'page:\n{shown}') from None
+
+
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     monkeypatch.setenv('HOME', str(tmp_path / 'home'))
@@ -65,35 +84,35 @@ def test_chat_send_reply_and_approval_in_the_browser(served):
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(handle.url + '/')
-        page.wait_for_selector('.sidebar .brand')
+        _wait(page, api, '.sidebar .brand')
         page.keyboard.press('Control+n')
-        page.wait_for_selector('.composer textarea')
-        page.wait_for_selector('.chat .topbar h1 >> text=New chat')      # the new chat is open (not still loading)
+        _wait(page, api, '.composer textarea')
+        _wait(page, api, '.chat .topbar h1 >> text=New chat')      # the new chat is open (not still loading)
         page.click('.composer .model-pill')                              # 0.5: the model picker is a pill + list
         page.click('.picker-row[data-key="fake"]')
         page.fill('.composer textarea', 'hello from the browser')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.msg.assistant .body >> text=Part 3 of the answer')
+        _wait(page, api, '.msg.assistant .body >> text=Part 3 of the answer')
         # the reply is finished (send button back): Enter during a running turn does nothing, by design
-        page.wait_for_selector('.composer [aria-label="Send"]')
+        _wait(page, api, '.composer [aria-label="Send"]')
         page.fill('.composer textarea', 'now push it')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.approval-card')
+        _wait(page, api, '.approval-card')
         assert 'always asks' in page.inner_text('.approval-card')
         assert page.locator('.approval-card button:has-text("Always allow")').count() == 0   # outbound: no "always"
         page.click('.approval-card button:has-text("Allow")')
-        page.wait_for_selector('.msg.assistant .body >> text=Pushed.')
+        _wait(page, api, '.msg.assistant .body >> text=Pushed.')
         page.keyboard.press('Control+2')
-        page.wait_for_selector('.cal-body > *')
+        _wait(page, api, '.cal-body > *')
         page.keyboard.press('Control+3')
         page.fill('input[aria-label="Quick add"]', 'Buy sample holders today #lab')
         page.keyboard.press('Enter')
-        page.wait_for_selector('.task >> text=Buy sample holders')
+        _wait(page, api, '.task >> text=Buy sample holders')
         page.keyboard.press('Control+,')
-        page.wait_for_selector('.settings-nav')
+        _wait(page, api, '.settings-nav')
         page.click('.settings-nav >> text=Mode & server')                # 0.5: paired devices are in Mode & server
         page.click('text=Pair a device')
-        page.wait_for_selector('.code-big')
+        _wait(page, api, '.code-big')
         assert not errors, errors
     finally:
         browser.close()
