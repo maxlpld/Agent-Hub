@@ -6,6 +6,7 @@
 import { api, Client } from './api.js';
 import { h, icon, button, clear, toast, dialog, confirmDialog, toggle, select, field, put } from './ui.js';
 import { bridge, call } from './bridge.js';
+import { THEMES, findTheme, applyTheme } from './themes.js';
 import { subscribePush, unsubscribePush, pushState } from './push.js';
 import { guideView, diagram } from './guide.js';
 
@@ -14,6 +15,7 @@ const FALLBACK_PAGES = [
   ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
   ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
   ['voice', 'Voice', 'mic'], ['newspaper', 'Daily Paper', 'newspaper'],
+  ['personalization', 'Personalisation', 'palette'], ['devices', 'Devices', 'devices'],
   ['updates', 'Updates', 'download'], ['about', 'About', 'info'],
 ].map(([key, title, ic]) => ({ key, title, icon: ic, intro: '' }));
 // 0.4 page names → 0.5 pages
@@ -30,6 +32,8 @@ const SECTIONS = {
   routing: [['Profiles and limits', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
   permissions: [['', 'page_permissions']],
   mode: [['', 'page_mode'], ['Server guide', 'sec_guide'], ['Devices', 'page_devices']],
+  personalization: [['Theme', 'sec_themes'], ['Usage', 'sec_usage_icons']],
+  devices: [['', 'page_devices']],
   skills: [['', 'page_skills']],
   calendar: [['', 'page_calendar']],
   todo: [['', 'page_todo']],
@@ -150,7 +154,7 @@ export class SettingsView {
     p.append(
       h('div', { class: 'section' },
         field('Interface', select([['native', 'Native window'], ['web', 'Web pages (this one)']], c.interface,
-          (v) => this.save({ interface: v })), 'Applies the next time Agent Hub starts.'),
+          (v) => this.save({ interface: v })), 'Applies the next time Mona starts.'),
         bridge() ? null : field('Theme', select([['', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], theme, (v) => {
           try { v ? localStorage.setItem('agent-hub-theme', v) : localStorage.removeItem('agent-hub-theme'); } catch {}
           if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
@@ -159,6 +163,36 @@ export class SettingsView {
         toggle('Sort new chats', c.auto_sort !== 'off', (v) => this.save({ auto_sort: v ? 'ask' : 'off' }),
           'Suggest a project for a new chat that clearly fits one.'),
         h('div', { class: 'row' }, button('Keyboard shortcuts (F1)', { icon: 'keyboard', onclick: () => import('./keys.js').then((k) => k.shortcutsHelp()) }))));
+  }
+
+  // 0.10: Personalisation — the theme (kept in the settings: the same on every device, still chosen after a restart)
+  sec_themes(p) {
+    const chosen = this.conf.theme_name || '';
+    const card = (id, name, note, vars) => {
+      const v = vars || {};
+      const swatch = h('div', { class: 'theme-swatch', style: { background: v['--window'] || 'var(--window)', borderColor: v['--border'] || 'var(--border)' } },
+        h('span', { style: { background: v['--sidebar'] || 'var(--sidebar)' } }),
+        h('span', { style: { background: v['--surface-alt'] || 'var(--surface-alt)' } }),
+        h('span', { class: 'dot', style: { background: v['--accent'] || 'var(--accent)' } }),
+        h('span', { class: 'line', style: { background: v['--text'] || 'var(--text)' } }));
+      return h('button', { class: 'theme-card' + (id === chosen ? ' active' : ''), type: 'button', 'aria-pressed': String(id === chosen),
+        onclick: async () => { await this.save({ theme_name: id }); applyTheme(id, !!bridge()); this.render(); } },
+      swatch, h('strong', {}, name), h('small', {}, note));
+    };
+    const mona = findTheme('mona');
+    p.append(h('div', { class: 'theme-grid' },
+      card('', 'Mona (automatic)', 'Mona by day, Mona Night by night, like the system.', mona.vars),
+      THEMES.map((t) => card(t.id, t.name, t.note, t.vars)),
+      card('classic', 'Classic', 'The warm look from before Mona.', null)),
+    bridge() ? h('p', { class: 'muted small-text' }, `Inside ${(this.host && this.host.label) || 'a host app'}, "Mona (automatic)" uses its colours.`) : null);
+  }
+
+  sec_usage_icons(p) {
+    const c = this.conf;
+    p.append(h('div', { class: 'section' },
+      field('Usage icons', select([['mona', 'Fish for Claude, kibble bowl for ChatGPT, yarn for the others'], ['rings', 'Rings']],
+        c.usage_icons || 'mona', async (v) => { await this.save({ usage_icons: v }); this.hooks.refreshUsage && this.hooks.refreshUsage(); }),
+      'Each one empties as the limit of its account is used: full, three quarters, half, nearly empty.')));
   }
 
   async sec_start(p) {
@@ -262,8 +296,8 @@ export class SettingsView {
     const hostButton = host && host.action ? h('div', { class: 'row' }, button(host.action, { icon: 'download', onclick: () => call('openHostUpdate') })) : null;
     const hosted = host && host.versions ? host.versions : null;
     if (host && host.label && !hosted) {
-      p.append(h('div', { class: 'section' }, h('p', {}, `Agent Hub ${hello.version || ''}`),
-        h('p', { class: 'muted' }, `Agent Hub comes with ${host.host}: it is updated together with ${host.host}.`), hostButton));
+      p.append(h('div', { class: 'section' }, h('p', {}, `Mona ${hello.version || ''}`),
+        h('p', { class: 'muted' }, `Mona comes with ${host.host}: it is updated together with ${host.host}.`), hostButton));
       return;
     }
     const status = h('p', { class: 'muted', role: 'status' }, 'Not checked yet.');
@@ -277,38 +311,38 @@ export class SettingsView {
         const r = await api.post('/api/v1/updates/install', hosted ? { hosted: true, needs: hosted.needs } : {});
         if (!r.ok) { status.textContent = 'Not installed: ' + r.error; install.disabled = false; return; }
         if (hosted) {
-          status.textContent = `Installed Agent Hub ${r.version} (checksum, wheel and files verified) in your user folder. ${host.host} uses it from its next start.`;
+          status.textContent = `Installed Mona ${r.version} (checksum, wheel and files verified) in your user folder. ${host.host} uses it from its next start.`;
         } else if (r.restarting) {
-          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Agent Hub restarts now; this page reloads by itself when it is back.`;
+          status.textContent = `Installed Mona ${r.version} (checksum verified). Mona restarts now; this page reloads by itself when it is back.`;
         } else if (bridge()) {
-          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Restarting the app…`;
-          setTimeout(() => call('restartApp').catch(() => { status.textContent = `Installed Agent Hub ${r.version}. Close and open the app to use it.`; }), 800);
+          status.textContent = `Installed Mona ${r.version} (checksum verified). Restarting the app…`;
+          setTimeout(() => call('restartApp').catch(() => { status.textContent = `Installed Mona ${r.version}. Close and open the app to use it.`; }), 800);
         } else {
-          status.textContent = `Installed Agent Hub ${r.version} (checksum verified). Restart Agent Hub to use it.`;
+          status.textContent = `Installed Mona ${r.version} (checksum verified). Restart Mona to use it.`;
         }
       } catch (e) { status.textContent = 'Not installed: ' + e.message; install.disabled = false; }
     } });
     const check = async () => {
-      status.textContent = 'Checking the Agent Hub releases on GitHub…';
+      status.textContent = 'Checking the Mona releases on GitHub…';
       try {
         const r = await api.get('/api/v1/updates/check');
         if (r.error) { status.textContent = r.error; return; }
-        status.textContent = r.newer ? `Agent Hub ${r.version} is available (you have ${r.current}).` : `You have the latest version (${r.current}).`;
+        status.textContent = r.newer ? `Mona ${r.version} is available (you have ${r.current}).` : `You have the latest version (${r.current}).`;
         install.disabled = !(r.newer && r.wheel);
         put(notes, r.notes ? h('div', { class: 'section' }, h('h3', {}, `What's new in ${r.version}`), h('pre', { class: 'notes-text' }, r.notes)) : null);
       } catch (e) { status.textContent = e.message; }
     };
     const source = hosted ? { bundled: `the version that comes with ${host.host}`, user: 'installed from the Updates page',
-      standalone: 'from the Agent Hub app on this computer' }[hosted.source] || '' : '';
+      standalone: 'from the Mona app on this computer' }[hosted.source] || '' : '';
     const back = hosted ? h('div', { class: 'row' },
       button('Return to the bundled version', { onclick: async () => {
-        await call('useAgentHubVersion', 'bundled'); status.textContent = `${host.host} uses the Agent Hub that comes with it from its next start. The installed versions are kept.`; } }),
+        await call('useAgentHubVersion', 'bundled'); status.textContent = `${host.host} uses the Mona that comes with it from its next start. The installed versions are kept.`; } }),
       hosted.previous && hosted.source === 'user' ? button(`Use the previous version (${hosted.previous})`, { onclick: async () => {
-        await call('useAgentHubVersion', hosted.previous); status.textContent = `${host.host} uses Agent Hub ${hosted.previous} from its next start.`; } }) : null) : null;
-    p.append(h('div', { class: 'section' }, h('p', {}, h('strong', {}, `Agent Hub ${hosted ? hosted.active : hello.version || ''}`), source ? ' — ' + source : ''),
-      hosted ? h('p', { class: 'muted small-text' }, `Comes with ${host.host} ${hosted.host_version || ''}: Agent Hub ${hosted.bundled}. Agent Hub can also be updated on its own; ${host.host} then uses the newest version that fits it.`) : null,
+        await call('useAgentHubVersion', hosted.previous); status.textContent = `${host.host} uses Mona ${hosted.previous} from its next start.`; } }) : null) : null;
+    p.append(h('div', { class: 'section' }, h('p', {}, h('strong', {}, `Mona ${hosted ? hosted.active : hello.version || ''}`), source ? ' — ' + source : ''),
+      hosted ? h('p', { class: 'muted small-text' }, `Comes with ${host.host} ${hosted.host_version || ''}: Mona ${hosted.bundled}. Mona can also be updated on its own; ${host.host} then uses the newest version that fits it.`) : null,
       hosted && hosted.note ? h('p', { class: 'warn-text small-text' }, hosted.note) : null,
-      h('div', { class: 'row' }, button(hosted ? 'Check for Agent Hub updates' : 'Check now', { icon: 'refresh', onclick: check }), install),
+      h('div', { class: 'row' }, button(hosted ? 'Check for Mona updates' : 'Check now', { icon: 'refresh', onclick: check }), install),
       back,
       toggle('Check at start', this.conf.update_check_at_start !== false, (v) => this.save({ update_check_at_start: v }),
         'Look for a new release once when the app opens.'),
@@ -369,7 +403,7 @@ export class SettingsView {
         } else await this.save({ listen_everywhere: false, listen_everywhere_acknowledged: false });
       }, 'Only after the warning. Tailscale Serve is the safe way.'),
       h('div', { class: 'row' }, button('Move my setup to a server (.zip)', { icon: 'export', onclick: () => this.exportSetup() }))));
-    if (stored === '') p.append(h('p', { class: 'muted small-text' }, 'Not chosen yet: Agent Hub works as Cloud only until you pick.'));
+    if (stored === '') p.append(h('p', { class: 'muted small-text' }, 'Not chosen yet: Mona works as Cloud only until you pick.'));
   }
 
   async sec_guide(p) {
@@ -452,6 +486,15 @@ export class SettingsView {
         field('Busy model', select([['ask', 'Ask me which model to use'], ['auto', 'Switch to a free model'], ['queue', 'Wait until it is free']],
           c.when_busy, (v) => this.save({ when_busy: v }))),
         toggle('Local for short questions', c.local_for_small, (v) => this.save({ local_for_small: v }), 'Use a local model for short questions when one is installed. Saves tokens.'),
+        toggle('Model by request', c.auto_tiers !== false, (v) => this.save({ auto_tiers: v }),
+          'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
+        h('div', { class: 'grid2' },
+          field('Claude Code, short requests', h('input', { value: c.fast_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ fast_model_claude: e.target.value.trim() }) })),
+          field('Claude Code, development', h('input', { value: c.smart_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ smart_model_claude: e.target.value.trim() }) })),
+          field('Codex, short requests', select([['', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], c.fast_effort_codex || '', (v) => this.save({ fast_effort_codex: v }))),
+          field('Codex, development', select([['', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], c.smart_effort_codex || '', (v) => this.save({ smart_effort_codex: v })))),
+        (this.state.backends || []).filter((x) => x.ready === false).map((x) =>
+          h('p', { class: 'muted small-text' }, `${x.label}: ${x.ready_note || 'not signed in'}. Auto skips it until then.`)),
         h('h3', {}, 'Requests at once, per account'),
         Object.entries(c.limits || {}).map(([g, n]) => h('div', { class: 'list-row' }, h('div', { class: 'grow' },
           { anthropic: 'Claude subscription', openai: 'ChatGPT subscription', pi: 'Pi accounts', local: 'This computer', api: 'API keys' }[g] || g),
@@ -574,6 +617,18 @@ export class SettingsView {
     const d = await api.get('/api/v1/devices');
     const local = this.state.device && this.state.device.kind === 'local';
     const pairBox = h('div', {});
+    const makeCode = async () => {
+        // 0.10: from any device already connected; the link uses the address this device uses
+        const served = this.conf.serve_hosts && this.conf.serve_hosts[0] ? 'https://' + this.conf.serve_hosts[0] : '';
+        const base = local || bridge() ? served : location.origin;
+        const r = await api.post('/api/v1/devices/pairing', { base });
+        put(pairBox, h('div', { class: 'section' }, h('div', { class: 'row', style: { alignItems: 'flex-start' } },
+          r.qr ? h('div', { class: 'qr', html: r.qr, 'aria-label': 'Pairing QR code' }) : null,
+          h('div', {}, h('p', {}, 'Scan with the phone camera, or open the address and type the code:'),
+            h('div', { class: 'code-big' }, r.code), h('p', { class: 'small-text muted' }, r.link),
+            h('p', { class: 'small-text muted' }, 'Valid once, for five minutes. On the iPhone, then Share › Add to Home Screen.'),
+            button('New code', { kind: 'small', icon: 'refresh', onclick: () => makeCode() })))));
+    };
     p.append(h('h2', {}, 'Devices'),
       h('p', { class: 'muted' }, 'Pair a phone or PC once; revoke it to cut it off at once.'),
       h('div', { class: 'section' }, d.devices.map((x) => h('div', { class: 'list-row' }, icon(x.kind === 'local' ? 'laptop' : /phone|iphone|android/i.test(x.name) ? 'phone' : 'devices'),
@@ -582,14 +637,8 @@ export class SettingsView {
         local && x.kind !== 'local' ? button('Revoke', { kind: 'danger small', onclick: async () => {
           if (await confirmDialog('Revoke device', `Revoke ${x.name}? It must be paired again to connect.`, 'Revoke', 'danger solid')) { await api.del('/api/v1/devices/' + x.id); this.render(); }
         } }) : null))),
-      local ? h('div', {}, button('Pair a device', { kind: 'primary', icon: 'qr', onclick: async () => {
-        const r = await api.post('/api/v1/devices/pairing', { base: this.conf.serve_hosts && this.conf.serve_hosts[0] ? 'https://' + this.conf.serve_hosts[0] : '' });
-        put(pairBox, h('div', { class: 'section' }, h('div', { class: 'row', style: { alignItems: 'flex-start' } },
-          r.qr ? h('div', { class: 'qr', html: r.qr, 'aria-label': 'Pairing QR code' }) : null,
-          h('div', {}, h('p', {}, 'Scan with the phone camera, or open the address and type the code:'),
-            h('div', { class: 'code-big' }, r.code), h('p', { class: 'small-text muted' }, r.link),
-            h('p', { class: 'small-text muted' }, 'Valid once, for five minutes. On the iPhone, then Share › Add to Home Screen.')))));
-      } }), pairBox) : h('p', { class: 'muted' }, 'New devices are paired from the engine computer.'));
+      h('div', {}, button('Pair a device', { kind: 'primary', icon: 'qr', onclick: () => makeCode() }), pairBox,
+      h('p', { class: 'muted small-text' }, 'Any connected device can add another one. A device stays signed in: no new code is needed after closing the app.')));
   }
 
   async page_notifications(p) {
@@ -886,7 +935,7 @@ export class SettingsView {
         field('Default notification', select([['-1', 'None'], ['0', 'At the start'], ['5', '5 min before'], ['10', '10 min before'], ['30', '30 min before'],
           ['60', '1 h before'], ['1440', '1 day before'], ...([-1, 0, 5, 10, 30, 60, 1440].includes(c.calendar_default_reminder ?? 10) ? [] : [[String(c.calendar_default_reminder), `${c.calendar_default_reminder} min before`]])],
         String(c.calendar_default_reminder ?? 10), (v) => this.save({ calendar_default_reminder: Number(v) })), 'Added to new events; each event can change it.'),
-        toggle('Desktop notifications', c.calendar_notifications !== false, (v) => this.save({ calendar_notifications: v }), 'Show reminders while Agent Hub runs.')),
+        toggle('Desktop notifications', c.calendar_notifications !== false, (v) => this.save({ calendar_notifications: v }), 'Show reminders while Mona runs.')),
       sec('Meeting reminders',
         toggle('Remind me before meetings', c.meeting_reminders !== false, (v) => this.save({ meeting_reminders: v }), 'A small window with Join appears before each meeting.'),
         field('When', select([['0', 'At the start'], ['1', '1 min before'], ['5', '5 min before'], ['10', '10 min before'], ['15', '15 min before'],
@@ -928,7 +977,7 @@ export class SettingsView {
     const u = await api.get('/api/v1/usage');
     p.append(h('h2', {}, 'Usage'),
       h('p', { class: 'muted' }, 'Limits are shown only as reported by each provider (Claude Code rate-limit events, the Codex session log, API ' +
-        'rate-limit headers). Without a report: “not reported yet”, with the reason and a Refresh button. Token counts are those observed in Agent Hub.'),
+        'rate-limit headers). Without a report: “not reported yet”, with the reason and a Refresh button. Token counts are those observed in Mona.'),
       h('div', { class: 'section' }, u.usage.length ? u.usage.map((r) => h('div', { class: 'list-row' }, h('div', { class: 'grow' },
         `${r.account || r.group}`, h('small', {}, `5 h: ${r.tokens_5h.toLocaleString()} tokens (${r.turns_5h} replies) · 7 days: ${r.tokens_week.toLocaleString()} tokens` +
           (r.estimated ? ` · ${Math.round(r.estimated_share * 100)} % estimated` : '') + (r.cost_usd_week !== null ? ` · $${r.cost_usd_week}` : ''))),
@@ -958,7 +1007,7 @@ export class SettingsView {
   page_about(p) {
     const hello = this.state.hello || {};
     p.append(h('h2', {}, 'About'), h('div', { class: 'section' },
-      h('p', {}, `Agent Hub ${hello.version || ''} · API v${hello.api || 1} · host contract ${(hello.contract || []).join('.')}`),
+      h('p', {}, `Mona ${hello.version || ''} · API v${hello.api || 1} · host contract ${(hello.contract || []).join('.')}`),
       h('p', { class: 'muted' }, 'MIT licence. Your data stays in the data folder of the engine; secrets in the keyring.'),
       h('p', {}, h('a', { href: 'https://github.com/maxlpld/Agent-Hub', target: '_blank', rel: 'noopener noreferrer' }, 'Project page')),
       button('Keyboard shortcuts (F1)', { icon: 'keyboard', onclick: () => import('./keys.js').then((k) => k.shortcutsHelp()) }),
@@ -979,7 +1028,7 @@ export async function testConnection(url) {
   const c = new Client(base);
   try {
     const hello = await c.get('/api/v1/hello');
-    add('Engine', true, `Agent Hub ${hello.version}`);
+    add('Engine', true, `Mona ${hello.version}`);
   } catch (e) {
     add('Engine', false, e.message, 'Is this device on Tailscale? Is the server on, and "tailscale serve" set up? (Server guide, step 4.)');
     return rows;

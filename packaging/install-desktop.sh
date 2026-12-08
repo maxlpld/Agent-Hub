@@ -43,7 +43,7 @@ if ! python3 -m venv --help >/dev/null 2>&1 || ! python3 -c 'import ensurepip' 2
   echo "The Python venv module is missing. On Debian or Ubuntu:  sudo apt install python3-venv" >&2; exit 1
 fi
 
-echo "Installing Agent Hub $VERSION for $(id -un)…"
+echo "Installing Mona (Agent Hub) $VERSION for $(id -un)…"
 mkdir -p "$HOME_DIR" "$BIN"
 [ -x "$HOME_DIR/venv/bin/python" ] || python3 -m venv "$HOME_DIR/venv"
 "$HOME_DIR/venv/bin/pip" install -q --upgrade pip
@@ -66,7 +66,7 @@ else
 fi
 
 echo
-echo "Agent Hub $VERSION is installed: open it from the applications menu or the desktop icon."
+echo "Mona $VERSION is installed: open it from the applications menu or the desktop icon."
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "(the command is $BIN/agent-hub; add $BIN to your PATH to type just agent-hub)";; esac
 echo "Updates: Settings › Updates › Update now."
 

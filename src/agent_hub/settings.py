@@ -39,6 +39,12 @@ DEFAULTS = {
     'send_with_enter': True,
     # ---- 0.2: routing profile — eco · balanced · performance · local (never the cloud) · manual
     'routing_profile': 'balanced',
+    # ---- 0.10: Auto picks the model's strength by the request, like the Pi router's Fast / Smart tiers
+    'auto_tiers': True,
+    'fast_model_claude': 'sonnet',         # Claude Code model for short requests ('' = its own default)
+    'fast_effort_codex': 'low',            # Codex reasoning effort for short requests ('' = its own default)
+    'smart_model_claude': '',              # for development tasks ('' = Claude Code's default)
+    'smart_effort_codex': 'high',
     # ---- brainstorming
     'brainstorm_backend': 'auto',
     'brainstorm_research': False,          # bounded read-only research
@@ -83,6 +89,9 @@ DEFAULTS = {
     'usage_auto_refresh': True,            # at start, refresh rings older than 3 h (one tiny Claude request)
     # ---- 0.4: one engine for every client (app window, SPM Studio panel, browser, iPhone)
     'mode': '',                            # '' (first run not done) · direct · local · remote
+    'theme_name': '',                      # 0.10, Settings › Personalisation: '' = Mona (light or dark like the
+                                           # system), 'classic' = the look before Mona, or a theme id
+    'usage_icons': 'mona',                 # 0.10: usage as the fish / kibble bowl / yarn, or 'rings'
     'interface': 'web',                    # web (the engine's web interface, the default) · native (Qt widgets)
     'first_run_done': False,
     'keep_running': False,                 # local background service: runs continue after the window closes

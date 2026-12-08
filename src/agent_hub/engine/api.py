@@ -39,7 +39,7 @@ class Api(NewspaperRoutes):
         r('GET', '/api/v1/events', self.events_since)
         r('GET', '/api/v1/me', lambda q: q.device)
         r('GET', '/api/v1/devices', lambda q: {'devices': self.server.devices.list()})
-        r('POST', '/api/v1/devices/pairing', self.new_pairing, local=True)
+        r('POST', '/api/v1/devices/pairing', self.new_pairing)        # 0.10: from any paired device
         r('PATCH', '/api/v1/devices/{id}', self.rename_device, local=True)
         r('DELETE', '/api/v1/devices/{id}', self.revoke_device, local=True)
         # ---- projects and chats
@@ -198,6 +198,8 @@ class Api(NewspaperRoutes):
         return {'token': token, 'device': device}
 
     def new_pairing(self, q):
+        if (q.device or {}).get('kind') != 'local':
+            self.engine.events.publish('devices.pairing', by=(q.device or {}).get('name', ''))
         code = self.server.devices.new_code(str(q.get('name', '')))
         base = str(q.get('base') or (('https://' + self.engine.conf['serve_hosts'][0]) if self.engine.conf.get(
             'serve_hosts') else self.server.url)).rstrip('/')

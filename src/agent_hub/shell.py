@@ -541,7 +541,7 @@ class HubWebWindow(QMainWindow):
 
     def __init__(self, link: EngineLink):
         super().__init__()
-        self.setWindowTitle('Agent Hub')
+        self.setWindowTitle('Mona')
         icon = Path(__file__).resolve().parent / 'resources' / 'agent-hub.svg'
         self.setWindowIcon(QIcon(str(icon)))
         self.web = HubWebView(link, self)
@@ -585,7 +585,7 @@ class HubWebDock(QDockWidget):
     shownChanged = Signal(bool)
 
     def __init__(self, link: EngineLink, main_window, theme=None, shortcut: str = 'Ctrl+Alt+A'):
-        super().__init__('Agent Hub', main_window)
+        super().__init__('Mona', main_window)
         self.setObjectName('AgentHubWebDock')
         self.web = HubWebView(link, self, theme=theme)
         self.setWidget(self.web)

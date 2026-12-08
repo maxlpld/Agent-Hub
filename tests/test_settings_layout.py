@@ -31,6 +31,8 @@ CHANGED = {
     'worktrees_root': '/tmp/wt', 'repos_root': '/tmp/repos', 'ci_command': 'make test', 'push_approval': False,
     'push_run_finished': False, 'push_reminder': False, 'mcp_servers': [{'name': 'tool', 'enabled': False}],
     'update_check_at_start': False,
+    'auto_tiers': False, 'fast_model_claude': 'haiku', 'fast_effort_codex': 'medium', 'smart_model_claude': 'opus',
+    'smart_effort_codex': 'medium', 'theme_name': 'mona-night', 'usage_icons': 'rings',
     'meeting_reminders': False, 'meeting_reminder_minutes': 7, 'meeting_reminder_all_events': True,
     'meeting_reminder_sound': False, 'push_meeting': False, 'todo_panel_width': 420,
     'file_search_roots': ['/tmp/files'], 'attach_paths': False, 'mail_watches': False,
