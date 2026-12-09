@@ -100,6 +100,21 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/engine/handoff` | this computer only: a newer Mona asks for the data folder; accepted only when no agent is working (the windows reconnect to the newer engine) |
 | POST | `/api/v1/updates/install` | this computer only: download the wheel, verify its SHA-256, install it (pipx / pip); `{hosted: true, needs: [1, 3]}` inside a host: also check the release pin (wheel and package tree hash) and unpack it into the user versions folder |
 | GET | `/api/v1/updates/progress` | the running update: `{state, percent, message, version, error, current}` (with `{background: true}` the install returns at once) |
+| GET | `/api/v1/pi/router` | 0.12: Pi's router (pi-shift-router): the current setup, its problems (a judge that points to a local model that is not running, models Pi does not list …) and a proposed setup built from Pi's accounts and models; nothing is changed |
+| POST | `/api/v1/pi/router` | `{config}`: write the router setup the user accepted; the previous file is kept as `pi-shift-router.json.bak-<date>` and idle Pi processes restart |
+| GET | `/api/v1/research` | 0.12: research sources: Zotero (on, mode, library, key stored) and Consensus (on, signed in); no secrets |
+| POST | `/api/v1/research/zotero/detect` | look for the Zotero app and its data folder on the computer that runs Mona |
+| POST | `/api/v1/research/zotero/key` | `{key}`: store the zotero.org API key (keyring or the engine vault) |
+| DELETE | `/api/v1/research/zotero/key` | forget the zotero.org API key |
+| POST | `/api/v1/research/zotero/test` | test the Zotero connection: `{connected, message}` |
+| POST | `/api/v1/research/consensus/signin` | `{origin}`: start the Consensus sign-in; answers `{url, state, paste}` (open `url`; with `paste` the user pastes the address the browser ends on) |
+| GET | `/api/v1/research/consensus/callback` | where consensus.app sends the browser back (public, checked by the one-time `state`); shows a small page |
+| POST | `/api/v1/research/consensus/finish` | `{address}`: finish the sign-in with the address the browser ended on |
+| POST | `/api/v1/research/consensus/key` | `{key}`: use a Consensus API key instead of the sign-in |
+| DELETE | `/api/v1/research/consensus` | sign out of Consensus (the token and the key are forgotten) |
+| POST | `/api/v1/research/consensus/test` | test the Consensus connection: `{connected, message}` |
+| POST | `/api/v1/research/search` | `{source: 'zotero' \| 'consensus', query, limit}`: one search (the chat commands /zotero and /consensus use it) |
+| GET | `/api/v1/commands` | 0.12: the chat commands (`/claude`, `/research`, `/note` …) with their arguments, description and group |
 | GET | `/api/v1/badges` | sidebar badges: `calendar` (events left today), `todo` (due today or overdue), `mail` (unread + drafts waiting) |
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |

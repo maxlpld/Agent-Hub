@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.12.0 — Small questions get small models, Pi works, commands, Zotero and Consensus
+
+- **Auto picks a small model for a small question.** The size rules counted the word "test" as a coding task, so
+  "test auto" or "this is a test, tell me which model…" went to the strongest setting (Opus). Short questions now
+  get the quick setting: Claude Code uses **Haiku** (the old default "sonnet" moves to "haiku" once; a model you
+  chose yourself is kept) and Codex a low reasoning effort. The agent is told how Mona chose it, so "which model and
+  why?" gets a true answer, and an agent that is answering is no longer described as "not signed in".
+- **Pi never answers with a blank.** When Pi's model call failed (for example its router waited for a local judge
+  model that is not running), the error stayed in the log and the reply was empty. The chat now says why, with what
+  to do.
+- **Pi's router, checked and set up for you.** Settings › Agents › *Pi's router* reads Pi's router setup, lists what
+  is wrong with it, and proposes one built from the accounts signed in to Pi and the models it lists (a small model
+  for Fast, the strongest for Smart, the judge on the Fast tier unless a local model runs). Nothing changes until you
+  click *Use this setup*; the old file is kept as a backup.
+- **Auto, or Pi's router.** Settings › Routing › *Auto decides*: Mona picks the agent and its strength (as before),
+  or every Auto message goes to Pi and Pi's router picks the model.
+- **The routing profile is in the model picker.** Eco · Balanced · Performance · Local only · Manual sit at the top of
+  the list that opens from the message box, with a link to the routing settings; each entry shows its Mona icon
+  (fish: Claude, bowl: ChatGPT, yarn: other clouds) instead of a colour bar. The top-right corner has a Settings
+  button instead of the profile list.
+- **Commands.** Type `/` in the message box: `/claude`, `/codex`, `/pi`, `/local`, `/auto`, `/quick`, `/deep`,
+  `/research`, `/zotero`, `/consensus`, `/note`, `/todo`, `/new`, `/brainstorm`, `/profile`, `/help`. Settings ›
+  **Commands** lists them all. They work the same on every device.
+- **Zotero and Consensus for the research agents.** Settings › **Research sources**: your Zotero library (its
+  database file, the Zotero app, or zotero.org with a key when Mona runs on a server) and your Consensus account
+  (signed in from any device: Consensus sends the browser back to Mona's own address, or you paste the address).
+  Claude Code and Codex get them as tools with each turn, Pi as a command; the research crew searches them first and
+  cites exactly. `/research` addresses the crew; a message asking for papers or sources gets it automatically.
+- Agents are told they run in **Mona** (they still said Agent Hub).
+
 ## 0.11.1 — A reply no longer vanishes
 
 - **Replies stay on the page.** When the page fetched the chat again while a reply was arriving (after the live

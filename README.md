@@ -59,7 +59,10 @@ the app (Settings › Mode & server), with a *Test connection* button.
 | Project files | `instructions.md`, playbooks the assistant writes the first time it does a task with you, templates it fills (PDF forms, spreadsheet cells, document placeholders), your private values kept apart; share a project as .zip without the private values |
 | Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
 | Agents and models | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
-| Routing | Profiles Eco · Balanced · Performance · Local only · Manual; per-account concurrency; busy model → ask / switch / queue |
+| Routing | Profiles Eco · Balanced · Performance · Local only · Manual, chosen in the model picker of the message box; on Auto a short request gets a small model (Haiku, low effort) and a development task the strongest; Auto can also hand every message to Pi's router; per-account concurrency; busy model → ask / switch / queue |
+| Pi's router | Settings › Agents checks Pi's router setup (a judge that is not running, models Pi does not list) and proposes one built from the accounts signed in to Pi; nothing changes until you click *Use this setup*, and the old file is kept |
+| Commands | Type `/` in the message box: `/claude`, `/codex`, `/pi`, `/local`, `/auto`, `/quick`, `/deep`, `/research`, `/zotero`, `/consensus`, `/note`, `/todo`, `/new`, `/brainstorm`, `/profile`, `/help`; all listed in Settings › Commands — [docs/COMMANDS.md](docs/COMMANDS.md) |
+| Research sources | Your Zotero library (database file, the Zotero app, or zotero.org for a server) and Consensus (your own account, signed in from any device) for the research crew: the agents search them first and cite exactly — [docs/RESEARCH.md](docs/RESEARCH.md) |
 | Approvals | Allowed folders or full access; otherwise Allow / Always allow / Deny cards, answerable from any paired device. Anything that would leave on your behalf (e-mail, push, upload, post) always asks, also with full access |
 | Worktrees | A chat that changes a git repository works in its own worktree and branch; *Review changes* shows the diff and the local CI result; Merge only when green, or Open PR / Keep working / Discard |
 | Skills | One library in the open Agent Skills format for Claude Code, Codex and Pi (and matching instructions for chat models); add from a folder, a .zip / .skill file, a GitHub URL or by asking in a chat — always after an approval card that lists the files, pinned to the approved content |
@@ -105,6 +108,8 @@ Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md
 * [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
 * [docs/NEWSPAPER.md](docs/NEWSPAPER.md) — the Daily Paper: setup on a server, model and budget, library access,
   printing, the Magic Mirror feed, privacy
+* [docs/COMMANDS.md](docs/COMMANDS.md) — the chat commands (`/research`, `/claude`, `/note` …)
+* [docs/RESEARCH.md](docs/RESEARCH.md) — Zotero and Consensus for the research agents, on a desktop or a server
 * [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Mona (pinned version + hash)
 * [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/INSTALL.md](docs/INSTALL.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 

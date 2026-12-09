@@ -248,7 +248,7 @@ def test_every_backend_gets_the_setup_context(engine_api):
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'hello'})
     _finish(api, chat)
     context = (handle.engine.root / 'context' / f"{chat['id']}.md").read_text(encoding='utf8')
-    assert '## Agent Hub setup' in context and 'You are answering through: Claude Code' in context
+    assert '## Mona setup' in context   # 0.12: the agents are told they run in Mona and 'You are answering through: Claude Code' in context
 
 
 # ------------------------------------------------------------------ @mentions and an explicit choice

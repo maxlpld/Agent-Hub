@@ -24,6 +24,10 @@ PAGES = [
      'intro': 'What agents may do without asking for your approval.'},
     {'key': 'mode', 'title': 'Mode & server', 'icon': 'server',
      'intro': 'Where the AI runs, and which devices can reach it.'},
+    {'key': 'research', 'title': 'Research sources', 'icon': 'book',
+     'intro': 'Your Zotero library and Consensus, searched by the research agents.'},
+    {'key': 'commands', 'title': 'Commands', 'icon': 'prompt',
+     'intro': 'Type / to send to an agent, research or file a note.'},
     {'key': 'skills', 'title': 'Skills', 'icon': 'skill',
      'intro': 'Extra abilities for every agent, checked before they are installed.'},
     {'key': 'calendar', 'title': 'Calendar', 'icon': 'calendar',
@@ -111,6 +115,10 @@ SETTINGS = {
                         'Eco saves money, Balanced fits the task, Performance tries strong models first, Local never '
                         'uses the cloud.'),
     'preference': ('routing', 'Profiles', 'Agent order', 'The order Auto tries agents in for large tasks.'),
+    'auto_engine': ('routing', 'Profiles', 'Auto decides', "Mona picks the agent and its strength, or every Auto "
+                    "message goes to Pi and Pi's router picks the model."),
+    'tiers_012': ('routing', 'Profiles', 'Short-request model updated', 'Set once when the old default for short '
+                  'requests became haiku.'),
     'auto_tiers': ('routing', 'Profiles', 'Model by request',
                    'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
     'fast_model_claude': ('routing', 'Profiles', 'Claude Code, short requests', 'A Claude Code model name such as '
@@ -158,6 +166,18 @@ SETTINGS = {
     'listen_everywhere': ('mode', 'Advanced', 'Listen on all networks', 'Only after the warning. Tailscale Serve is '
                                                                         'the safe way.'),
     'listen_everywhere_acknowledged': ('mode', 'Advanced', 'Warning accepted', 'Set together with the option above.'),
+    # ---- 0.12: Research sources
+    'zotero_enabled': ('research', 'Zotero', 'Use my Zotero library', 'The agents can search your library, read '
+                       'abstracts, notes and indexed full text. Read-only.'),
+    'zotero_mode': ('research', 'Zotero', 'How to reach Zotero', 'Automatic, the database file, the Zotero app, or '
+                    'zotero.org with an API key (for a server).'),
+    'zotero_library_type': ('research', 'Zotero', 'Library type', 'Your own library or a group library (zotero.org).'),
+    'zotero_library_id': ('research', 'Zotero', 'Library ID', 'The number zotero.org shows under Settings › Security.'),
+    'zotero_data_dir': ('research', 'Zotero', 'Zotero data folder', 'Empty: found automatically.'),
+    'consensus_enabled': ('research', 'Consensus', 'Use Consensus', 'Search peer-reviewed papers with your own '
+                          'Consensus account.'),
+    'research_auto': ('research', 'Research agents', 'Research automatically', 'A message asking for papers or '
+                      'sources gets the research crew and your sources, without /research.'),
     # ---- Agents
     'worktrees': ('agents', 'Advanced', 'Worktree per chat',
                   'A chat working in a repository gets its own branch and folder, merged after CI.'),
@@ -319,6 +339,10 @@ ACTIONS = [
     ('mode', 'Devices', 'Pair a device', 'Pair a phone or PC with a code or QR code, or revoke one.'),
     ('mode', 'Where the AI runs', 'Test connection', 'Checks the address, the engine and Tailscale.'),
     ('skills', 'Skills', 'Add a skill', 'From a link, a folder or a zip; checked first.'),
+    ('research', 'Consensus', 'Sign in to Consensus', 'Opens consensus.app in the browser; no password is stored.'),
+    ('research', 'Zotero', 'Find Zotero', 'Looks for the Zotero app and its data folder on this computer.'),
+    ('commands', 'Commands', 'Chat commands', '/claude, /codex, /pi, /research, /zotero, /note, /todo and more.'),
+    ('agents', "Pi's router", "Check Pi's router", "Checks Pi's model setup and proposes one that works."),
     ('calendar', 'Import and sync', 'Import or subscribe', 'Add an .ics file, subscribe to a link, or sync two ways.'),
     ('email', 'Accounts', 'Add a mail account', 'IMAP with an app password, Gmail or Microsoft 365.'),
     ('updates', 'Updates', 'Check for updates', 'Look for a new release now.'),
