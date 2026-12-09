@@ -840,12 +840,13 @@ async function steadyChat(state, chatId) {
   }
   return [chat, seen];
 }
-function keepRun(state, chatId, run, seen) {
+export function keepRun(state, chatId, run, seen) {
   if (!run) return;
   const now = state.runs[chatId];
-  if (now && runEvents(state, chatId) !== seen) {          // events arrived meanwhile: keep their state and text
-    state.runs[chatId] = { ...run, state: now.state, partial: now.partial, info: now.info, model: now.model,
-      activity: now.activity };
+  if (now && runEvents(state, chatId) !== seen) {
+    // events arrived meanwhile: everything they keep up to date (state, text, approval and other cards) stays;
+    // the fetched copy only fills in what the live state does not have (0.12: an approval card was lost here)
+    state.runs[chatId] = { ...run, ...now };
     return;
   }
   state.runs[chatId] = run;

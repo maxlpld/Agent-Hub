@@ -465,9 +465,9 @@ def test_research_secrets_never_go_to_a_plain_file(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------ the page
 def test_the_page_has_the_picker_profiles_commands_and_settings_button():
-    picker = (WEB / 'js' / 'picker.js').read_text()
-    chat = (WEB / 'js' / 'chat.js').read_text()
-    settings = (WEB / 'js' / 'settings.js').read_text()
+    picker = (WEB / 'js' / 'picker.js').read_text(encoding='utf8')
+    chat = (WEB / 'js' / 'chat.js').read_text(encoding='utf8')
+    settings = (WEB / 'js' / 'settings.js').read_text(encoding='utf8')
     assert 'providerIcon' in picker and 'marker' not in picker and 'profile-chip' in picker
     assert "profile-select" not in chat and "button('Settings'" in chat and 'pageCommand' in chat
     for name in ('sec_pi_router', 'sec_zotero', 'sec_consensus', 'page_commands'):
@@ -516,6 +516,33 @@ def test_picker_commands_and_settings_in_the_browser(hub):
         page.goto(handle.url + '/#/settings/agents')
         page.wait_for_selector("text=Pi is not installed on the computer that runs Mona.")
         assert errors == []
+    finally:
+        browser.close()
+        pw.stop()
+
+
+def test_a_fetch_that_ends_late_keeps_the_live_approval_card(hub):
+    """0.12: a chat fetch that started during the first reply ended during the next turn; its older copy replaced
+    the approval card that had just arrived (the header said "Waiting for you", no card). Seen on CI."""
+    from test_web_ui import _browser
+    handle, api = hub
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context()
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        page.goto(handle.url + '/')
+        page.wait_for_selector('.sidebar .brand')
+        kept = page.evaluate("""() => import('./js/chat.js').then(({ keepRun }) => {
+          const card = { id: 'a1', title: 'Push to GitHub' };
+          const state = { runs: { c: { state: 'approval', approvals: [card], partial: '' } }, runSeq: { c: 9 } };
+          keepRun(state, 'c', { state: 'running', approvals: [], partial: '', backend: 'fake' }, 5);  // events came in
+          const merged = state.runs.c;
+          const quiet = { runs: { c: { state: 'running', approvals: [] } }, runSeq: { c: 5 } };
+          keepRun(quiet, 'c', { state: 'approval', approvals: [card] }, 5);                           // nothing came in
+          return [merged.state, merged.approvals.length, merged.backend, quiet.runs.c.approvals.length];
+        })""")
+        assert kept == ['approval', 1, 'fake', 1]
     finally:
         browser.close()
         pw.stop()
