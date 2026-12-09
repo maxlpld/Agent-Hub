@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import html
 import io
 import datetime as dt
 import json
@@ -99,6 +100,22 @@ class Api(NewspaperRoutes):
         r('GET', '/api/v1/updates/progress', self.updates_progress)    # 0.9.1: any paired device; runs on the engine
         r('POST', '/api/v1/engine/handoff', self.engine_handoff, local=True)
         r('PUT', '/api/v1/settings', self.put_settings)
+        r('GET', '/api/v1/pi/router', self.pi_router)                  # 0.12: Pi's router: check and proposal
+        # ---- 0.12: research sources (Zotero, Consensus) and chat commands
+        r('GET', '/api/v1/research', self.research_status)
+        r('POST', '/api/v1/research/zotero/detect', self.research_zotero_detect)
+        r('POST', '/api/v1/research/zotero/key', self.research_zotero_key)
+        r('DELETE', '/api/v1/research/zotero/key', self.research_zotero_key_remove)
+        r('POST', '/api/v1/research/zotero/test', self.research_zotero_test)
+        r('POST', '/api/v1/research/consensus/signin', self.research_consensus_signin)
+        r('GET', '/api/v1/research/consensus/callback', self.research_consensus_callback, public=True)
+        r('POST', '/api/v1/research/consensus/finish', self.research_consensus_finish)
+        r('POST', '/api/v1/research/consensus/key', self.research_consensus_key)
+        r('DELETE', '/api/v1/research/consensus', self.research_consensus_signout)
+        r('POST', '/api/v1/research/consensus/test', self.research_consensus_test)
+        r('POST', '/api/v1/research/search', self.research_search)
+        r('GET', '/api/v1/commands', self.commands_list)
+        r('POST', '/api/v1/pi/router', self.pi_router_apply)
         r('GET', '/api/v1/providers', self.providers)
         r('POST', '/api/v1/providers', self.add_provider)
         r('DELETE', '/api/v1/providers/{id}', self.remove_provider)
@@ -704,6 +721,145 @@ class Api(NewspaperRoutes):
         acc = setup_info.cached() or setup_info.accounts(backends, self.engine.ai_conf)
         return {'lines': setup_info.summary_lines(acc), 'accounts': {k: v for k, v in acc.items()
                                                                      if k in ('claude', 'codex', 'pi')}}
+
+    def _pi_backend(self) -> dict:
+        backends = self.call(lambda: list(self.engine.backends))
+        return next((b for b in backends if b.get('kind') == 'pi'), {})
+
+    def pi_router(self, q):
+        """0.12: Pi's router setup, what is wrong with it, and a setup that works (nothing is changed here)."""
+        from .. import pi_router
+        from ..agents import ollama
+        pi = self._pi_backend()
+        if not pi:
+            return {'available': False, 'message': 'Pi is not installed on the computer that runs Mona.'}
+        local = []
+        try:
+            if ollama.running(timeout=1.0):
+                local = [m.get('name', '') for m in sorted(ollama.installed(timeout=2), key=lambda m: m.get('size', 0))]
+        except Exception:
+            local = []
+        out = pi_router.status(pi.get('executable', ''), pi.get('env') or {},
+                               self.engine.conf.get('routing_profile', 'balanced'), [n for n in local if n])
+        out.update(available=True, managed=bool(pi.get('managed')))
+        return out
+
+    def pi_router_apply(self, q):
+        """Write the router setup the user accepted (the previous file is kept as a dated backup)."""
+        from .. import pi_router
+        pi = self._pi_backend()
+        if not pi:
+            raise KeyError('Pi is not installed')
+        config = q.get('config')
+        if not isinstance(config, dict):
+            raise ValueError('config is missing')
+        result = pi_router.apply(config, pi_router.agent_dir(pi.get('env') or {}))
+        self.call(self.engine.restart_pi_backends)
+        return result
+
+    # ---- 0.12: research sources
+    def research_status(self, q):
+        """What Settings › Research sources shows (no secrets, nothing contacted)."""
+        from ..research import consensus, library
+        conf = self.engine.conf
+        return {'zotero': {'enabled': bool(conf.get('zotero_enabled')), 'mode': conf.get('zotero_mode', 'auto'),
+                           'library_type': conf.get('zotero_library_type', 'user'),
+                           'library_id': conf.get('zotero_library_id', ''),
+                           'data_dir': conf.get('zotero_data_dir', ''), 'has_key': bool(library.zotero_api_key())},
+                'consensus': {'enabled': bool(conf.get('consensus_enabled')), 'signed_in': consensus.signed_in(),
+                              'api_key': bool(consensus.api_key())},
+                'research_auto': bool(conf.get('research_auto', True))}
+
+    def research_zotero_detect(self, q):
+        from ..research import library
+        return library.detect_zotero(dict(self.engine.conf))
+
+    def research_zotero_key(self, q):
+        from ..research import secrets, library
+        key = str(q.get('key') or '').strip()
+        if not key or len(key) > 200 or not key.isalnum():
+            raise ValueError('Paste the Zotero API key (letters and digits).')
+        return {'stored': secrets.put(library.ZOTERO_KEY_NAME, key)}
+
+    def research_zotero_key_remove(self, q):
+        from ..research import secrets, library
+        secrets.clear(library.ZOTERO_KEY_NAME)
+        return {'ok': True}
+
+    def research_zotero_test(self, q):
+        from ..research import library
+        return library.zotero_status(dict(self.engine.conf, zotero_enabled=True))
+
+    def research_consensus_signin(self, q):
+        """Start the browser sign-in; Consensus sends the browser back to this server's own address."""
+        from ..research import consensus
+        origin = str(q.get('origin') or '').rstrip('/')
+        if not re.fullmatch(r'https?://[A-Za-z0-9.\-\[\]:]{1,200}', origin):
+            raise ValueError('origin is missing')
+        try:
+            return dict(consensus.begin(origin + '/api/v1/research/consensus/callback'), paste=False)
+        except consensus.ConsensusError as first:
+            # Consensus may accept only a loopback address: the browser then ends on an error page whose address
+            # the user pastes into Settings (it carries the answer)
+            try:
+                return dict(consensus.begin('http://127.0.0.1:53682/callback'), paste=True)
+            except consensus.ConsensusError:
+                raise ApiError(502, str(first))
+
+    def research_consensus_callback(self, q):
+        from ..research import consensus
+        query = {k: v[0] for k, v in q.query.items()}
+        try:
+            consensus.complete(query)
+            title, text = 'Signed in to Consensus', 'You can close this tab and return to Mona.'
+            self.engine.loop.call_soon(lambda: self.engine.events.publish('research.changed'))
+        except consensus.ConsensusError as exc:
+            title, text = 'Sign-in not completed', html.escape(str(exc))
+        page = consensus.CALLBACK_PAGE.format(title=title, text=text)
+        return 200, page.encode('utf8'), 'text/html; charset=utf-8'
+
+    def research_consensus_finish(self, q):
+        from ..research import consensus
+        try:
+            result = consensus.complete_from_url(str(q.get('address') or ''))
+        except consensus.ConsensusError as exc:
+            raise ValueError(str(exc))
+        self.engine.loop.call_soon(lambda: self.engine.events.publish('research.changed'))
+        return result
+
+    def research_consensus_key(self, q):
+        from ..research import consensus, secrets
+        key = str(q.get('key') or '').strip()
+        if not key or len(key) > 400 or any(c.isspace() for c in key):
+            raise ValueError('Paste the Consensus API key.')
+        return {'stored': secrets.put(consensus.API_KEY_NAME, key)}
+
+    def research_consensus_signout(self, q):
+        from ..research import consensus
+        consensus.sign_out()
+        return {'ok': True}
+
+    def research_consensus_test(self, q):
+        from ..research import consensus
+        return consensus.status()
+
+    def research_search(self, q):
+        """The chat commands /zotero and /consensus, and the search box of the settings page."""
+        from ..research import library, tools
+        source, query = str(q.get('source') or ''), str(q.get('query') or '').strip()
+        conf = dict(self.engine.conf)
+        try:
+            if source == 'zotero':
+                return {'source': source, 'items': library.zotero_search(query, int(q.get('limit') or 10), conf=conf)}
+            if source == 'consensus':
+                return {'source': source, 'text': tools.consensus_search(query, conf)}
+        except library.LiteratureError as exc:
+            raise ApiError(409, str(exc))
+        raise ValueError('source is zotero or consensus')
+
+    def commands_list(self, q):
+        from .. import commands
+        return {'commands': commands.catalog()}
 
     def refresh_accounts(self, q):
         """Look again for agents, sign-ins and local models, and refresh the usage rings."""

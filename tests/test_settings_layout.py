@@ -33,6 +33,10 @@ CHANGED = {
     'update_check_at_start': False,
     'auto_tiers': False, 'fast_model_claude': 'haiku', 'fast_effort_codex': 'medium', 'smart_model_claude': 'opus',
     'smart_effort_codex': 'medium', 'theme_name': 'mona-night', 'usage_icons': 'rings',
+    # 0.12: who decides on Auto, research sources
+    'auto_engine': 'pi', 'tiers_012': True, 'zotero_enabled': True, 'zotero_mode': 'web',
+    'zotero_library_type': 'group', 'zotero_library_id': '12345', 'zotero_data_dir': '/tmp/zotero',
+    'consensus_enabled': True, 'research_auto': False,
     'meeting_reminders': False, 'meeting_reminder_minutes': 7, 'meeting_reminder_all_events': True,
     'meeting_reminder_sound': False, 'push_meeting': False, 'todo_panel_width': 420,
     'file_search_roots': ['/tmp/files'], 'attach_paths': False, 'mail_watches': False,

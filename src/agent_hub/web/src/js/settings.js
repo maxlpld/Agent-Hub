@@ -13,7 +13,7 @@ import { guideView, diagram } from './guide.js';
 const FALLBACK_PAGES = [
   ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'ai'],
   ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
-  ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
+  ['research', 'Research sources', 'book'], ['commands', 'Commands', 'prompt'], ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
   ['voice', 'Voice', 'mic'], ['newspaper', 'Daily Paper', 'newspaper'],
   ['personalization', 'Personalisation', 'palette'], ['devices', 'Devices', 'devices'],
   ['updates', 'Updates', 'download'], ['about', 'About', 'info'],
@@ -28,7 +28,9 @@ const SECTIONS = {
   general: [['Interface', 'page_general'], ['Start', 'sec_start'], ['Files', 'sec_files'], ['Notifications', 'page_notifications'],
     ['Back up and move', 'sec_backup'], ['Share a profile', 'page_profile']],
   accounts: [['Cloud subscriptions', 'sec_subscriptions'], ['API keys and local models', 'page_models']],
-  agents: [['', 'sec_agents'], ['', 'sec_worktrees_advanced']],
+  agents: [['', 'sec_agents'], ["Pi's router", 'sec_pi_router'], ['', 'sec_worktrees_advanced']],
+  research: [['Zotero', 'sec_zotero'], ['Consensus', 'sec_consensus'], ['Research agents', 'sec_research_agents']],
+  commands: [['', 'page_commands']],
   routing: [['Profiles and limits', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
   permissions: [['', 'page_permissions']],
   mode: [['', 'page_mode'], ['Server guide', 'sec_guide'], ['Devices', 'page_devices']],
@@ -116,7 +118,7 @@ export class SettingsView {
   }
 
   refresh() { this.render(); }
-  onEvent(e) { if (['devices.changed', 'skills.changed'].includes(e.type) && this.state.view === 'settings') this.render(); }
+  onEvent(e) { if (['devices.changed', 'skills.changed', 'research.changed'].includes(e.type) && this.state.view === 'settings') this.render(); }
 
   get conf() { return this.state.settings; }
 
@@ -547,6 +549,11 @@ export class SettingsView {
           c.default_backend, (v) => this.save({ default_backend: v }))),
         field('Busy model', select([['ask', 'Ask me which model to use'], ['auto', 'Switch to a free model'], ['queue', 'Wait until it is free']],
           c.when_busy, (v) => this.save({ when_busy: v }))),
+        field('Auto decides', select([['mona', 'Mona: picks the agent and its strength'], ['pi', "Pi: Pi's router picks the model"]],
+          c.auto_engine || 'mona', (v) => this.save({ auto_engine: v }))),
+        h('p', { class: 'muted small-text' }, (c.auto_engine === 'pi')
+          ? "On Auto every message goes to Pi; Pi's router (Settings › Agents › Pi's router) picks among the accounts signed in to Pi."
+          : 'On Auto Mona chooses Claude Code, Codex or Pi for each message, and a quick or strong setting by the size of the request.'),
         toggle('Local for short questions', c.local_for_small, (v) => this.save({ local_for_small: v }), 'Use a local model for short questions when one is installed. Saves tokens.'),
         toggle('Model by request', c.auto_tiers !== false, (v) => this.save({ auto_tiers: v }),
           'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
@@ -566,6 +573,151 @@ export class SettingsView {
         toggle('Web research (read-only)', c.brainstorm_research, (v) => this.save({ brainstorm_research: v })),
         field('Token budget (0 = no limit)', h('input', { type: 'number', min: 0, step: 1000, value: c.brainstorm_budget_tokens,
           onchange: (e) => this.save({ brainstorm_budget_tokens: Number(e.target.value) }) }))));
+  }
+
+  // ------------------------------------------------------------ 0.12: Pi's router
+  async sec_pi_router(p) {
+    const box = h('div', { class: 'section' }, h('p', { class: 'muted' }, "Checking Pi's router…"));
+    p.append(box);
+    let r;
+    try { r = await api.get('/api/v1/pi/router'); } catch (e) { put(box, h('p', { class: 'muted' }, e.message)); return; }
+    if (!r.available) { put(box, h('p', { class: 'muted' }, r.message)); return; }
+    const list = (items) => h('ul', { class: 'router-list' }, (items || []).map((x) => h('li', {}, x)));
+    const cur = r.current || {};
+    const parts = [h('p', { class: 'small-text' }, "Pi picks a model for each message with its router (pi-shift-router). ",
+      r.exists ? h('span', { class: 'muted' }, r.path) : 'There is no router setup yet.')];
+    if (r.exists) {
+      parts.push(h('div', { class: 'grid2' },
+        h('div', {}, h('strong', {}, 'Fast'), list(cur.fast)), h('div', {}, h('strong', {}, 'Smart'), list(cur.smart)),
+        h('div', {}, h('strong', {}, 'Judge'), list(cur.judge)),
+        h('div', {}, h('strong', {}, 'Economics'), list([cur.economics + (cur.enabled ? '' : ' (router off)')]))));
+    }
+    if ((r.problems || []).length) {
+      parts.push(h('div', { role: 'status' }, r.problems.map((x) => h('p', { class: 'problem ' + x.level }, icon(x.level === 'error' ? 'warning' : 'info'), ' ', x.text))));
+    } else if (r.exists) parts.push(h('p', { class: 'small-text' }, icon('check'), ' The setup looks right.'));
+    if (r.models_error) parts.push(h('p', { class: 'muted small-text' }, "Pi's model list could not be read: " + r.models_error));
+    if (r.proposal) {
+      const ps = r.proposal_summary;
+      parts.push(h('h4', {}, (r.problems || []).length || !r.exists ? 'Proposed setup' : 'Another setup you can use'),
+        h('p', { class: 'muted small-text' }, `From the accounts signed in to Pi (${(r.accounts || []).join(', ') || 'none'}) and the ${r.models} models it lists. ` +
+          'Economics follow your routing profile.'),
+        h('div', { class: 'grid2' },
+          h('div', {}, h('strong', {}, 'Fast'), list(ps.fast)), h('div', {}, h('strong', {}, 'Smart'), list(ps.smart)),
+          h('div', {}, h('strong', {}, 'Judge'), list(ps.judge)), h('div', {}, h('strong', {}, 'Economics'), list([ps.economics]))),
+        h('div', { class: 'row' }, button('Use this setup', { kind: 'primary', icon: 'check', onclick: async () => {
+          const ok = await confirmDialog("Pi's router", `Mona writes this setup to ${r.path}. The current file is kept next to it as a dated backup. ` +
+            'Pi uses it from its next message.', 'Use this setup');
+          if (!ok) return;
+          try { const w = await api.post('/api/v1/pi/router', { config: r.proposal }); toast(w.backup ? 'Saved; the old setup was kept as a backup' : 'Saved'); this.render(); }
+          catch (e) { toast(e.message, 'error'); }
+        } }), button('Check again', { icon: 'refresh', onclick: () => this.render() })));
+    } else if (r.proposal_error) parts.push(h('p', { class: 'muted small-text' }, r.proposal_error));
+    put(box, ...parts);
+  }
+
+  // ------------------------------------------------------------ 0.12: research sources
+  async researchState() { return api.get('/api/v1/research'); }
+
+  async sec_zotero(p) {
+    const st = await this.researchState();
+    const z = st.zotero;
+    const result = h('p', { class: 'small-text', role: 'status' });
+    const test = async () => {
+      result.textContent = 'Testing…';
+      try { const r = await api.post('/api/v1/research/zotero/test'); result.textContent = r.message; result.className = 'small-text ' + (r.connected ? '' : 'problem error'); }
+      catch (e) { result.textContent = e.message; }
+    };
+    const key = h('input', { type: 'password', autocomplete: 'off', placeholder: z.has_key ? 'Saved (type to replace)' : 'Zotero API key (read-only is enough)' });
+    const web = z.mode === 'web';
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'The agents can search your library, read abstracts and notes, and the full text Zotero indexed. Nothing in Zotero is changed.'),
+      toggle('Use my Zotero library', z.enabled, async (v) => { await this.save({ zotero_enabled: v }); this.render(); }),
+      z.enabled ? h('div', {},
+        field('How to reach Zotero', select([['auto', 'Automatic: the Zotero app, else its database file'], ['database', 'The Zotero database file on this computer'],
+          ['local', 'The Zotero app on this computer (7 or later)'], ['web', 'zotero.org with an API key (Mona on a server)']], z.mode,
+          async (v) => { await this.save({ zotero_mode: v }); this.render(); })),
+        web ? h('div', {},
+          h('p', { class: 'muted small-text' }, 'On zotero.org: Settings › Security › Create new private key (read access is enough). The Library ID is the number shown there as “Your user ID”.'),
+          h('div', { class: 'grid2' },
+            field('Library type', select([['user', 'My library'], ['group', 'A group library']], z.library_type, (v) => this.save({ zotero_library_type: v }))),
+            field('Library ID', h('input', { value: z.library_id, inputmode: 'numeric', onchange: (e) => this.save({ zotero_library_id: e.target.value.trim() }) }))),
+          field('API key', key),
+          h('div', { class: 'row' },
+            button('Save key', { icon: 'key', onclick: async () => {
+              try { const r = await api.post('/api/v1/research/zotero/key', { key: key.value }); key.value = ''; toast('Key ' + r.stored); this.render(); }
+              catch (e) { toast(e.message, 'error'); } } }),
+            z.has_key ? button('Remove key', { icon: 'trash', kind: 'ghost', onclick: async () => { await api.del('/api/v1/research/zotero/key'); this.render(); } }) : null))
+          : h('div', {},
+            field('Zotero data folder', h('input', { value: z.data_dir, placeholder: 'Empty: found automatically', onchange: (e) => this.save({ zotero_data_dir: e.target.value.trim() }) })),
+            h('div', { class: 'row' }, button('Test', { icon: 'check', onclick: test }), button('Find Zotero', { icon: 'search', onclick: async () => {
+              result.textContent = 'Looking…';
+              try {
+                const d = await api.post('/api/v1/research/zotero/detect');
+                result.textContent = d.found ? `Found: ${d.app ? 'the Zotero app answers' : ''}${d.app && d.data_dir ? '; ' : ''}${d.data_dir ? d.items + ' items in ' + d.data_dir : ''}.`
+                  : 'No Zotero library on the computer that runs Mona. ' + (d.app_hint || '') + ' If Mona runs on a server, choose zotero.org with an API key.';
+              } catch (e) { result.textContent = e.message; }
+            } }))),
+        web ? h('div', { class: 'row' }, button('Test', { icon: 'check', onclick: test })) : null, result) : null));
+  }
+
+  async sec_consensus(p) {
+    const st = await this.researchState();
+    const c = st.consensus;
+    const address = h('input', { type: 'url', placeholder: 'https://… (the address after signing in)' });
+    const apiKey = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Consensus API key (only if your organisation gave you one)' });
+    const result = h('p', { class: 'small-text', role: 'status' });
+    const pasteBox = h('div', { class: 'row', style: { display: 'none' } }, h('div', { class: 'grow' }, field('Finish the sign-in', address)),
+      button('Finish', { kind: 'primary', onclick: async () => {
+        try { await api.post('/api/v1/research/consensus/finish', { address: address.value }); toast('Signed in to Consensus'); this.render(); }
+        catch (e) { toast(e.message, 'error'); } } }));
+    const signIn = async () => {
+      result.textContent = 'Opening Consensus…';
+      try {
+        const r = await api.post('/api/v1/research/consensus/signin', { origin: location.origin });
+        if (bridge()) call('openExternal', r.url); else window.open(r.url, '_blank', 'noopener');
+        result.textContent = r.paste ? 'Sign in on consensus.app. The browser then shows an error page: copy its address and paste it below.'
+          : 'Sign in on consensus.app; this page updates when it is done. If the browser ends on an error page, paste its address below.';
+        pasteBox.style.display = '';
+      } catch (e) { result.textContent = e.message; }
+    };
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'Search peer-reviewed papers with your own Consensus account. Your password is typed on consensus.app only; Mona keeps a search-only sign-in in the keyring.'),
+      toggle('Use Consensus', c.enabled, async (v) => { await this.save({ consensus_enabled: v }); this.render(); }),
+      c.enabled ? h('div', {},
+        h('p', { class: 'agent-status' + (c.signed_in ? '' : ' muted') }, c.signed_in ? (c.api_key ? 'Connected with an API key.' : 'Signed in to Consensus.') : 'Not signed in.'),
+        h('div', { class: 'row' },
+          button(c.signed_in ? 'Sign in again' : 'Sign in to Consensus', { kind: c.signed_in ? '' : 'primary', icon: 'key', onclick: signIn }),
+          c.signed_in ? button('Test', { icon: 'check', onclick: async () => {
+            result.textContent = 'Testing…';
+            try { const r = await api.post('/api/v1/research/consensus/test'); result.textContent = r.message; } catch (e) { result.textContent = e.message; } } }) : null,
+          c.signed_in ? button('Sign out', { icon: 'away', kind: 'ghost', onclick: async () => { await api.del('/api/v1/research/consensus'); this.render(); } }) : null),
+        result, pasteBox,
+        collapsible('API key instead', field('API key', apiKey), button('Save key', { icon: 'key', onclick: async () => {
+          try { const r = await api.post('/api/v1/research/consensus/key', { key: apiKey.value }); apiKey.value = ''; toast('Key ' + r.stored); this.render(); }
+          catch (e) { toast(e.message, 'error'); } } }))) : null));
+  }
+
+  async sec_research_agents(p) {
+    const st = await this.researchState();
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'The research crew (Scout, Reader, Synthesist, Critic) uses these sources first, then the web, and gives exact citations. ' +
+        'Address it with /research, or let Mona call it when a message asks for papers or sources.'),
+      toggle('Research automatically', st.research_auto, (v) => this.save({ research_auto: v }),
+        'A message asking for papers or sources gets the research crew and your sources, without /research.'),
+      h('p', { class: 'muted small-text' }, 'Quick searches without a model: /zotero <words> and /consensus <question>.')));
+  }
+
+  // ------------------------------------------------------------ 0.12: commands
+  async page_commands(p) {
+    let list = [];
+    try { list = (await api.get('/api/v1/commands')).commands; } catch (e) { p.append(h('p', { class: 'muted' }, e.message)); return; }
+    p.append(h('p', { class: 'small-text muted' }, 'Type / at the start of a message to see them. @claude, @codex, @pi and @local anywhere in a message work too.'));
+    const groups = [...new Set(list.map((c) => c.group))];
+    for (const g of groups) {
+      p.append(h('h4', {}, g), h('div', { class: 'section commands-table' }, list.filter((c) => c.group === g).flatMap((c) => [
+        h('code', {}, c.name + (c.args ? ' ' + c.args : '')),
+        h('div', { class: 'cmd-desc' }, c.description)])));
+    }
   }
 
   page_permissions(p) {
