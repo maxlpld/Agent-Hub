@@ -6,7 +6,7 @@
 import { api, Client } from './api.js';
 import { h, icon, button, clear, toast, dialog, confirmDialog, toggle, select, field, put, markdown } from './ui.js';
 import { bridge, call } from './bridge.js';
-import { THEMES, findTheme, applyTheme } from './themes.js';
+import { THEMES, findTheme, applyTheme, themeChoice } from './themes.js';
 import { subscribePush, unsubscribePush, pushState } from './push.js';
 import { guideView, diagram } from './guide.js';
 
@@ -178,10 +178,18 @@ export class SettingsView {
         h('span', { class: 'dot', style: { background: v['--accent'] || 'var(--accent)' } }),
         h('span', { class: 'line', style: { background: v['--text'] || 'var(--text)' } }));
       return h('button', { class: 'theme-card' + (id === chosen ? ' active' : ''), type: 'button', 'aria-pressed': String(id === chosen),
-        onclick: async () => { await this.save({ theme_name: id }); applyTheme(id, !!bridge()); this.render(); } },
+        onclick: async () => {
+          // inside a host app, picking a theme here means: use it instead of the host's theme
+          await this.save(bridge() ? { theme_name: id, host_theme: 'own' } : { theme_name: id });
+          applyTheme(id, !!bridge()); this.render();
+        } },
       swatch, h('strong', {}, name), h('small', {}, note));
     };
     const mona = findTheme('mona');
+    const hostName = (this.host && this.host.label) || 'the host app';
+    if (bridge()) p.append(h('div', { class: 'section' }, toggle(`Follow ${hostName}'s theme`, (this.conf.host_theme || 'follow') === 'follow',
+      async (v) => { const s = await this.save({ host_theme: v ? 'follow' : 'own' }); applyTheme(themeChoice(s, true), true); this.render(); },
+      `Mona takes ${hostName}'s colours and changes with them. Off: the theme picked below.`)));
     p.append(h('div', { class: 'theme-grid' },
       card('', 'Mona (automatic)', 'Mona by day, Mona Night by night, like the system.', mona.vars),
       THEMES.map((t) => card(t.id, t.name, t.note, t.vars)),
@@ -395,15 +403,19 @@ export class SettingsView {
         put(notes, r.notes ? h('div', { class: 'section release-notes-body' }, h('h3', {}, `What's new in ${r.version}`), h('div', { class: 'body', html: markdown(prose) })) : null);
       } catch (e) { status.textContent = e.message; }
     };
-    const source = hosted ? { bundled: `the version that comes with ${host.host}`, user: 'installed from the Updates page',
-      standalone: 'from the Mona app on this computer' }[hosted.source] || '' : '';
+    // 0.12.1: a host that loads Mona as a module ships no copy of its own (hosted.bundled is empty)
+    const module = !!(hosted && !hosted.bundled);
+    const source = hosted ? { bundled: `the version that comes with ${host.host}`, user: module ? `the Mona module of ${host.host}` : 'installed from the Updates page',
+      standalone: 'from the Mona app on this computer', environment: 'installed in the Python environment' }[hosted.source] || '' : '';
     const back = hosted ? h('div', { class: 'row' },
-      button('Return to the bundled version', { onclick: async () => {
+      module ? null : button('Return to the bundled version', { onclick: async () => {
         await call('useAgentHubVersion', 'bundled'); status.textContent = `${host.host} uses the Mona that comes with it from its next start. The installed versions are kept.`; } }),
       hosted.previous && hosted.source === 'user' ? button(`Use the previous version (${hosted.previous})`, { onclick: async () => {
         await call('useAgentHubVersion', hosted.previous); status.textContent = `${host.host} uses Mona ${hosted.previous} from its next start.`; } }) : null) : null;
     p.append(h('div', { class: 'section' }, h('p', {}, h('strong', {}, `Mona ${hosted ? hosted.active : hello.version || ''}`), source ? ' — ' + source : ''),
-      hosted ? h('p', { class: 'muted small-text' }, `Comes with ${host.host} ${hosted.host_version || ''}: Mona ${hosted.bundled}. Mona can also be updated on its own; ${host.host} then uses the newest version that fits it.`) : null,
+      hosted ? h('p', { class: 'muted small-text' }, module
+        ? `Mona is a module of ${host.host}: it is updated here, on its own, and ${host.host}'s updates never change it. ${host.host} uses the newest version that fits it from its next start.`
+        : `Comes with ${host.host} ${hosted.host_version || ''}: Mona ${hosted.bundled}. Mona can also be updated on its own; ${host.host} then uses the newest version that fits it.`) : null,
       hosted && hosted.note ? h('p', { class: 'warn-text small-text' }, hosted.note) : null,
       h('div', { class: 'row' }, button(hosted ? 'Check for Mona updates' : 'Check now', { icon: 'refresh', onclick: check }), install), bars,
       back,

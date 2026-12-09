@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.1 — Settings in the corner, the octopus by the microphone, the host's theme
+
+- **Settings is the gear in the top-right corner of every page** (chats, calendar, to-do, notes, e-mail, Daily
+  Paper); the sidebar no longer lists it a second time. Ctrl+, still opens it.
+- **The octopus (full access) sits in the message box**, right of the microphone, instead of the top-right corner.
+- **Inside a host app, Mona follows the host's theme** and changes with it, even when another theme was picked in
+  the Mona app (they share one settings file). Settings › Personalisation › *Follow the host app's theme* turns it
+  off; picking a theme there inside the host turns it off too.
+- **Mona as a module of a host app.** A host that loads Mona as a separate module (SPM Studio 0.0.33) ships no copy
+  of its own: the Updates page then says that Mona updates on its own and that the host's updates never change it,
+  and offers no "Return to the bundled version".
+- The calendar's toolbar stays on one line (the title gives way).
+
 ## 0.12.0 — Small questions get small models, Pi works, commands, Zotero and Consensus
 
 - **Auto picks a small model for a small question.** The size rules counted the word "test" as a coding task, so

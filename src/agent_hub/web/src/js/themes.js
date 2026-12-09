@@ -324,13 +324,31 @@ export function resolveTheme(choice) {
   return findTheme(dark ? 'mona-night' : 'mona');
 }
 
+// 0.12.1: the theme to use: inside a host app Mona follows the host's theme unless Personalisation says otherwise
+// (the standalone app and the host share one settings file, so a theme picked in the app must not override the host)
+let hostRefresh = null;
+export function onHostThemeNeeded(fn) { hostRefresh = fn; }
+
+export function themeChoice(settings, inHost) {
+  const s = settings || {};
+  return inHost && (s.host_theme || 'follow') === 'follow' ? '' : (s.theme_name || '');
+}
+
 // Apply a theme choice. inHost: a host app (SPM Studio) gives its own colours when the user chose nothing.
 export function applyTheme(choice, inHost = false) {
   choice = choice || '';
   current = choice;
   try { localStorage.setItem(CACHE, choice); } catch {}
   const root = document.documentElement;
-  if (inHost && !choice) { root.dataset.monaTheme = 'host'; return; }
+  if (inHost && !choice) {
+    if (root.dataset.monaTheme && root.dataset.monaTheme !== 'host') {    // back from a Mona theme: the host's colours again
+      for (const v of VAR_NAMES) root.style.removeProperty(v);
+      root.style.removeProperty('color-scheme');
+      if (hostRefresh) hostRefresh();
+    }
+    root.dataset.monaTheme = 'host';
+    return;
+  }
   const t = resolveTheme(choice);
   for (const v of VAR_NAMES) root.style.removeProperty(v);
   if (t) {

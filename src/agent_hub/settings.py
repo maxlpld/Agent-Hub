@@ -103,6 +103,7 @@ DEFAULTS = {
     'mode': '',                            # '' (first run not done) · direct · local · remote
     'theme_name': '',                      # 0.10, Settings › Personalisation: '' = Mona (light or dark like the
                                            # system), 'classic' = the look before Mona, or a theme id
+    'host_theme': 'follow',                # 0.12.1: inside a host app (SPM Studio): 'follow' its theme, or 'own' (theme_name)
     'usage_icons': 'mona',                 # 0.10: usage as the fish / kibble bowl / yarn, or 'rings'
     'interface': 'web',                    # web (the engine's web interface, the default) · native (Qt widgets)
     'first_run_done': False,
@@ -160,6 +161,8 @@ def load(root: Path) -> dict:
         if found.get('fast_model_claude') == 'sonnet':     # the 0.10 default, never chosen in a dialog
             out['fast_model_claude'] = 'haiku'
         out['tiers_012'] = True
+    if out['host_theme'] not in ('follow', 'own'):
+        out['host_theme'] = 'follow'
     if out['auto_engine'] not in ('mona', 'pi'):
         out['auto_engine'] = 'mona'
     if out['zotero_mode'] not in ('auto', 'database', 'local', 'web'):

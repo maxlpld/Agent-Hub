@@ -469,7 +469,9 @@ def test_the_page_has_the_picker_profiles_commands_and_settings_button():
     chat = (WEB / 'js' / 'chat.js').read_text(encoding='utf8')
     settings = (WEB / 'js' / 'settings.js').read_text(encoding='utf8')
     assert 'providerIcon' in picker and 'marker' not in picker and 'profile-chip' in picker
-    assert "profile-select" not in chat and "button('Settings'" in chat and 'pageCommand' in chat
+    app = (WEB / 'js' / 'app.js').read_text(encoding='utf8')
+    assert "profile-select" not in chat and 'pageCommand' in chat
+    assert 'function settingsButton()' in app and "item('settings'" not in app      # 0.12.1: the gear of every page
     for name in ('sec_pi_router', 'sec_zotero', 'sec_consensus', 'page_commands'):
         assert f'async {name}(' in settings
 
@@ -546,3 +548,59 @@ def test_a_fetch_that_ends_late_keeps_the_live_approval_card(hub):
     finally:
         browser.close()
         pw.stop()
+
+
+def test_settings_is_the_gear_of_every_page_and_the_octopus_sits_by_the_microphone(hub):
+    """0.12.1: Settings only in the top-right corner (no second entry in the sidebar); full access in the message box."""
+    from test_web_ui import _browser
+    handle, api = hub
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 800})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        page.goto(handle.url + '/')
+        page.wait_for_selector('.sidebar .brand')
+        assert page.locator('.sidebar .nav-item >> text=Settings').count() == 0
+        for view in ('chat', 'calendar', 'todo', 'notes', 'mail', 'paper'):
+            page.goto(handle.url + '/#/' + view)
+            page.wait_for_selector('.settings-btn')
+            assert page.locator('.settings-btn').count() == 1, view
+        page.click('.settings-btn')
+        page.wait_for_selector('.settings-nav')
+        assert page.locator('.settings-btn').count() == 0                  # not on the settings page itself
+        page.goto(handle.url + '/#/chat')
+        page.keyboard.press('Control+n')
+        page.wait_for_selector('.composer-bar .mic + .full-access')
+        assert page.locator('.chat .topbar .full-access').count() == 0
+        page.click('.composer-bar .full-access')
+        page.click('.dialog button >> text=Turn on')
+        api.wait(lambda: api.get('/api/v1/settings')['full_access'] is True)
+        page.wait_for_selector('.composer-bar .full-access.on')
+    finally:
+        browser.close()
+        pw.stop()
+
+
+def test_inside_a_host_mona_follows_the_host_theme_unless_told_otherwise(hub):
+    """0.12.1: the app and the host share one settings file: a theme picked in the app must not override the host."""
+    from test_web_ui import _browser
+    handle, api = hub
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context()
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        page.goto(handle.url + '/')
+        page.wait_for_selector('.sidebar .brand')
+        got = page.evaluate("""() => import('./js/themes.js').then(({ themeChoice }) => [
+          themeChoice({ theme_name: 'mona-night' }, false),
+          themeChoice({ theme_name: 'mona-night' }, true),
+          themeChoice({ theme_name: 'mona-night', host_theme: 'follow' }, true),
+          themeChoice({ theme_name: 'mona-night', host_theme: 'own' }, true)])""")
+        assert got == ['mona-night', '', '', 'mona-night']
+    finally:
+        browser.close()
+        pw.stop()
+    from agent_hub import settings
+    assert settings.DEFAULTS['host_theme'] == 'follow'

@@ -115,6 +115,8 @@ SETTINGS = {
                         'Eco saves money, Balanced fits the task, Performance tries strong models first, Local never '
                         'uses the cloud.'),
     'preference': ('routing', 'Profiles', 'Agent order', 'The order Auto tries agents in for large tasks.'),
+    'host_theme': ('personalization', 'Theme', 'Follow the host app', "Inside a host app, Mona uses the app's own theme; "
+                   'off: the theme chosen here.'),
     'auto_engine': ('routing', 'Profiles', 'Auto decides', "Mona picks the agent and its strength, or every Auto "
                     "message goes to Pi and Pi's router picks the model."),
     'tiers_012': ('routing', 'Profiles', 'Short-request model updated', 'Set once when the old default for short '

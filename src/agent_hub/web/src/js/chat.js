@@ -2,7 +2,6 @@
 // calendar / to-do changes, the outbox mail card, skills, worktree review, interrupted runs) and the composer.
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, markdown, dialog, confirmDialog, promptDialog, put, statusMark } from './ui.js';
-import { MODULE_ICONS } from './mona.js';
 import { ModelPicker, mentionMenu, setCommands, commandList, PROFILES } from './picker.js';
 import { bridge, call } from './bridge.js';
 import { Recorder } from './voice.js';
@@ -115,19 +114,10 @@ export class ChatView {
       c.mode === 'brainstorm' ? h('span', { class: 'pill' }, icon('brainstorm'), 'Brainstorming') : null,
       wt.branch && wt.path ? h('span', { class: 'pill', title: wt.path }, icon('branch'), `${repoName(wt.repo)} · ${wt.branch}`) : null);
     const conf = this.state.settings || {};
-    // 0.12: the routing profile moved into the model picker of the message box; here, the settings
-    const settingsBtn = button('Settings', { icon: 'settings', iconOnly: true, kind: 'ghost settings-btn', onclick: () => { location.hash = '#/settings'; } });
-    if (MODULE_ICONS.settings) settingsBtn.replaceChildren(h('span', { class: 'icon mona-icon', 'aria-hidden': 'true', html: MODULE_ICONS.settings }));
-    const full = button(conf.full_access ? 'Full access is on (click to turn off)' : 'Full access: like an octopus, agents can reach anything without asking; sending anything still asks',
-      { icon: 'full', iconOnly: true, kind: 'ghost full-access' + (conf.full_access ? ' on' : ''), onclick: async () => {
-        if (!conf.full_access && !(await confirmDialog('Full access', 'Agents will run commands and change files anywhere without asking. Anything that leaves this computer (e-mails, pushes, uploads) still asks every time.', 'Turn on'))) return;
-        this.state.settings = await api.put('/api/v1/settings', { full_access: !conf.full_access });
-        this.renderHeader();
-      } });
-    full.setAttribute('aria-pressed', String(!!conf.full_access));
+    // 0.12: the routing profile moved into the model picker; the Settings gear is added to every top bar by app.js
+    this.syncFull();                     // 0.12.1: the octopus (full access) sits in the message box, next to the microphone
     put(this.actionsEl,
       wt.branch && wt.path ? button('Review changes', { icon: 'merge', kind: 'small', onclick: () => this.review() }) : null,
-      full, settingsBtn,
       button('More', { icon: 'more', iconOnly: true, kind: 'ghost', onclick: (e) => this.chatMenu(e.currentTarget) }));
   }
 
@@ -528,17 +518,36 @@ export class ChatView {
     this.input.addEventListener('input', () => { this.mention = mentionMenu(this.input); });
     this.fileInput = h('input', { type: 'file', multiple: true, class: 'sr-only', onchange: (e) => this.addFiles(e.target.files) });
     this.micBtn = button('Voice (hold F11, or Ctrl+Space)', { icon: 'mic', iconOnly: true, kind: 'ghost mic', onclick: () => this.toggleVoice() });
+    this.fullBtn = button('Full access', { icon: 'full', iconOnly: true, kind: 'ghost full-access', onclick: () => this.toggleFull() });
     this.sendBtn = button('Send', { icon: 'send', iconOnly: true, kind: 'primary send-btn', onclick: () => this.sendOrStop() });
     const ctx = bridge() ? button('Attach the active scan', { icon: 'scan', iconOnly: true, kind: 'ghost', onclick: () => this.attachScan() }) : null;
     const wrap = h('div', { class: 'composer-wrap' }, h('div', { class: 'composer' }, this.attachEl, this.input,
       h('div', { class: 'composer-bar' },
-        button('Attach files of any type (or drop them, or paste a file path)', { icon: 'attach', iconOnly: true, kind: 'ghost', onclick: () => this.pickFiles() }), ctx, this.micBtn,
+        button('Attach files of any type (or drop them, or paste a file path)', { icon: 'attach', iconOnly: true, kind: 'ghost', onclick: () => this.pickFiles() }), ctx, this.micBtn, this.fullBtn,
         h('span', { class: 'spacer' }), this.modelSel.el, this.fileInput, this.sendBtn)));
     wrap.addEventListener('dragover', (e) => { e.preventDefault(); wrap.classList.add('drop-hint'); });
     wrap.addEventListener('dragleave', () => wrap.classList.remove('drop-hint'));
     wrap.addEventListener('drop', (e) => { e.preventDefault(); wrap.classList.remove('drop-hint'); this.addFiles(e.dataTransfer.files); });
     document.addEventListener('keyup', (e) => { if (e.key === 'F11' && this.recorder && this.recorder.hold) this.stopVoice(); });
     return wrap;
+  }
+
+  // the octopus: full access on / off (0.12.1: in the message box, right of the microphone)
+  syncFull() {
+    if (!this.fullBtn) return;
+    const on = !!(this.state.settings || {}).full_access;
+    this.fullBtn.classList.toggle('on', on);
+    this.fullBtn.title = on ? 'Full access is on (click to turn off)'
+      : 'Full access: like an octopus, agents can reach anything without asking; sending anything still asks';
+    this.fullBtn.setAttribute('aria-label', on ? 'Full access is on' : 'Full access');
+    this.fullBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  async toggleFull() {
+    const on = !!(this.state.settings || {}).full_access;
+    if (!on && !(await confirmDialog('Full access', 'Agents will run commands and change files anywhere without asking. Anything that leaves this computer (e-mails, pushes, uploads) still asks every time.', 'Turn on'))) return;
+    try { this.state.settings = await api.put('/api/v1/settings', { full_access: !on }); } catch (e) { toast(e.message, 'error'); }
+    this.syncFull();
   }
 
   syncComposer() {
