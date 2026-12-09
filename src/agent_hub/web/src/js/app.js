@@ -7,7 +7,7 @@ import { CalendarView, meetingPopup } from './calendar.js';
 import { TodoView } from './todo.js';
 import { NotesView } from './notes.js';
 import { WORDMARK, MODULE_ICONS } from './mona.js';
-import { applyTheme, applyCachedTheme } from './themes.js';
+import { applyTheme, applyCachedTheme, themeChoice, onHostThemeNeeded } from './themes.js';
 import { MailView } from './mail.js';
 import { SettingsView } from './settings.js';
 import { ProjectView, importProject } from './project.js';
@@ -35,7 +35,9 @@ async function boot() {
     hostToken = await call('token');
     if (hostToken) api.setToken(hostToken);
     applyHostTheme(await call('theme'));
-    if (b.themeChanged) b.themeChanged.connect(applyHostTheme);
+    onHostThemeNeeded(async () => applyHostTheme(await call('theme')));
+    // the host's theme changed: followed unless Personalisation says to keep Mona's own theme inside the host
+    if (b.themeChanged) b.themeChanged.connect((json) => { if (!state.settings || themeChoice(state.settings, true) === '') applyHostTheme(json); });
     // the host (an editor, the to-do list …) asks: a new chat with the text, sent when asked to
     if (b.askAssistant) b.askAssistant.connect((text, send) => newChat('', '', { text, send }));
     document.documentElement.classList.add('in-host');
@@ -60,7 +62,7 @@ async function boot() {
   // and the SPM Studio panel), so the other one connects by itself
   if (b && b.rememberToken && !hostToken && state.device && state.device.kind !== 'local') call('rememberToken', api.token);
   await loadAll();
-  applyTheme(state.settings.theme_name || '', !!b);
+  applyTheme(themeChoice(state.settings, !!b), !!b);
   if (!state.settings.first_run_done && state.device.kind === 'local') {
     await runWizard(document.getElementById('root'), state);
     await loadAll();
@@ -254,7 +256,7 @@ function renderNav() {
     item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
     item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('notes', 'Notes', 'notes', 'Ctrl+6'),
     item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
-    paper, item('settings', 'Settings', 'settings', 'Ctrl+,'));
+    paper);                     // 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
 }
 
 export function renderChatList() {
@@ -397,6 +399,28 @@ function route() {
   renderChatList();
   clear(els.view);
   views[view].mount(els.view, view === 'chat' ? state.chatId : state.page);
+  watchTopbar();
+}
+
+// 0.12.1: every page has the Settings gear in the top-right corner of its top bar (the sidebar no longer lists it)
+let topbarWatch = null;
+function settingsButton() {
+  const b = button('Settings (Ctrl+,)', { icon: 'settings', iconOnly: true, kind: 'ghost settings-btn', onclick: () => { location.hash = '#/settings'; } });
+  if (MODULE_ICONS.settings) b.replaceChildren(h('span', { class: 'icon mona-icon', 'aria-hidden': 'true', html: MODULE_ICONS.settings }));
+  b.setAttribute('aria-label', 'Settings');
+  return b;
+}
+function placeSettingsButton() {
+  if (state.view === 'settings') return;
+  const bar = els.view.querySelector('.topbar, .cal-bar');
+  if (bar && !bar.querySelector('.settings-btn')) bar.append(settingsButton());
+}
+function watchTopbar() {
+  placeSettingsButton();
+  if (!topbarWatch && window.MutationObserver) {
+    topbarWatch = new MutationObserver(() => placeSettingsButton());
+    topbarWatch.observe(els.view, { childList: true, subtree: true });
+  }
 }
 
 // ---------------------------------------------------------------- live events
@@ -452,7 +476,7 @@ function onEvent(e) {
       if (p) { state.projects = p.projects; renderChatList(); }
     }, 120);
   }
-  if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); applyTheme(s.theme_name || '', !!bridge()); renderRings(); });
+  if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); applyTheme(themeChoice(s, !!bridge()), !!bridge()); renderRings(); });
   if (e.type === 'backends.changed') api.get('/api/v1/backends').then((b) => { state.backends = b.backends; });
   if (['usage.changed', 'limits.changed'].includes(e.type)) renderRings();
   if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed', 'newspaper.ready'].includes(e.type)) loadBadges();
