@@ -28,6 +28,8 @@ PAGES = [
      'intro': 'Your Zotero library and Consensus, searched by the research agents.'},
     {'key': 'commands', 'title': 'Commands', 'icon': 'prompt',
      'intro': 'Type / to send to an agent, research or file a note.'},
+    {'key': 'code', 'title': 'Code', 'icon': 'code',
+     'intro': 'The editor: indentation, wrapping, Python and who may run programs.'},
     {'key': 'skills', 'title': 'Skills', 'icon': 'skill',
      'intro': 'Extra abilities for every agent, checked before they are installed.'},
     {'key': 'calendar', 'title': 'Calendar', 'icon': 'calendar',
@@ -180,6 +182,16 @@ SETTINGS = {
                           'Consensus account.'),
     'research_auto': ('research', 'Research agents', 'Research automatically', 'A message asking for papers or '
                       'sources gets the research crew and your sources, without /research.'),
+    # ---- 0.13: Code
+    'code_tab_size': ('code', 'Editor', 'Indent size', 'Spaces added by Tab and by the automatic indentation.'),
+    'code_wrap': ('code', 'Editor', 'Wrap long lines', 'A line longer than the window continues on the next line.'),
+    'code_font_size': ('code', 'Editor', 'Font size', 'The editor and console text size.'),
+    'code_format_on_save': ('code', 'Editor', 'Format on save', 'Python with ruff or black when installed; '
+                            'other files get tidy indentation and no trailing spaces.'),
+    'code_python': ('code', 'Python', 'Python interpreter', 'Used to create a .venv and to run code in a folder '
+                    'without one. Empty: found automatically.'),
+    'code_remote': ('code', 'Access', 'Use from paired devices', 'Phones and browsers paired with this engine may '
+                    'open folders, edit files and run programs here. Off: only on the engine computer.'),
     # ---- Agents
     'worktrees': ('agents', 'Advanced', 'Worktree per chat',
                   'A chat working in a repository gets its own branch and folder, merged after CI.'),
@@ -340,6 +352,7 @@ ACTIONS = [
     ('mode', 'Server guide', 'Server guide', 'Set up your own server, step by step.'),
     ('mode', 'Devices', 'Pair a device', 'Pair a phone or PC with a code or QR code, or revoke one.'),
     ('mode', 'Where the AI runs', 'Test connection', 'Checks the address, the engine and Tailscale.'),
+    ('code', 'Code', 'Open the Code page', 'Edit, run and review code with Mona.'),
     ('skills', 'Skills', 'Add a skill', 'From a link, a folder or a zip; checked first.'),
     ('research', 'Consensus', 'Sign in to Consensus', 'Opens consensus.app in the browser; no password is stored.'),
     ('research', 'Zotero', 'Find Zotero', 'Looks for the Zotero app and its data folder on this computer.'),

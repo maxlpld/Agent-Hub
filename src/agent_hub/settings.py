@@ -54,6 +54,13 @@ DEFAULTS = {
     'zotero_data_dir': '',                 # '' = found automatically
     'consensus_enabled': False,
     'research_auto': True,                 # a message asking for papers or sources gets the research crew
+    # ---- 0.13: the Code page
+    'code_remote': False,                  # paired devices (phone, browser) may open folders and run programs
+    'code_python': '',                     # Python used to create a venv and to run code without one ('' = found)
+    'code_tab_size': 4,                    # spaces per indent level (Tab key, auto-indent)
+    'code_wrap': True,                     # long lines wrap at the window's edge
+    'code_font_size': 13,
+    'code_format_on_save': False,          # ruff/black for Python, tidy spacing for other files
     'fast_effort_codex': 'low',            # Codex reasoning effort for short requests ('' = its own default)
     'smart_model_claude': '',              # for development tasks ('' = Claude Code's default)
     'smart_effort_codex': 'high',
@@ -186,6 +193,8 @@ def load(root: Path) -> dict:
         out['detached_close'] = 'hide'
     out['monitor_interval_ms'] = max(250, min(10000, out['monitor_interval_ms']))
     out['font_scale'] = max(70, min(200, out['font_scale']))
+    out['code_tab_size'] = max(1, min(8, out['code_tab_size']))
+    out['code_font_size'] = max(9, min(28, out['code_font_size']))
     limits = dict(DEFAULTS['limits'])
     for key, value in (found.get('limits') or {}).items() if isinstance(found.get('limits'), dict) else []:
         if key in limits and isinstance(value, int):

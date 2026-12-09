@@ -216,6 +216,9 @@ class SettingsDialog(SectionsMixin, QDialog):
                                                        'Research sources.'))],
             'commands': [('', lambda: self._note_label('Type / in the message box to see the commands; the web '
                                                        'pages list them all under Commands.'))],
+            # 0.13: the Code page (and its settings) is part of the web pages
+            'code': [('', lambda: self._note_label('The Code page and its settings (indentation, wrapping, Python, '
+                                                   'access from paired devices) are in the web pages, under Code.'))],
             'updates': [('', self._sec_updates)],
             'about': [('', self._sec_about), ('Diagnostics', self._diagnostics)],
             **host_built,

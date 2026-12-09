@@ -36,6 +36,15 @@ GATE = HERE / 'pi_gate' / 'spm-hub-gate.ts'
 MCP = HERE / 'approval_mcp.py'
 ACTIVE = ('running', 'approval')
 
+# 0.13: a chat opened from the Code page works in the opened folder itself (no worktree)
+CODE_INSTRUCTIONS = (
+    '## Code page\n'
+    'You are working in Mona\'s Code page, an editor open on the folder {folder}. Edit the files there directly '
+    '(the user sees your changes live, line by line, and accepts or rejects each one); do not paste whole files '
+    'into the reply. Messages may start with the open file, the cursor line, a selection or the console output: '
+    'use them. When the folder has a .venv, run Python with it (.venv/bin/python, or .venv\\Scripts\\python.exe '
+    'on Windows) and install packages into it. Keep the reply short: what you changed and why, and how to run it.')
+
 
 # ====================================================================== approval socket (Claude Code MCP tool)
 class ApprovalServer:
@@ -138,6 +147,12 @@ class Run(Owner):
     def set_state(self, state: str):
         if state != self.state:
             self.state = state
+            if state not in ACTIVE and getattr(self, '_code_folder', ''):
+                folder, self._code_folder = self._code_folder, ''
+                try:
+                    self.engine.code.turn_finished(folder)
+                except Exception:
+                    pass
             self.publish('run.state', state=state)
             self.engine.state_changed(self)
 
@@ -283,6 +298,9 @@ class Run(Owner):
     def workspace(self, project) -> Path:
         """The folder the agent works in: the chat's own git worktree when the project folder is in a git
         repository (created on first use), otherwise the project folder."""
+        code_folder = self.chat.get('code_folder')       # 0.13: a Code page chat works in the folder itself
+        if code_folder and Path(code_folder).is_dir():
+            return Path(code_folder)
         worktree = (self.chat.get('worktree') or {}).get('path')
         if worktree and Path(worktree).is_dir():
             return Path(worktree)
@@ -328,6 +346,8 @@ class Run(Owner):
                 extra += self.engine.research_setup().get('text', '')     # 0.12: Zotero and Consensus
             if library_text:
                 extra += '\n' + library_text
+            if chat.get('code_folder') and not brainstorming:
+                extra += '\n\n' + CODE_INSTRUCTIONS.format(folder=workspace)
             if skills_text and not brainstorming:
                 extra += '\n\n' + skills_text
             if extra:
@@ -367,9 +387,20 @@ class Run(Owner):
         if chosen_tier:                             # 0.11: which strength Auto chose, shown under the reply
             what = chosen_tier[-1].replace('model_reasoning_effort=', '').strip('"')
             self.turn['route'].append(('quick' if tier == 'fast' else 'strongest') + ' · ' + what)
+        self.turn['workspace'] = str(workspace)             # 0.13: the files this turn makes show under the reply
+        self.turn['roots'] = [str(r) for r in roots]
+        self.turn['since'] = time.time()
+        self.turn['before'] = None if brainstorming else self.engine.code.stamps(workspace)
         self.tool_calls = 0
         self._talking = False
+        if chat.get('code_folder') and str(workspace) == str(Path(chat['code_folder'])):
+            try:
+                self.engine.code.turn_started(str(workspace))     # the review's baseline, live change notices
+            except Exception:
+                pass
         self.set_state('running')
+        if chat.get('code_folder') and str(workspace) == str(Path(chat['code_folder'])):
+            self._code_folder = str(workspace)
         self.engine.detail_state('thinking')
         self.model_text = info['label']
         self.publish('run.model', label=info['label'])
@@ -584,6 +615,11 @@ class Run(Owner):
         key = (self.backend_info or {}).get('key', '')
         moves = ctx.find_moves(text)
         meta = self._meta()
+        if text and self.turn.get('workspace') and not self.brainstorming:
+            produced = self.engine.code.produced(self.turn['workspace'], self.turn.get('since', 0), text,
+                                                 self.turn.get('roots', []), before=self.turn.get('before'))
+            if produced:
+                meta['files'] = produced                 # 0.13: cards under the reply, opened in the preview
         if text:
             kind = 'final_prompt' if self.turn.get('kind') == 'final_prompt_request' else ''
             message = self.engine.store.add_message(self.chat_id, 'assistant', ctx.strip_tags(text) or text, **meta,
@@ -874,6 +910,8 @@ class Engine:
             self.library = ProjectLibrary(self.root)
             self.files = FileStore(self.root)
             self.watches = WatchStore(self.root)
+            from ..code import CodeService
+            self.code = CodeService(self)            # 0.13: the Code page
             self._restore_runs()
             if detect:
                 self.refresh_backends()
@@ -1330,6 +1368,10 @@ class Engine:
                 except Exception:
                     pass
             self.approval_server.close()
+            try:
+                self.code.shutdown()                    # programs started from the Code page stop with Mona
+            except Exception:
+                pass
         try:
             self.loop.run_sync(stop, timeout=10)
         except TimeoutError:

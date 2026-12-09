@@ -1,7 +1,7 @@
 """Settings and plugin-path guardrails; never use this as an OS sandbox."""
 from __future__ import annotations
 from pathlib import Path
-import json, os, tempfile
+import json, os, tempfile, time
 
 
 def private_dir(path:Path) -> Path:
@@ -11,6 +11,20 @@ def private_dir(path:Path) -> Path:
     return path
 
 
+def replace_file(tmp, path) -> None:
+    """os.replace, but patient on Windows: a reader that has the target open (another
+    thread, an indexer, an antivirus) makes the rename fail with 'Access is denied' for a
+    moment. Retry for about two seconds before giving up."""
+    for attempt in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if os.name != 'nt' or attempt == 19:
+                raise
+            time.sleep(0.02 * (attempt + 1))
+
+
 def atomic_json(path:Path,data:dict) -> None:
     private_dir(path.parent)
     fd,tmp=tempfile.mkstemp(prefix='.tmp-',dir=path.parent)
@@ -18,7 +32,7 @@ def atomic_json(path:Path,data:dict) -> None:
         with os.fdopen(fd,'w',encoding='utf8') as f:
             json.dump(data,f,ensure_ascii=False,indent=2)
             f.write('\n');f.flush();os.fsync(f.fileno())
-        os.chmod(tmp,0o600);os.replace(tmp,path)
+        os.chmod(tmp,0o600);replace_file(tmp,path)
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
 

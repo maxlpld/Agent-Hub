@@ -1,0 +1,88 @@
+# The Code page
+
+A light editor in the spirit of VS Code, inside Mona (Ctrl+7, or *Code* in the sidebar). It is made for Python
+first, and opens and colours any kind of text file.
+
+## Opening a folder
+
+*Browse…* picks a folder on the engine computer; you can also type its path, or click a recent folder or one of your
+Mona projects' folders. The page remembers the open tabs of each folder.
+
+## The layout
+
+- **Left: the folder.** *Files* (new file, new folder, rename with F2, delete with Del, right-click for more),
+  *Changes* (what Mona changed and you have not accepted yet) and *Search* (file names and lines, Ctrl+Shift+F).
+  Ctrl+P goes to a file by name. Folders such as `.git`, `node_modules` and virtual environments are listed but never
+  searched.
+- **Middle: tabs and the editor.** A dot on a tab means it is not saved (Ctrl+S). Markdown and HTML files have a
+  *Preview* beside the text; pictures and PDFs open as previews.
+- **Below: Output and Terminal.** Ctrl+` shows or hides them.
+- **Right: Mona**, a chat that works in this folder. Each message carries the open file and the cursor line, and the
+  selection when there is one.
+
+## Writing code
+
+| Key | What it does |
+|---|---|
+| Enter | New line with the same indentation; one level more after `:` (Python, YAML) or an opening bracket, one level less after `return`, `pass`, `break`, `continue`, `raise` |
+| Tab / Shift+Tab | Indent / outdent the selected lines (or insert spaces up to the next indent stop) |
+| `(` `[` `{` `"` `'` | Closed automatically; typing the closing one steps over it; with a selection, wraps it |
+| Backspace | In the indentation: back one level |
+| Ctrl+/ | Comment or uncomment the lines (`#`, `//`, `--`, `<!-- -->` … by language) |
+| Alt+Up / Alt+Down | Move the lines; with Shift: copy them |
+| Ctrl+Shift+K | Delete the lines |
+| Ctrl+F / Ctrl+H / Ctrl+G | Find / replace / go to a line |
+| Ctrl+Z / Ctrl+Y | Undo / redo (every automatic step too) |
+
+Long lines wrap at the edge of the window and follow it when the window is resized. Settings › Code sets the indent
+size, the font size and wrapping. **Format** (the sparkle button) uses `ruff format` or `black` for Python when the
+folder's environment (or the computer) has one, pretty-prints JSON, and otherwise turns tabs in the indentation into
+spaces and removes trailing spaces. *Format on save* does it on every Ctrl+S.
+
+## Running
+
+**Run** (F5) saves the open file and runs it in the folder:
+
+- Python in the folder's virtual environment: `.venv`, `venv` or `env`, found by itself. Without one, the Python
+  set in Settings › Code, or the one on the computer.
+- `node`, `bash`, `go run`, `ruby`, `perl`, `php`, `Rscript`, `julia`, `java`, `swift` … by the file's extension;
+  C, C++ and Rust are compiled into `.mona-build/` first (`cargo run` when the folder has a `Cargo.toml`).
+- Or the folder's own **run command** (the arrow next to Run), for example `python -m mypackage` or `npm start`.
+
+The output streams below; a line for the program's input appears while it runs, and *Stop* ends it (and what it
+started). `File "x.py", line 3` and `file.c:12` open the file at that line. When the program fails, **Ask Mona to fix
+this** sends the output to Mona, who finds the cause and changes the code.
+
+**The terminal** runs one command at a time in the folder with its virtual environment active (`cd` works, Up and
+Down recall earlier commands, Ctrl+C stops a command).
+
+## Python environment and packages
+
+*No virtual environment: create .venv* (under the folder's name) creates one with one click. **Packages** lists what
+is installed, installs packages (names with versions, `requirements.txt`, `pip install -e .`) and removes them,
+always in the folder's environment. Only package names, versions, `-r <file in the folder>`, `-e`, `-U` and `--pre`
+are accepted.
+
+## Reviewing Mona's changes
+
+When Mona changes files in the folder, the editor shows them as they happen: the new lines in **green**, the old ones
+in **red**, unchanged stretches folded. Each change has **Accept** and **Reject**; *Accept all* / *Reject all* do a
+whole file, and the *Changes* list does the whole folder. Rejecting a change puts the old lines back; rejecting a new
+file removes it; rejecting a deletion brings the file back. *Edit* lets you change a file before you decide.
+
+What counts as "changed" is the difference from the folder as you last approved it: the first time Mona works in the
+folder that is how it was then; what you save yourself, rename or delete from the page is approved by doing it.
+Changes made by another program while the page is open also show here.
+
+## On other devices
+
+The Code page runs programs on the engine computer, so it works there only. To use it from a paired phone or
+browser, turn on Settings › Code › *Use from paired devices* on the engine computer; a paired device can neither
+turn it on nor change the Python interpreter.
+
+## Files from the agents in every chat
+
+In any chat, the files an agent creates or changes during a turn are listed under its reply, and the first ones are
+shown right there (Markdown, code, CSV, pictures, PDFs, web pages without their scripts, audio, video, and the text of
+Word, Excel, PowerPoint and OpenDocument files). A card opens the file beside the chat, or downloads it. Keys, wallets
+and `.env` files are never listed, and the preview only serves files listed in that chat.

@@ -13,7 +13,7 @@ import { guideView, diagram } from './guide.js';
 const FALLBACK_PAGES = [
   ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'ai'],
   ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
-  ['research', 'Research sources', 'book'], ['commands', 'Commands', 'prompt'], ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
+  ['research', 'Research sources', 'book'], ['commands', 'Commands', 'prompt'], ['code', 'Code', 'code'], ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
   ['voice', 'Voice', 'mic'], ['newspaper', 'Daily Paper', 'newspaper'],
   ['personalization', 'Personalisation', 'palette'], ['devices', 'Devices', 'devices'],
   ['updates', 'Updates', 'download'], ['about', 'About', 'info'],
@@ -31,6 +31,7 @@ const SECTIONS = {
   agents: [['', 'sec_agents'], ["Pi's router", 'sec_pi_router'], ['', 'sec_worktrees_advanced']],
   research: [['Zotero', 'sec_zotero'], ['Consensus', 'sec_consensus'], ['Research agents', 'sec_research_agents']],
   commands: [['', 'page_commands']],
+  code: [['Editor', 'sec_code_editor'], ['Python', 'sec_code_python'], ['Access', 'sec_code_access']],
   routing: [['Profiles and limits', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
   permissions: [['', 'page_permissions']],
   mode: [['', 'page_mode'], ['Server guide', 'sec_guide'], ['Devices', 'page_devices']],
@@ -717,6 +718,46 @@ export class SettingsView {
       toggle('Research automatically', st.research_auto, (v) => this.save({ research_auto: v }),
         'A message asking for papers or sources gets the research crew and your sources, without /research.'),
       h('p', { class: 'muted small-text' }, 'Quick searches without a model: /zotero <words> and /consensus <question>.')));
+  }
+
+  // ------------------------------------------------------------ 0.13: the Code page
+  sec_code_editor(p) {
+    const c = this.conf;
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'The Code page (Ctrl+7) edits, runs and reviews code with Mona. ',
+        h('a', { href: '#/code' }, 'Open it')),
+      field('Indent size', select([['2', '2 spaces'], ['4', '4 spaces'], ['8', '8 spaces']], String(c.code_tab_size || 4),
+        (v) => this.save({ code_tab_size: parseInt(v, 10) })), 'Spaces added by Tab and by the automatic indentation.'),
+      toggle('Wrap long lines', c.code_wrap !== false, (v) => this.save({ code_wrap: v }),
+        'A line longer than the window continues on the next line, and follows the window when it is resized.'),
+      field('Font size', select([['11', '11'], ['12', '12'], ['13', '13'], ['14', '14'], ['15', '15'], ['16', '16'], ['18', '18'], ['20', '20']],
+        String(c.code_font_size || 13), (v) => this.save({ code_font_size: parseInt(v, 10) }))),
+      toggle('Format on save', !!c.code_format_on_save, (v) => this.save({ code_format_on_save: v }),
+        'Python with ruff or black when the folder (or this computer) has one; other files get tidy indentation and no trailing spaces.')));
+  }
+
+  sec_code_python(p) {
+    const c = this.conf;
+    const local = this.state.device && this.state.device.kind === 'local';
+    const input = h('input', { value: c.code_python || '', placeholder: 'Empty: found automatically (python3, python, py)', disabled: !local,
+      onchange: (e) => this.save({ code_python: e.target.value.trim() }) });
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'A folder with a .venv (or venv, env) uses it by itself: Run, the terminal and the package list all work inside it. ' +
+        'Create one with the button on the Code page.'),
+      field('Python interpreter', input, local ? 'Used to create a .venv, and to run code in a folder that has none.'
+        : 'Can only be changed on the engine computer.')));
+  }
+
+  sec_code_access(p) {
+    const c = this.conf;
+    const local = this.state.device && this.state.device.kind === 'local';
+    const t = toggle('Use from paired devices', !!c.code_remote, async (v) => {
+      if (v && !await confirmDialog('Let paired devices use the Code page?', 'A phone or browser paired with this engine could then open folders, ' +
+        'change files and run programs on this computer.', 'Allow', 'danger solid')) { this.render(); return; }
+      await this.save({ code_remote: v });
+    }, local ? 'Off: the Code page only works on the engine computer itself.' : 'Can only be changed on the engine computer.');
+    if (!local) t.querySelectorAll('input').forEach((i) => { i.disabled = true; });
+    p.append(h('div', { class: 'section' }, t));
   }
 
   // ------------------------------------------------------------ 0.12: commands

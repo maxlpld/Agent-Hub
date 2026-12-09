@@ -16,6 +16,7 @@ from .. import __version__
 from . import API_VERSION
 from .server import ApiError, dumps
 from .paper import NewspaperRoutes
+from .code_api import CodeRoutes
 
 
 class Route:
@@ -27,7 +28,7 @@ class Route:
         self.local = local
 
 
-class Api(NewspaperRoutes):
+class Api(NewspaperRoutes, CodeRoutes):
     def __init__(self, server):
         self.server = server
         self.engine = server.engine
@@ -190,6 +191,7 @@ class Api(NewspaperRoutes):
         r('POST', '/api/v1/service', self.service_set, local=True)
         # ---- the Daily Paper (engine.paper)
         self.newspaper_routes(r)
+        self.code_routes(r)                     # 0.13: the Code page and the chat's file preview
 
     def add(self, method, pattern, fn, public=False, local=False):
         self.routes.append(Route(method, pattern, fn, public, local))
@@ -388,6 +390,9 @@ class Api(NewspaperRoutes):
         if not text:
             raise ValueError('empty message')
         meta = {'display': display, 'files': files} if files else None
+        context = str(q.get('context', '') or '').strip()[:40000]
+        if context:                                  # 0.13: the Code page adds the open file, selection or console
+            meta = dict(meta or {'display': display}, prompt=context + '\n\n' + text)
 
         def go():
             chat = self.chat_or_404(cid)
@@ -945,6 +950,10 @@ class Api(NewspaperRoutes):
             'listen_everywhere_acknowledged',)}
         if (body.get('listen_everywhere') and not body.get('listen_everywhere_acknowledged')):
             raise ValueError('listening on every network interface needs the acknowledged warning')
+        if (q.device or {}).get('kind') != 'local':     # 0.13: who may run programs is decided on the engine computer
+            for key in ('code_remote', 'code_python'):
+                if key in body and body[key] != self.engine.conf.get(key):
+                    raise PermissionError('this setting can only be changed on the engine computer')
         return self.call(lambda: self.engine.save_settings(dict(self.engine.conf, **body)))
 
     def providers(self, q):
