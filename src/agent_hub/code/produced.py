@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
 
 from . import files as cfiles
@@ -74,8 +75,25 @@ def mentioned(text: str, workspace: Path, roots) -> list[Path]:
     return found
 
 
-def produced(workspace, since: float, text: str = '', roots=()) -> list[dict]:
-    """Files changed under ``workspace`` since ``since`` (epoch seconds) plus files the reply names."""
+def stamps(workspace, limit: int = 30000, max_seconds: float = 1.0) -> dict[str, tuple[float, int]] | None:
+    """The modification time and size of every file under ``workspace`` when a turn starts (``None``: too big to
+    finish in time; then the turn's start time is used instead)."""
+    try:
+        ws = Path(workspace).resolve()
+    except OSError:
+        return None
+    if not ws.is_dir():
+        return {}
+    start = time.monotonic()
+    out = {rel: (st.st_mtime, st.st_size) for rel, st in cfiles.walk(ws, limit=limit, max_seconds=max_seconds)}
+    if len(out) >= limit or time.monotonic() - start >= max_seconds:
+        return None
+    return out
+
+
+def produced(workspace, since: float, text: str = '', roots=(), before: dict | None = None) -> list[dict]:
+    """Files created or changed under ``workspace`` during the turn (compared with ``before``, the stamps taken when
+    it started; without them, changed since ``since``), plus files the reply names."""
     if not workspace:
         return []
     ws = Path(workspace)
@@ -85,9 +103,11 @@ def produced(workspace, since: float, text: str = '', roots=()) -> list[dict]:
         return []
     roots = [ws] + [Path(r) for r in roots or []]
     changed: list[tuple[float, Path]] = []
-    if ws.is_dir() and since:
+    if ws.is_dir() and (since or before is not None):
         for rel, st in cfiles.walk(ws, limit=30000, max_seconds=1.5):
-            if st.st_mtime >= since - 0.25:
+            new = (rel not in before or before[rel] != (st.st_mtime, st.st_size)) if before is not None \
+                else st.st_mtime >= since
+            if new:
                 name = rel.rsplit('/', 1)[-1]
                 if not SKIP_NAMES.match(name) and not rel.startswith('.mona-build/'):
                     changed.append((st.st_mtime, ws / rel))

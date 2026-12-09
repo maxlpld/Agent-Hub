@@ -390,6 +390,7 @@ class Run(Owner):
         self.turn['workspace'] = str(workspace)             # 0.13: the files this turn makes show under the reply
         self.turn['roots'] = [str(r) for r in roots]
         self.turn['since'] = time.time()
+        self.turn['before'] = None if brainstorming else self.engine.code.stamps(workspace)
         self.tool_calls = 0
         self._talking = False
         if chat.get('code_folder') and str(workspace) == str(Path(chat['code_folder'])):
@@ -616,7 +617,7 @@ class Run(Owner):
         meta = self._meta()
         if text and self.turn.get('workspace') and not self.brainstorming:
             produced = self.engine.code.produced(self.turn['workspace'], self.turn.get('since', 0), text,
-                                                 self.turn.get('roots', []))
+                                                 self.turn.get('roots', []), before=self.turn.get('before'))
             if produced:
                 meta['files'] = produced                 # 0.13: cards under the reply, opened in the preview
         if text:

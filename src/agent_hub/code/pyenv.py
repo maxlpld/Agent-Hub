@@ -114,7 +114,8 @@ def check_specs(specs) -> list[str]:
             out.append(w)
         elif w in ('-r', '-e') and i + 1 < len(words):
             target = words[i + 1]
-            if target.startswith('-') or Path(target).is_absolute() or '..' in Path(target).parts:
+            if target.startswith(('-', '/', '\\', '~')) or Path(target).is_absolute() or Path(target).drive or \
+                    '..' in Path(target.replace('\\', '/')).parts:
                 raise ValueError(f'{w} needs a path inside the folder')
             out += [w, target]
             i += 1

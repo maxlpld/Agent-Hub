@@ -323,9 +323,15 @@ class CodeService:
                 self.engine.events.publish('code.changed', folder=folder, paths=paths, by=by)
 
     # ------------------------------------------------------------ chat file cards
-    def produced(self, workspace, since: float, text: str, roots) -> list[dict]:
+    def stamps(self, workspace):
         try:
-            return cproduced.produced(workspace, since, text, roots)
+            return cproduced.stamps(workspace)
+        except Exception:
+            return None
+
+    def produced(self, workspace, since: float, text: str, roots, before=None) -> list[dict]:
+        try:
+            return cproduced.produced(workspace, since, text, roots, before=before)
         except Exception:
             return []
 

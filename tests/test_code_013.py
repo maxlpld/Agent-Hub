@@ -250,19 +250,23 @@ def test_your_own_saves_and_deleted_files(tmp_path, folder):
 
 # ------------------------------------------------------------------ the files an agent made, for the chat cards
 def test_produced_files_since_the_turn_and_named_in_the_reply(tmp_path, folder):
-    from agent_hub.code.produced import produced
+    from agent_hub.code.produced import produced, stamps
     since = time.time()
-    time.sleep(0.3)
+    before = stamps(folder)                                             # taken when the turn starts
     (folder / 'report.md').write_text('# r\n')
+    (folder / 'main.py').write_text('print("changed")\n')
     (folder / '.env').write_text('SECRET=1\n')                          # sensitive: never listed
     old = tmp_path / 'elsewhere.txt'
     old.write_text('x')
     outside = tmp_path.parent / 'not-allowed.txt'
-    found = produced(folder, since, f'See `pkg/util.py` and {old} and {outside}.', roots=[tmp_path])
+    found = produced(folder, since, f'See `pkg/util.py` and {old} and {outside}.', roots=[tmp_path], before=before)
     names = [f['name'] for f in found]
-    assert names[0] == 'report.md' and 'util.py' in names and 'elsewhere.txt' in names
+    assert set(names[:2]) == {'report.md', 'main.py'} and 'util.py' in names and 'elsewhere.txt' in names
+    assert names.index('util.py') > 1                                   # named in the reply, not changed: after
+    quiet = [f['name'] for f in produced(folder, since, 'nothing named', roots=[tmp_path], before=stamps(folder))]
+    assert quiet == []                                                  # nothing changed during this "turn"
     assert '.env' not in names and 'not-allowed.txt' not in names
-    assert found[0]['rel'] == 'report.md' and found[0]['kind']
+    assert found[names.index('report.md')]['rel'] == 'report.md' and found[0]['kind']
 
 
 # ------------------------------------------------------------------ the API
@@ -360,7 +364,10 @@ def test_the_web_page_has_the_code_page_and_loads_nothing_from_elsewhere():
     for name in ('code.js', 'editor.js', 'highlight.js', 'preview.js'):
         text = (WEB / 'js' / name).read_text(encoding='utf8')
         assert 'http://' not in text.replace('http://www.w3.org', '') and 'cdn' not in text.lower()
-        assert (ROOT / 'src' / 'agent_hub' / 'web' / 'dist' / 'js' / name).is_file()
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import build_web
+    assert [p for p in build_web.check_sources(WEB) if any(n in p for n in ('code.js', 'editor.js', 'highlight.js',
+                                                                          'preview.js', 'chat.js'))] == []
     chat = (WEB / 'js' / 'chat.js').read_text(encoding='utf8')
     assert 'producedFiles(' in chat and 'openPreview' in chat
 
