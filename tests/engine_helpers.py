@@ -17,7 +17,8 @@ FAKE_BACKENDS = [{'key': 'fake', 'kind': 'fake', 'label': 'Fake agent', 'group':
 
 class FakeAgent(_Base):
     """Streams a reply in a few pieces. A message containing "push" first asks to run ``git push`` (an outbound
-    action: always asks); "slow" streams for about two seconds; "write <path>" asks to write a file."""
+    action: always asks); "slow" streams for about two seconds; "write <path>" asks to write a file;
+    "make file <rel> with <text>" writes that file in its working folder itself (0.13: like a coding agent)."""
 
     def __init__(self, run, info, workspace):
         self.run, self.loop, self.info, self.workspace = run, run.loop, info, workspace
@@ -40,6 +41,12 @@ class FakeAgent(_Base):
             self.loop.call_later(30, lambda: self.run.ask('write', {'file_path': path, 'content': 'x'}, self._decided),
                                  owner=self)
         else:
+            import re
+            made = re.search(r'make file (\S+)(?: with (.+))?', text)
+            if made:
+                target = self.workspace / made.group(1)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text((made.group(2) or 'hello').replace('\\n', '\n'), encoding='utf8')
             pieces = 20 if 'slow' in text else 3
             delay = 100 if 'slow' in text else 20
             for i in range(pieces):

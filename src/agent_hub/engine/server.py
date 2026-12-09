@@ -228,7 +228,8 @@ class Server:
                 if ctype.startswith('text/html'):
                     self.send_header('Content-Security-Policy',
                                      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline';"
-                                     " connect-src 'self' ws: wss:; media-src 'self' blob:; frame-ancestors 'none'")
+                                     " connect-src 'self' ws: wss:; media-src 'self' blob:; frame-src 'self' blob:;"
+                                     " object-src 'self' blob:; frame-ancestors 'none'")
                 for k, v in (headers or {}).items():
                     self.send_header(k, v)
                 self.end_headers()

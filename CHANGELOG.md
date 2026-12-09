@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.13.0 — A Code page, and files you can read in the chat
+
+- **Files an agent makes open in the chat.** When an agent creates or changes files during a turn (a report, a
+  script, a table, a PDF …), they are listed as cards under its reply, and the first ones are shown right there:
+  Markdown as a document (headings, tables, lists), code coloured with line numbers, CSV as a table, pictures, PDFs,
+  web pages (without their scripts), audio and video, and the text of Word, Excel, PowerPoint and OpenDocument
+  files. A card opens the file beside the chat to read it at full size, or downloads it. Files the reply names by
+  path are listed too; keys, wallets and `.env` files never are, and the preview serves only the files listed in
+  that chat.
+- **The Code page (Ctrl+7)**, a light editor in the spirit of VS Code, for Python first but for any language:
+  - On the left the folder's files (new file, new folder, rename, delete, search in the folder, Ctrl+P to go to a
+    file); in the middle tabs and the editor; below it the program's output and a terminal; on the right Mona,
+    working in the same folder.
+  - The editor writes the code in shape: Enter keeps the indentation and adds a level after `:` or an opening
+    bracket (and goes back one after `return`, `pass` …), Tab and Shift+Tab indent and outdent the selected lines,
+    brackets and quotes close themselves, Ctrl+/ comments lines, Alt+Up/Down moves them, Ctrl+F / Ctrl+H find and
+    replace, Ctrl+G goes to a line. Long lines wrap at the window's edge and follow it when it is resized (Settings ›
+    Code turns wrapping off). Format tidies the file (ruff or black for Python when installed).
+  - **Mona's changes show live**, the new lines in green and the old ones in red, each change with its own Accept
+    and Reject (or all of them at once). Files Mona creates open by themselves; nothing you saved yourself is ever
+    shown as a change.
+  - **Run (F5)** starts the open file: Python in the folder's virtual environment, which is found and used by
+    itself (`.venv`, `venv`, `env`); node, bash, go, ruby, Rscript, julia, C/C++ and Rust (compiled first) … by
+    extension; or a run command set for the folder. The output streams below, with input for the program, and
+    `File "x.py", line 3` opens the file at that line. **Ask Mona to fix this** sends the error to Mona.
+  - **Create .venv** with one click, and **Packages** lists, installs (names, `requirements.txt`, `pip install -e .`)
+    and removes packages in it. The terminal runs commands in the folder with its venv active.
+  - Mona's chat for the folder works in the folder itself (no worktree), and gets the open file, the cursor line,
+    the selection and, when asked, the output with each message.
+  - The Code page works on the engine computer. A paired phone or browser can use it only when Settings › Code ›
+    *Use from paired devices* is turned on — on the engine computer (a paired device cannot turn it on, nor change
+    the Python interpreter).
+- **Windows:** saving the Daily Paper's settings (and chats) no longer fails with "Access is denied" when another
+  part of Mona is reading the file at that moment: the file is replaced after a short retry.
+
 ## 0.12.1 — Settings in the corner, the octopus by the microphone, the host's theme
 
 - **Settings is the gear in the top-right corner of every page** (chats, calendar, to-do, notes, e-mail, Daily

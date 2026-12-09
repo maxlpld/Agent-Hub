@@ -520,6 +520,13 @@ class HubWebView(QWidget):
         if hasattr(self.page, 'permissionRequested'):            # Qt 6.8+: microphone for voice input
             self.page.permissionRequested.connect(self._permission)
         self.view.setPage(self.page)
+        try:                                                      # 0.13: PDFs open in the preview, not as downloads
+            from PySide6.QtWebEngineCore import QWebEngineSettings
+            attrs = QWebEngineSettings.WebAttribute
+            self.page.settings().setAttribute(attrs.PluginsEnabled, True)
+            self.page.settings().setAttribute(attrs.PdfViewerEnabled, True)
+        except Exception:
+            pass
         self.channel = QWebChannel(self.page)
         self.bridge = Bridge(self)
         self.channel.registerObject('host', self.bridge)

@@ -31,6 +31,8 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Fill PDF forms, ODS/XLSX cells and ODT/DOCX placeholders (item rows repeat); copies in outputs/ | ✓ | ✓ | ✓ | 0.8 |
 | Wait for an e-mail answer (mail.watch): attachments saved, the chat continues | ✓ | ✓ | — | 0.8; needs the engine (web interface) |
 | Attach the active scan's metadata (host context) | ✓ | ✓ | ✓ | through the bridge in SPM Studio |
+| The files an agent makes in a turn: cards under its reply, previewed in the chat (Markdown, code, CSV, pictures, PDF, HTML, audio, video, Word / Excel / PowerPoint text), opened beside the chat | ✓ | ✓ | — | 0.13 |
+| Code page: folder tree, tabs, editor (auto-indent, brackets, comments, find / replace, soft wrap), Run in the folder's .venv, packages, output and terminal, Mona's changes reviewed per hunk | ✓ | ✓ | — | 0.13; engine computer, or paired devices when allowed |
 | Runs survive closed windows; restart → "interrupted" + Resume | ✓ | ✓ | — | new in 0.4 (engine) |
 | Same live state for several devices and windows (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
 

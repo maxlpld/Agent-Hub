@@ -123,6 +123,57 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/providers` | `{provider, model, label?, base?, api_key?}` (the key goes to the keyring / vault) |
 | DELETE | `/api/v1/providers/{id}` | |
 
+## The Code page (0.13)
+
+Every route needs a device that may use the Code page: the engine computer, or a paired device when Settings › Code ›
+Use from paired devices is on (only the engine computer can turn it on, or change the Python interpreter). Every
+route but the first three takes `folder` (an opened folder, or a Mona project's folder) in the query or the body;
+`path` is relative to that folder and is refused when it leaves it.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/code` | `{allowed, folders (recent), projects (Mona project folders), home}` |
+| POST | `/api/v1/code/open` | `{path}`: open a folder (an absolute path; not a whole disk); answers the folder's description |
+| DELETE | `/api/v1/code/recent` | `?path=`: take a folder off the recent list |
+| GET | `/api/v1/code/browse` | `?path=`: the folders inside a folder, to pick one to open |
+| GET | `/api/v1/code/folder` | the folder: its Python (`venv`, `version`), run command, remembered tabs, jobs, changes waiting |
+| PUT | `/api/v1/code/tabs` | `{open, active}`: the open tabs, remembered for the next visit |
+| GET | `/api/v1/code/tree` | `?path=`: one folder's entries (folders first; `heavy` for .git, node_modules, venvs …) |
+| GET | `/api/v1/code/file` | `?path=`: a file's text (`content`, `eol`, `encoding`, `mtime`) or `binary` / `too_large` |
+| GET | `/api/v1/code/raw` | `?path=`: a file's bytes (pictures, PDFs and web pages in the preview) |
+| PUT | `/api/v1/code/file` | `{path, content, base_mtime, force}`: save (line endings kept; `409` when it changed on disk since `base_mtime`) |
+| DELETE | `/api/v1/code/file` | `?path=`: delete a file or a folder |
+| POST | `/api/v1/code/create` | `{path, dir}`: a new file or folder |
+| POST | `/api/v1/code/rename` | `{path, to}`: rename or move inside the folder |
+| GET | `/api/v1/code/files` | every file of the folder (for Go to file), without the heavy folders |
+| GET | `/api/v1/code/search` | `?q=`: file names and lines containing the text |
+| POST | `/api/v1/code/format` | `{path, content}`: formatted text (`ruff` or `black` for Python when installed, JSON, tidy spacing) |
+| POST | `/api/v1/code/watch` | the page shows this folder: `code.changed` events for changes made outside Mona for 30 s |
+| GET | `/api/v1/code/python` | the folder's virtual environment and the Python used without one |
+| POST | `/api/v1/code/venv` | create `.venv` (a job) |
+| GET | `/api/v1/code/packages` | the installed packages (`pip list`) of the folder's Python |
+| POST | `/api/v1/code/packages` | `{specs}`: `pip install` (names and versions, `-r <file>`, `-e .`, `-U`; anything else is refused) |
+| DELETE | `/api/v1/code/packages` | `?name=`: `pip uninstall` |
+| POST | `/api/v1/code/run` | `{path}` or `{command}`: run a file (Python in the folder's venv; node, bash, go … by extension) or the folder's run command; a job |
+| PUT | `/api/v1/code/run-command` | `{command}`: the folder's run command (empty: Run runs the open file) |
+| POST | `/api/v1/code/terminal` | `{command, cwd}`: a terminal command in the folder's venv (a job); `cd` answers `{state: 'cd', cwd}` |
+| GET | `/api/v1/code/jobs` | the folder's jobs (runs, terminal commands, venv and pip) |
+| GET | `/api/v1/code/jobs/{id}` | one job with its kept output (`[{stream, text}]`) |
+| POST | `/api/v1/code/jobs/{id}/input` | `{text}`: a line for the program's input |
+| POST | `/api/v1/code/jobs/{id}/stop` | stop the program (and the programs it started) |
+| GET | `/api/v1/code/changes` | what an agent changed since you last approved: `[{path, status, added, removed, hunks}]` |
+| GET | `/api/v1/code/changes/file` | `?path=`: one file's change with its old text and hunks |
+| POST | `/api/v1/code/changes/accept` | `{path, hunk}`: keep one change (`hunk` empty: the whole file) |
+| POST | `/api/v1/code/changes/reject` | `{path, hunk}`: put the old lines back (a new file is removed, a deleted one restored) |
+| POST | `/api/v1/code/changes/accept-all` | keep everything |
+| POST | `/api/v1/code/changes/reject-all` | undo every change waiting |
+| POST | `/api/v1/code/chat` | the folder's chat with Mona (created once): its agent works in the folder itself, no worktree |
+| GET | `/api/v1/chats/{id}/file` | `?path=`: a file listed under one of this chat's replies (`&as=text`: its readable text, for Word, Excel …); other paths are refused |
+
+Events: `code.output {job, folder, stream, text}`, `code.job {job}`, `code.changed {folder, paths, by: agent / outside /
+you / review}`, `code.python {folder, python}`, `code.packages {folder}`. `POST /api/v1/chats/{id}/send` takes
+`context` (the Code page's open file, selection or output), sent to the model before the message.
+
 ## Skills and tool servers
 
 | Method | Path | |

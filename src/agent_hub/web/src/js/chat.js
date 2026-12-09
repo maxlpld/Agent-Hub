@@ -7,6 +7,7 @@ import { bridge, call } from './bridge.js';
 import { Recorder } from './voice.js';
 import { providerColor, providerIcon } from './usage.js';
 import { fileCard, upload, openFile, openUrl, looksLikePath, kindOf } from './files.js';
+import { producedFiles, renderPreview, download, kindIcon } from './preview.js';
 
 export class ChatView {
   constructor(state, hooks) {
@@ -22,6 +23,7 @@ export class ChatView {
 
   // ------------------------------------------------------------ mounting
   async mount(container, chatId) {
+    if (this.freePreview) { this.freePreview(); this.freePreview = null; }
     this.container = container;
     this.chatId = chatId;
     this.chat = null;
@@ -34,7 +36,10 @@ export class ChatView {
     this.composer = this.buildComposer();
     const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' }, this.titleEl, this.subEl),
       this.actionsEl);
-    container.append(h('div', { class: 'chat' }, top, this.messagesEl, this.composer));
+    // 0.13: a file an agent made opens beside the chat to be read there
+    this.previewEl = h('aside', { class: 'preview-pane', hidden: true, 'aria-label': 'File preview' });
+    this.chatEl = h('div', { class: 'chat' }, top, this.messagesEl, this.composer);
+    container.append(h('div', { class: 'chat-split' }, this.chatEl, this.previewEl));
     if (!chatId) { this.renderEmpty(); this.syncComposer(); return; }
     let chat;
     let seen;
@@ -48,7 +53,7 @@ export class ChatView {
     this.chat = chat;
     keepRun(this.state, chatId, this.chat.run, seen);
     this.renderAll();
-    this.input.focus();
+    if (!this.hooks.noAutoFocus) this.input.focus();     // 0.13: on the Code page the editor keeps the focus
     if (this.state.pendingAsk && this.state.pendingAsk.chat === chatId) {     // asked by the host application
       const { text, send } = this.state.pendingAsk;
       this.state.pendingAsk = null;
@@ -198,9 +203,37 @@ export class ChatView {
           button('Copy', { icon: 'copy', iconOnly: true, kind: 'ghost small', onclick: () => { navigator.clipboard.writeText(m.content); toast('Copied'); } })));
       const extra = m.kind === 'final_prompt' ? h('div', { class: 'card-actions', style: { marginTop: '6px' } },
         button('Start execution…', { kind: 'primary', icon: 'run', onclick: () => this.startExecution(m.content) })) : null;
-      return h('div', { class: 'msg assistant' }, body, meta, extra);
+      // 0.13: the files the agent made or changed in this turn: cards, the first ones readable right here
+      const made = (m.files || []).length ? producedFiles(this.chatId, m.files, {
+        inline: this.hooks.openFile ? 0 : 2, onOpen: (f, src) => this.openPreview(f, src) }) : null;
+      return h('div', { class: 'msg assistant' }, body, made, meta, extra);
     }
     return h('div', { class: 'msg note' }, h('div', { class: 'body' }, m.content));
+  }
+
+  // 0.13: a file listed under a reply, read beside the chat (or in the editor, on the Code page)
+  async openPreview(f, src) {
+    if (this.hooks.openFile) { this.hooks.openFile(f); return; }
+    if (this.freePreview) this.freePreview();
+    const body = h('div', { class: 'preview-body' });
+    put(this.previewEl,
+      h('div', { class: 'preview-head' }, icon(kindIcon(f.name)), h('div', { class: 'grow' },
+        h('div', { class: 'preview-title', title: f.path }, f.name),
+        h('div', { class: 'muted small-text preview-path', title: f.path }, f.rel || f.path)),
+      button('Download', { icon: 'download', iconOnly: true, kind: 'ghost', onclick: () => download(src) }),
+      button('Close the preview', { icon: 'close', iconOnly: true, kind: 'ghost', onclick: () => this.closePreview() })),
+      body);
+    this.previewEl.hidden = false;
+    this.chatEl.parentElement.classList.add('with-preview');
+    this.freePreview = await renderPreview(body, src);
+  }
+
+  closePreview() {
+    if (this.freePreview) this.freePreview();
+    this.freePreview = null;
+    this.previewEl.hidden = true;
+    clear(this.previewEl);
+    this.chatEl.parentElement.classList.remove('with-preview');
   }
 
   scrollDown(force = false) {
@@ -601,6 +634,8 @@ export class ChatView {
     }
     const attachments = this.attachments.map((a) => (a.id ? { id: a.id, name: a.name } : a.text !== undefined ? { name: a.name, text: a.text } : null)).filter(Boolean);
     const body = { text, attachments, backend: this.modelSel.value };
+    const context = this.hooks.context ? this.hooks.context() : '';      // 0.13: the Code page's open file
+    if (context) body.context = context;
     const kept = this.attachments;
     this.input.value = '';
     this.attachments = [];

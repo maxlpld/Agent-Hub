@@ -56,6 +56,8 @@ the app (Settings › Mode & server), with a *Test connection* button.
 |---|---|
 | Chats & projects | New / rename / pin / archive / delete / search / export; projects with a working folder and instructions; new chats proposed to the matching project |
 | Files | Attach any file type (PDF with its form fields, ODS / XLSX / CSV, ODT / DOCX, slides, e-mails, archives, images); a card shows each file was received and read; paste a file path, or let the assistant find a file by name |
+| Files from the agents | The files an agent makes in a turn are listed under its reply and shown right there: Markdown as a document, code, CSV tables, pictures, PDFs, web pages, audio, video, and the text of Word / Excel / PowerPoint files; one click opens a file beside the chat |
+| Code page | A light VS Code: the folder's files, tabs, an editor that indents as you type and wraps long lines, Run (F5) in the folder's `.venv` (found by itself, created with one click), packages, the output and a terminal below, Mona on the right working in the folder — her changes show live in green and red, each one accepted or rejected — [docs/CODE.md](docs/CODE.md) |
 | Project files | `instructions.md`, playbooks the assistant writes the first time it does a task with you, templates it fills (PDF forms, spreadsheet cells, document placeholders), your private values kept apart; share a project as .zip without the private values |
 | Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
 | Agents and models | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
@@ -110,6 +112,7 @@ Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md
   printing, the Magic Mirror feed, privacy
 * [docs/COMMANDS.md](docs/COMMANDS.md) — the chat commands (`/research`, `/claude`, `/note` …)
 * [docs/RESEARCH.md](docs/RESEARCH.md) — Zotero and Consensus for the research agents, on a desktop or a server
+* [docs/CODE.md](docs/CODE.md) — the Code page: editing, running, packages, the terminal, reviewing Mona's changes
 * [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Mona (pinned version + hash)
 * [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/INSTALL.md](docs/INSTALL.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
