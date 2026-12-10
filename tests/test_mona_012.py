@@ -461,10 +461,13 @@ def test_research_secrets_never_go_to_a_plain_file(tmp_path, monkeypatch):
     monkeypatch.setattr(CredentialStore, 'vault', None)
     monkeypatch.setattr(CredentialStore, '_volatile', {})
     monkeypatch.setenv('MONA_RESEARCH_VAULT', str(vault.folder))         # the helper process finds the vault
-    where = secrets.put('zotero_api_key', 'K2')
+    # 0.13.3: a long secret: a two-letter one ("K2") turned up by chance in the encrypted file's random text in
+    # about 3 % of the runs (it is base64), which made this test fail now and then although nothing leaked
+    secret = 'zotero-key-never-in-plain-text-2'
+    where = secrets.put('zotero_api_key', secret)
     assert 'encrypted' in where, (where, CredentialStore.vault, sorted(p.name for p in vault.folder.iterdir()))
     got = secrets.get('zotero_api_key')
-    assert got == 'K2' and b'K2' not in (vault.folder / 'vault.enc').read_bytes(), (got, CredentialStore.vault)
+    assert got == secret and secret.encode() not in (vault.folder / 'vault.enc').read_bytes(), (got, CredentialStore.vault)
 
 
 # ------------------------------------------------------------------ the page
