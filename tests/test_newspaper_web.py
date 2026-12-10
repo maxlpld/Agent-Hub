@@ -1,5 +1,5 @@
-"""The Daily Paper in the web interface (Playwright + Chromium): the sidebar entry opens the view, an edition renders,
-ratings / comments / star work, the phone-width layout fits, and Settings › Daily Paper saves and reloads.
+"""Purrview in the web interface (Playwright + Chromium): the sidebar entry opens the view, an edition renders,
+ratings / comments / star work, the phone-width layout fits, and Settings › Purrview saves and reloads.
 Skipped, with the reason, only when Chromium for Playwright cannot run on this machine (as the other web tests)."""
 from __future__ import annotations
 
@@ -50,12 +50,12 @@ def test_sidebar_entry_opens_the_edition_and_feedback_works(served):
     try:
         ctx, page, errors = _page(browser, handle, api)
         item = page.locator('.nav-item[data-view="paper"]')
-        assert item.count() == 1 and 'Daily Paper' in item.inner_text()
+        assert item.count() == 1 and 'Purrview' in item.inner_text()
         assert item.locator('.icon svg').count() == 1                       # the line icon
         item.locator('.unread-dot').wait_for(timeout=10000)                 # the counts arrive after the sidebar
         assert item.locator('.unread-dot').count() == 1                     # an unread edition: a dot
         item.click()
-        page.wait_for_selector('.edition .masthead >> text=The Daily Paper')
+        page.wait_for_selector('.edition .masthead >> text=Purrview')
         first = page.locator('.paper-article').first
         assert 'Coherent control of Topic A in System B' in first.inner_text()
         text = first.text_content()
@@ -111,7 +111,7 @@ def test_settings_page_saves_and_reloads(served):
     try:
         ctx, page, errors = _page(browser, handle, api)
         page.goto(handle.url + '/#/settings/newspaper')
-        page.wait_for_selector('.settings-page h2 >> text=Daily Paper')
+        page.wait_for_selector('.settings-page h2 >> text=Purrview')
         page.wait_for_selector('.settings-page .section-title:has-text("Writing notes")')   # the last section
         assert page.locator('.settings-page .section-title:has-text("Library access")').count() == 1
         # 0.13.1: the sections load side by side (no longer one after the other), so wait for this one's text

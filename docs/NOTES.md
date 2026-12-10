@@ -50,7 +50,7 @@ change* (five steps back). Tools that make something new add new notes next to i
 
 Pages are given like `1-3, 5, 8-`, `odd`, `even`, `last` or `all`.
 
-The tools run on the engine with **pypdf** and **Pillow** (installed with Mona; *Repair* in Settings › Daily Paper ›
+The tools run on the engine with **pypdf** and **Pillow** (installed with Mona; *Repair* in Settings › Purrview ›
 Printing installs them again). With **PyMuPDF** installed, compression is stronger and the engine can turn pages into
 pictures for the agents too (the Notes page does it in the browser either way). Other files (Word, Excel, PowerPoint,
 CSV, code, audio, video, web pages) open in the same preview as in chats, and can be downloaded or replaced; Word,
@@ -84,7 +84,7 @@ The same operations work on files outside Notes: `python -m agent_hub.doctools <
 
 ## Formulas
 
-Chats, Markdown notes and the Daily Paper show formulas with real subscripts and superscripts, without loading
+Chats, Markdown notes and Purrview show formulas with real subscripts and superscripts, without loading
 anything from another site:
 
 - LaTeX between `$…$`, `$$…$$` (centred), `\(…\)` or `\[…\]`: fractions, roots, Greek letters, operators, arrows,

@@ -3,7 +3,7 @@
 Titles, the one-line "why chosen", authors, venue and the DOI link of the recent editions — no images and no
 commentary beyond that one line. The feed is served only where the engine is reachable (this computer, or the
 tailnet through Tailscale Serve: the engine's host check applies), and only with the feed's own token, which the
-user can regenerate in Settings › Daily Paper.
+user can regenerate in Settings › Purrview.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def rss(editions: list[dict], link: str = '') -> str:
         if len(items) >= MAX_ITEMS:
             break
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel>'
-            '<title>The Daily Paper</title>'
+            '<title>Purrview</title>'
             f'<link>{escape(link or "http://127.0.0.1/")}</link>'
             '<description>Papers chosen for you by Agent Hub</description>'
             f'<lastBuildDate>{format_datetime(dt.datetime.now(dt.timezone.utc))}</lastBuildDate>'

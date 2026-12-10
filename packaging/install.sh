@@ -106,7 +106,7 @@ if command -v apt-get >/dev/null; then
     say "Installing ${need[*]}"
     apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${need[@]}"
   fi
-  # 0.14: the Daily Paper's PDF (WeasyPrint's libraries and a font) and printing (the CUPS client); each one is
+  # 0.14: Purrview's PDF (WeasyPrint's libraries and a font) and printing (the CUPS client); each one is
   # optional, so a system without one of them still installs
   if [ "$DOCKER" = 0 ]; then
     paper=()
@@ -114,11 +114,11 @@ if command -v apt-get >/dev/null; then
       dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
     done
     if [ ${#paper[@]} -gt 0 ]; then
-      say "Installing what the Daily Paper needs to print: ${paper[*]}"
+      say "Installing what Purrview needs to print: ${paper[*]}"
       [ ${#need[@]} -gt 0 ] || apt-get update -qq || true
       for pkg in "${paper[@]}"; do
         DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$pkg" >/dev/null 2>&1 \
-          || echo "note: $pkg is not available here; the Daily Paper's settings say what is missing."
+          || echo "note: $pkg is not available here; Purrview's settings say what is missing."
       done
     fi
   fi
@@ -214,7 +214,7 @@ fi
 "$PREFIX/venv/bin/pip" install -q --no-deps --force-reinstall "$WHEEL"
 "$PREFIX/venv/bin/pip" install -q "cryptography>=41" "segno>=1.5" "keyring>=24"
 "$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" \
-  || echo "note: the Daily Paper's PDF parts could not be installed; Settings › Daily Paper › Printing › Repair."
+  || echo "note: Purrview's PDF parts could not be installed; Settings › Purrview › Printing › Repair."
 chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update button can update it later
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub
 

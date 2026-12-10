@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 — Purrview
+
+- The Daily Paper is now called **Purrview**, everywhere: the sidebar, the settings, the page, the printed PDF, the
+  feed and the docs. The settings, editions and schedule are kept as they were.
+- The masthead shows only the date: the edition number and "about … min of reading" are gone (the reading time
+  still sets how long an edition is, in Settings › Purrview).
+
 ## 0.15.0 — Formulas shown right, and Notes that read, highlight and change your PDFs and pictures
 
 - **Formulas in the Daily Paper are shown correctly.** Collecting the papers turned every tag of the publishers'

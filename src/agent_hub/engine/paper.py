@@ -1,4 +1,4 @@
-"""The Daily Paper inside the engine: hooks that connect ``agent_hub.newspaper`` to the engine, and the routes of
+"""Purrview inside the engine: hooks that connect ``agent_hub.newspaper`` to the engine, and the routes of
 ``/api/v1/newspaper/…`` plus the Magic Mirror feed (documented in docs/API.md and docs/NEWSPAPER.md).
 
 The newspaper's work (collecting, downloading, writing, rendering, printing) runs in its own threads, never on the
@@ -39,13 +39,13 @@ class EngineHooks:
         return CredentialStore().get(backend.get('provider', '')) if backend.get('provider') else ''
 
     def record_usage(self, row):
-        """The edition's tokens in the usage figures, as the account "Daily Paper"."""
+        """The edition's tokens in the usage figures, as the account "Purrview"."""
         usage = {k: row.get(k) for k in ('input_tokens', 'output_tokens', 'cached_tokens', 'cache_write_tokens',
                                          'cost_usd', 'source') if row.get(k) is not None}
 
         def go():
             self.engine.ledger.record(chat='', project='', backend=row.get('backend', ''), group=row.get('group', ''),
-                                      account='Daily Paper', model=row.get('model', ''), usage=usage,
+                                      account='Purrview', model=row.get('model', ''), usage=usage,
                                       mode='daily-paper')
             self.engine.events.publish('usage.changed')
         self.engine.loop.call_soon(go)
@@ -68,14 +68,14 @@ class EngineHooks:
         as the first message and the extracted text as a file waiting in the composer (no new download)."""
         eng = self.engine
         safe = ''.join(c for c in title if c.isalnum() or c in ' -_')[:60].strip() or 'paper'
-        meta = eng.files.save(f'{safe} (Daily Paper).md',
+        meta = eng.files.save(f'{safe} (Purrview).md',
                               ('# ' + title + '\n\n' + summary + '\n\n## Extracted text\n\n' + context).encode('utf8'),
                               source='daily-paper')
 
         def make():
             project = 'research' if eng.store.project('research') else ''
             chat = eng.store.new_chat(project=project, backend=eng.conf.get('default_backend', 'auto'), title=title)
-            eng.store.add_message(chat['id'], 'assistant', 'From the Daily Paper (stored presentation, not a new '
+            eng.store.add_message(chat['id'], 'assistant', 'From Purrview (stored presentation, not a new '
                                   'summary):\n\n' + summary, kind='daily-paper')
             from .. import files as filemod
             eng.store.set_meta(chat['id'], context_files=[filemod.public_meta(meta)])
@@ -105,7 +105,7 @@ class EngineHooks:
         lib = getattr(self.engine, 'skills', None)
         if lib is None:
             return []
-        return lib.install_builtin(skills, source='Agent Hub research crew (Daily Paper)')
+        return lib.install_builtin(skills, source='Agent Hub research crew (Purrview)')
 
 
 def service(engine):
@@ -163,7 +163,7 @@ class NewspaperRoutes:
         r('GET', base + '/printers', lambda q: self._np_printers())
         r('POST', base + '/printers/test', self.np_test_page)
         r('POST', base + '/print-device', self.np_print_device)
-        # 0.14: Settings › Daily Paper › Printing: what works, what is missing, and the buttons to try it
+        # 0.14: Settings › Purrview › Printing: what works, what is missing, and the buttons to try it
         r('GET', base + '/printing/check', lambda q: self._np_check())
         r('POST', base + '/printing/repair', self.np_repair)
         r('GET', base + '/printing/test-pdf', self.np_test_pdf)
@@ -388,7 +388,7 @@ class NewspaperRoutes:
         from ..newspaper import feed, settings
         paper = self.paper
         if not paper.conf.get('feed_enabled'):
-            return 404, b'{"error": "the Daily Paper feed is off"}', 'application/json; charset=utf-8'
+            return 404, b'{"error": "Purrview feed is off"}', 'application/json; charset=utf-8'
         if not feed.token_ok((query.get('token') or [''])[0], settings.secret_get('feed_token')):
             return 401, b'{"error": "wrong or missing feed token"}', 'application/json; charset=utf-8'
         editions = []

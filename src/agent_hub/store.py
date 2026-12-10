@@ -241,7 +241,7 @@ class Store:
 
     def set_meta(self, chat_id: str, **fields):
         """Small per-chat fields kept with the chat: mode, links, spec, draft, backend, context files (files waiting
-        in the composer, e.g. a Daily Paper article to discuss)."""
+        in the composer, e.g. a Purrview article to discuss)."""
         chat = self.get_chat(chat_id)
         if chat is None:
             raise KeyError(chat_id)

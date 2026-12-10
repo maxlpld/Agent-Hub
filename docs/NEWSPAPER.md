@@ -1,4 +1,4 @@
-# The Daily Paper
+# Purrview
 
 Every day, at a time you choose, the engine prepares a short **edition** of new scientific papers chosen for you:
 it finds new papers, ranks them against your interests on your own computer, picks a few, reads a legal full text,
@@ -26,7 +26,7 @@ PC is on or not.
 | 8. **Publish**: the edition in the app, a print PDF, the feed, and a notification "Today's paper is ready". | engine | none |
 
 If the engine was off at the set time, it prepares the edition once when it starts (catch-up, on by default) — never
-twice for the same day. "Prepare an edition now" (in the Daily Paper view) adds one at any time, within the budget.
+twice for the same day. "Prepare an edition now" (in Purrview view) adds one at any time, within the budget.
 
 ### An article
 
@@ -59,8 +59,8 @@ symbols (Mona's own renderer: nothing is loaded from another site). See [Notes �
    (PyMuPDF, WeasyPrint with its system libraries and fonts, pypdf, and CUPS); elsewhere Settings › Daily
    Paper › Printing › *Repair* adds the Python parts (or `pip install "agent-hub[newspaper]"`).
    Without it, Mona uses Playwright's headless Chromium for the print PDF when it is installed, and pypdf for
-   reading PDFs; Settings › Daily Paper › Printing says which renderer it found.
-3. In the app (any device): **Settings › Daily Paper**.
+   reading PDFs; Settings › Purrview › Printing says which renderer it found.
+3. In the app (any device): **Settings › Purrview**.
    * *Interests*: your current focus in your own words, keywords, other interests with weights, seed papers (DOIs
      that describe your interests well), authors you follow, muted topics.
    * *Sources*: arXiv categories, journals (ISSN or name), journal RSS feeds, and a **contact e-mail** — the
@@ -88,14 +88,14 @@ Your interests, your contact e-mail, your proxy and your printer are settings in
   by the print time); prompt caching (the fixed instructions, style rules and your writing notes come first, the
   same for every paper and every day); one request per paper writes both the long and the short version; a paper is
   never summarised twice (cached by DOI / arXiv id), and chats about a paper reuse the stored text.
-* The tokens and cost of each edition appear in the usage figures as **Daily Paper**, and at the foot of the edition.
+* The tokens and cost of each edition appear in the usage figures as **Purrview**, and at the foot of the edition.
 
 ## Learning from you
 
 * Ratings and tags adjust the ranking weights of the paper's topics, source, venue and kind of article (a simple
   rule, no model). Rating an article again replaces its earlier effect.
 * Comments are kept as you wrote them. Once a week (or after 10 new comments) one small request condenses them into
-  the **writing notes** (300 words at most), which you can read, edit or regenerate in Settings › Daily Paper ›
+  the **writing notes** (300 words at most), which you can read, edit or regenerate in Settings › Purrview ›
   Writing notes. They go into the cached part of every writing request.
 * Optional (off by default): Mona can suggest new keywords from recent chats of projects you choose. Each
   suggestion is a card you accept or reject; nothing changes without your click.
@@ -104,7 +104,7 @@ Your interests, your contact e-mail, your proxy and your printer are settings in
 
 ## The research crew: the agents practise on every edition
 
-Reading papers every day is how a researcher learns a field and learns to write about it; the Daily Paper is that
+Reading papers every day is how a researcher learns a field and learns to write about it; Purrview is that
 practice for the agents. Five roles learn from each edition and help with your own research work afterwards:
 
 | Role | Helps you with | Learns from |
@@ -119,11 +119,11 @@ practice for the agents. Five roles learn from each edition and help with your o
   a message matches). Its instructions end with **What practice has taught**, rewritten after every edition. You
   can turn any of them off there; a turned-off role stays off.
 * Learning costs no tokens: it counts and copies what each edition already contains. Optionally (on by default),
-  once a week, one small request within the Daily Paper's budget reflects on the week's corrections, ratings and
+  once a week, one small request within Purrview's budget reflects on the week's corrections, ratings and
   comments and writes **practice notes** for the Reader and the Explainer, which you can read and edit.
-* The Daily Paper's own writing also follows what the crew learned (Settings › Daily Paper › Research crew ›
-  Use in the Daily Paper).
-* Settings › Daily Paper › Research crew shows what each role has learned, can practise on the editions already
+* Purrview's own writing also follows what the crew learned (Settings › Purrview › Research crew ›
+  Use in Purrview).
+* Settings › Purrview › Research crew shows what each role has learned, can practise on the editions already
   stored ("Learn from past editions") and can start the practice again (the notebook, counts and practice notes are
   erased; your editions, ratings and comments stay).
 * Everything the crew learns stays in the data folder (`newspaper/crew/`) on the computer that runs the engine.
@@ -135,7 +135,7 @@ practice for the agents. Five roles learn from each edition and help with your o
 Open-access copies are always tried first (arXiv — also the arXiv version of a journal paper —, Unpaywall, OpenAlex,
 the publisher's open-access PDF), even for papers your library would give you.
 
-Settings › Daily Paper › Library access (off by default):
+Settings › Purrview › Library access (off by default):
 
 * **Proxy prefix**, EZproxy style, for example `https://library-proxy.example.edu/login?url=` (https only).
 * **Sign-in**: preferably a **session** — *Sign in now* opens your library's sign-in page in a window of the app
@@ -152,7 +152,7 @@ Settings › Daily Paper › Library access (off by default):
 
 ## Printing
 
-Settings › Daily Paper › Printing: print time (05:00 by default), printer, copies, two-sided, paper size (A4 or
+Settings › Purrview › Printing: print time (05:00 by default), printer, copies, two-sided, paper size (A4 or
 Letter) and a **page limit** (2 by default). To fit the limit Mona uses the short versions, then smaller figures,
 then leaves out the glossary, then the exploration article, then the background article — rendering and counting the
 pages after each step. Body text never goes below 10 pt.
@@ -174,7 +174,7 @@ older drivers such as many Epson ones). On Windows, the printer's own setting de
 
 ### The printing check (0.14)
 
-The top of Settings › Daily Paper › Printing shows what works and what is missing: the PDF renderer (WeasyPrint and
+The top of Settings › Purrview › Printing shows what works and what is missing: the PDF renderer (WeasyPrint and
 its version, or why it does not load), the printing software (CUPS) and whether the printing service can be reached,
 the printers found with their status (ready, printing, paused), the printer used, the last successful print and the
 last error. Every problem is a sentence that says what to do, never a raw error such as `[Errno 2] No such file or
@@ -196,12 +196,12 @@ curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install
 ```
 
 The last line installs or updates Mona in Docker with this setup and keeps your data (the volume, settings, sign-ins,
-paired devices and chats). Then choose the printer in Settings › Daily Paper › Printing. Without CUPS on the server,
+paired devices and chats). Then choose the printer in Settings › Purrview › Printing. Without CUPS on the server,
 the check says so and the PDF still works.
 
 ## Magic Mirror feed
 
-Settings › Daily Paper › Feed & notifications › *Magic Mirror feed* turns on
+Settings › Purrview › Feed & notifications › *Magic Mirror feed* turns on
 `GET /feed/daily-paper.rss?token=…`: the titles, the one-line reason each paper was chosen, authors, venue and the DOI
 link of the recent editions — no images and no commentary beyond that one line. The address shows its own token;
 *Regenerate feed address* replaces it (the old address stops working). The feed is reachable only where the engine
@@ -218,7 +218,7 @@ Add it as one more feed of MagicMirror's default `newsfeed` module, next to the 
     feeds: [
       // … your existing feeds stay as they are …
       {
-        title: "The Daily Paper",
+        title: "Purrview",
         url: "https://myserver.tail1234.ts.net/feed/daily-paper.rss?token=PASTE-THE-FEED-TOKEN",
       },
     ],
@@ -233,7 +233,7 @@ The Magic Mirror must be on the same tailnet (or on the engine's computer, with 
 
 ## Privacy
 
-* **Stored on the engine only** (the data folder, owner-only): your Daily Paper settings and interests, your contact
+* **Stored on the engine only** (the data folder, owner-only): your Purrview settings and interests, your contact
   e-mail, the editions, the extracted texts and presentations (`newspaper/cache/`), downloaded PDFs (deleted with their
   edition after the retention period, 14 days by default, unless starred), your ratings, comments and writing notes.
 * **Secrets** (library password and session, feed token) are in the keyring or the engine's encrypted vault — never
@@ -242,7 +242,7 @@ The Magic Mirror must be on the same tailnet (or on the engine's computer, with 
   Scholar, your journal feeds) with your contact e-mail in the `User-Agent` when you set one; downloads of legal full
   texts; requests through your library's proxy when you turned that on; and, for each chosen paper, the extracted text
   and your interests sent to **the writing model you chose** (none of it when you use a local model). Nothing else.
-* "Export setup" (moving to another computer) does not include the Daily Paper's data.
+* "Export setup" (moving to another computer) does not include Purrview's data.
 
 ## For developers
 

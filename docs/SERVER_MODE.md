@@ -59,7 +59,7 @@ curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker
 docker compose up -d --build
 ```
 
-To print the Daily Paper from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Daily Paper › Printing, which also says what is missing.
+To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing.
 
 ### 3. Sign in to Claude Code, Codex and Pi on the server
 
@@ -163,7 +163,7 @@ curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker
 docker compose up -d --build
 ```
 
-To print the Daily Paper from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Daily Paper › Printing, which also says what is missing.
+To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing.
 
 ### 3. Sign in to Claude Code, Codex and Pi on the server
 

@@ -1,11 +1,11 @@
-"""The Daily Paper service: the schedule, the whole pipeline, article actions, printing and retention.
+"""Purrview service: the schedule, the whole pipeline, article actions, printing and retention.
 
 ``Newspaper(root, hooks)`` is used by the engine (``engine.background.Ticker`` calls ``tick()`` every 30 s and
 the API calls the actions) and by the native window when no engine runs. ``hooks`` connects it to its host:
 
 * ``backends()`` — the models ``scheduler.detect_backends()`` found; ``ai_conf()`` — the local judge settings;
 * ``limits(group)`` — a usage ring (for the subscription usage guard); ``api_key(backend)``;
-* ``record_usage(row)`` — adds the tokens to the usage figures as "Daily Paper";
+* ``record_usage(row)`` — adds the tokens to the usage figures as "Purrview";
 * ``notify(kind, title, text, **data)`` and ``publish(event, **payload)`` (``newspaper.progress``,
   ``newspaper.ready``, ``newspaper.print``);
 * ``client(contact)`` — the HTTP client (tests give recorded fixtures); ``now()`` — the clock;
@@ -722,7 +722,7 @@ class Newspaper:
 
     def print_edition(self, eid: str, where: str = '') -> dict:
         """Prints an edition (engine or a paired desktop). Never raises: a failure is a clear message, kept for
-        Settings › Daily Paper › Printing (0.14), and the edition itself stays ready and published."""
+        Settings › Purrview › Printing (0.14), and the edition itself stays ready and published."""
         conf = self.conf
         where = where or conf['print_where']
         try:
@@ -751,7 +751,7 @@ class Newspaper:
     def print_latest(self, where: str = '') -> dict:
         ready = [e for e in self.store.editions() if e.get('status') == 'ready']
         if not ready:
-            return {'ok': False, 'error': 'There is no edition yet: make one first (Daily Paper › Make an edition now).'}
+            return {'ok': False, 'error': 'There is no edition yet: make one first (Purrview › Make an edition now).'}
         return self.print_edition(ready[0]['id'], where)
 
     def _printed(self, eid: str, ok: bool, where: str, error: str = ''):

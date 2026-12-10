@@ -59,7 +59,7 @@ export class ChatView {
       this.state.pendingAsk = null;
       this.prefill(text, send);
     }
-    // 0.9: files waiting in the composer (a Daily Paper article to discuss: its stored text, no new download)
+    // 0.9: files waiting in the composer (a Purrview article to discuss: its stored text, no new download)
     const waiting = this.state.pendingAttach && this.state.pendingAttach.chat === chatId ? this.state.pendingAttach.files
       : (!(chat.messages || []).some((m) => m.role === 'user') ? chat.context_files || [] : []);
     if (this.state.pendingAttach && this.state.pendingAttach.chat === chatId) this.state.pendingAttach = null;

@@ -35,7 +35,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q -rfEs
   printing-in-docker:
-    # 0.14: the Docker image's Daily Paper parts (PDF with WeasyPrint, printing through CUPS's socket), in the image's
+    # 0.14: the Docker image's Purrview parts (PDF with WeasyPrint, printing through CUPS's socket), in the image's
     # own base, without and with CUPS
     runs-on: ubuntu-latest
     timeout-minutes: 25

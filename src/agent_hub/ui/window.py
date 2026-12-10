@@ -57,7 +57,7 @@ SHORTCUTS = [
     ('More button (…)', 'Help and shortcuts, calendar, to-do, e-mail, layouts, look again for models'),
     ('Ctrl+Shift+D', 'Detach / re-dock (inside a host window)'),
     ('Ctrl+Shift+K · Ctrl+Shift+T · Ctrl+Shift+O', 'Calendar · to-do list · e-mail (outbox and accounts)'),
-    ('Ctrl+Shift+Y', 'Daily Paper'),
+    ('Ctrl+Shift+Y', 'Purrview'),
     ('Delete (in the list)', 'Delete the selected chat or project'),
     ('Ctrl+,', 'Settings'),
     ('F1', 'This list'),
@@ -304,7 +304,7 @@ class HubWidget(QWidget):
         more.addAction(_icon('calendar'), 'Calendar (Ctrl+Shift+K)', lambda: self.open_organizer('calendar'))
         more.addAction(_icon('todo'), 'To-do list (Ctrl+Shift+T)', lambda: self.open_organizer('todo'))
         more.addAction(_icon('mail'), 'E-mail (Ctrl+Shift+O)', lambda: self.open_organizer('mail'))
-        more.addAction(_icon('newspaper'), 'Daily Paper (Ctrl+Shift+Y)', lambda: self.open_organizer('paper'))
+        more.addAction(_icon('newspaper'), 'Purrview (Ctrl+Shift+Y)', lambda: self.open_organizer('paper'))
         more.addSeparator()
         for mode, label in (('single', 'One chat at a time'), ('columns', 'Side by side'), ('grid', 'Grid')):
             more.addAction(_icon('layout-' + mode), label, lambda m=mode: self.set_mode(m))
@@ -1198,7 +1198,7 @@ class HubWidget(QWidget):
         return bool(QProcess.startDetached(sys.executable, list(args)))
 
     def open_organizer(self, which: str, ident: str = ''):
-        """Calendar, to-do or e-mail window (one each, shared with the host); 'paper': the Daily Paper window."""
+        """Calendar, to-do or e-mail window (one each, shared with the host); 'paper': Purrview window."""
         if which == 'paper':
             from .newspaper_view import open_paper, service
             if not getattr(self, '_paper_wired', False):          # "Discuss in chat" opens the new chat here

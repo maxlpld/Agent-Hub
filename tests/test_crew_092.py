@@ -1,4 +1,4 @@
-"""0.9.2: the research crew practises on the Daily Paper and becomes skills for every agent; the Notes page is on
+"""0.9.2: the research crew practises on Purrview and becomes skills for every agent; the Notes page is on
 every device (with conflict protection); a server pairing is shared by every window on the computer."""
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def test_crew_learns_each_edition_once_and_writes_lessons(tmp_path):
     for name, spec in skills.items():
         md = spec['files']['SKILL.md']
         assert md.startswith(f'---\nname: {name}\n') and 'What practice has taught' in md
-    # the Daily Paper's own writing gets the checker's lessons
+    # Purrview's own writing gets the checker's lessons
     assert 'Copy numbers' in crew.writer_notes()
 
 

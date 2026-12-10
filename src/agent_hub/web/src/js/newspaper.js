@@ -1,4 +1,4 @@
-// The Daily Paper: the editions the engine prepared (newest first) and one edition at a time — masthead, front page,
+// Purrview: the editions the engine prepared (newest first) and one edition at a time — masthead, front page,
 // the articles (TL;DR, the question, what they did, main results with their place in the paper, key figure with the
 // original caption, why it matters to you — marked as the assistant's commentary —, limits, glossary, read next),
 // the sources and the tokens used. Per article: Open PDF, Discuss in chat, Get full text (abstract only), two
@@ -24,7 +24,7 @@ export class NewspaperView {
     this.listEl = h('nav', { class: 'paper-list', 'aria-label': 'Editions' });
     this.mainEl = h('div', { class: 'paper-main', tabindex: '-1' });
     this.progressEl = h('div', { class: 'paper-progress', role: 'status', hidden: true });
-    this.titleEl = h('h1', {}, 'Daily Paper');
+    this.titleEl = h('h1', {}, 'Purrview');
     this.runBtn = button('Prepare an edition now', { icon: 'refresh', kind: 'small', onclick: () => this.run() });
     this.printBtn = button('Print this edition', { icon: 'newspaper', kind: 'small', onclick: () => this.print() });
     container.append(h('div', { class: 'chat paper-view' }, h('div', { class: 'topbar' }, this.hooks.menuButton(),
@@ -83,7 +83,7 @@ export class NewspaperView {
   empty(st) {
     put(this.mainEl, h('div', { class: 'paper-empty' }, icon('newspaper', 'big'), h('h2', {}, 'No edition yet'),
       h('p', { class: 'muted' }, st.enabled ? `The next edition is prepared ${st.next ? 'on ' + st.next.replace('T', ' at ') : 'soon'}.`
-        : 'Turn on the Daily Paper and tell it what you work on in Settings › Daily Paper.'),
+        : 'Turn on Purrview and tell it what you work on in Settings › Purrview.'),
       h('div', { class: 'row' }, button('Open the settings', { icon: 'gear', onclick: () => { location.hash = '#/settings/newspaper'; } }),
         button('Prepare an edition now', { icon: 'refresh', kind: 'primary', onclick: () => this.run() }))));
   }
@@ -104,8 +104,8 @@ export class NewspaperView {
     const arts = e.articles || [];
     const u = e.usage || {};
     put(this.mainEl, h('article', { class: 'edition' },
-      h('header', { class: 'masthead' }, h('h2', {}, 'The Daily Paper'),
-        h('div', { class: 'muted' }, `${formatDate(e.date)} · Edition ${e.number} · about ${e.reading_minutes} min of reading`)),
+      h('header', { class: 'masthead' }, h('h2', {}, 'Purrview'),
+        h('div', { class: 'muted' }, formatDate(e.date))),
       h('section', { class: 'front' }, h('h3', {}, 'Today'), h('ol', {}, arts.map((a) => h('li', {},
         badge(a.slot_label || 'New'), h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); this.scrollTo(a.key); } }, fx(a.title)),
         h('div', { class: 'muted small-text' }, fx(a.reason)))))),
@@ -227,7 +227,7 @@ export class NewspaperView {
 
   async print() {
     if (!this.edition) return;
-    if (!(await confirmDialog('Print this edition', 'Print it now on the printer set in Settings › Daily Paper?', 'Print', 'primary'))) return;
+    if (!(await confirmDialog('Print this edition', 'Print it now on the printer set in Settings › Purrview?', 'Print', 'primary'))) return;
     try {
       const r = await api.post(`/api/v1/newspaper/editions/${encodeURIComponent(this.edition.id)}/print`, {});
       toast(r.ok ? (r.where === 'device' ? 'Sent to ' + (r.devices || []).join(', ') : 'Printing') : (r.reason || r.output || 'Not printed'), r.ok ? '' : 'error');
@@ -288,8 +288,8 @@ export function startPrintAgent() {
       const data = await toBase64(await r.blob());
       const ok = await call('printFile', data, JSON.stringify({ printer: e.printer, copies: e.copies, duplex: e.duplex, paper: e.paper,
         print_color: e.color !== false }));
-      if (ok === false) toast('The Daily Paper could not be printed here: check the printer in Settings › Daily Paper › Printing.', 'error');
-    } catch (err) { toast('The Daily Paper could not be printed here: ' + err.message, 'error'); }
+      if (ok === false) toast('Purrview could not be printed here: check the printer in Settings › Purrview › Printing.', 'error');
+    } catch (err) { toast('Purrview could not be printed here: ' + err.message, 'error'); }
   });
 }
 

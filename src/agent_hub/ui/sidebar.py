@@ -223,7 +223,7 @@ class OrganizerLinks(QWidget):
         for key, label, icon_name, shortcut in (('calendar', 'Calendar', 'calendar', 'Ctrl+Shift+K'),
                                                 ('todo', 'To-do', 'todo', 'Ctrl+Shift+T'),
                                                 ('mail', 'Email', 'mail', 'Ctrl+Shift+O'),
-                                                ('paper', 'Daily Paper', 'newspaper', 'Ctrl+Shift+Y')):
+                                                ('paper', 'Purrview', 'newspaper', 'Ctrl+Shift+Y')):
             b = QToolButton()
             b.setObjectName('hubSideLink')
             b.setText(label)
@@ -268,7 +268,7 @@ class OrganizerLinks(QWidget):
         tips = {'calendar': 'event(s) left today', 'todo': 'task(s) due today or overdue',
                 'mail': 'unread message(s) and draft(s) waiting'}
         for key, badge in self.badges.items():
-            if key == 'paper':                     # the Daily Paper: a dot (not a number) while an edition is unread
+            if key == 'paper':                     # Purrview: a dot (not a number) while an edition is unread
                 self._paper_dot(badge)
                 continue
             n = int(found.get(key) or 0)

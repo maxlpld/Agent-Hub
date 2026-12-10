@@ -119,7 +119,7 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |
 | PUT | `/api/v1/settings` | change settings (keys with key / token / secret / password are refused) |
-| GET | `/api/v1/settings/export` | the settings as a file to share (0.14; `?interests=1` adds the Daily Paper's interests): never personal data, secrets or permissions |
+| GET | `/api/v1/settings/export` | the settings as a file to share (0.14; `?interests=1` adds Purrview's interests): never personal data, secrets or permissions |
 | POST | `/api/v1/settings/import` | `{data, apply}`: what a settings file would change (`settings`, `newspaper`, `labels`); with `apply`, saved. Personal data, secrets and permissions in a file are ignored |
 | GET | `/api/v1/providers` | provider catalogue and direct connections (`has_key`, never the key) |
 | POST | `/api/v1/providers` | `{provider, model, label?, base?, api_key?}` (the key goes to the keyring / vault) |
@@ -258,7 +258,7 @@ you / review}`, `code.python {folder, python}`, `code.packages {folder}`. `POST 
 | GET | `/api/v1/voice/status` | offline engine and model present, language, cloud consent |
 | POST | `/api/v1/voice/transcribe` | body: 16-bit mono PCM (`?rate=16000`) or WAV → `{text}` |
 
-## The Daily Paper (0.9)
+## Purrview (0.9)
 
 A personalised newspaper of scientific papers (see [NEWSPAPER.md](NEWSPAPER.md)). `{id}` is an edition (`2026-12-07`,
 or `2026-12-07-2` for a second edition of the day); `{article}` is an article's `key` (a URL-safe id in the edition).
@@ -291,7 +291,7 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 | GET | `/api/v1/newspaper/printing/test-pdf` | a one-page PDF made like the edition's, without a printer |
 | POST | `/api/v1/newspaper/printing/print-latest` | print the latest edition now (`{where}` optional) |
 | POST | `/api/v1/newspaper/print-device` | `{desktop: true, name, printers}` — a paired desktop app says it is online and can print (heartbeat) |
-| GET | `/api/v1/newspaper/settings` | every Daily Paper setting, `has_library_password` / `has_library_session` (never the secrets), `renderer`, `feed_token` (when the feed is on), `library_state` |
+| GET | `/api/v1/newspaper/settings` | every Purrview setting, `has_library_password` / `has_library_session` (never the secrets), `renderer`, `feed_token` (when the feed is on), `library_state` |
 | PUT | `/api/v1/newspaper/settings` | change settings; `library_password` is accepted and goes to the keyring / vault (write-only) |
 | POST | `/api/v1/newspaper/library/signin` | `{url, host, method}`: the proxy's sign-in page to open in a window |
 | POST | `/api/v1/newspaper/library/session` | `{cookie}` — the session cookie after signing in (write-only, kept in the keyring / vault until it expires) |

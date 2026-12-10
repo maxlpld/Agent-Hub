@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 0.14 — the Docker image's Daily Paper parts, checked on CI in the image's own base (node:22-bookworm-slim):
-# the system packages of packaging/docker-compose.yml, Mona with the Daily Paper's Python parts, a real PDF made by
+# 0.14 — the Docker image's Purrview parts, checked on CI in the image's own base (node:22-bookworm-slim):
+# the system packages of packaging/docker-compose.yml, Mona with Purrview's Python parts, a real PDF made by
 # WeasyPrint, then printing without CUPS (a clear message, no crash) and with CUPS on its socket (a printer found,
 # chosen and printed to, in colour and in black and white).
 #   docker run --rm -v "$PWD:/src:ro" node:22-bookworm-slim bash /src/tools/check_printing_image.sh
@@ -14,7 +14,7 @@ echo "$pkgs"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends python3 python3-venv ca-certificates $pkgs >/dev/null
 
-step "Mona with the Daily Paper's Python parts"
+step "Mona with Purrview's Python parts"
 cp -r /src /tmp/src
 python3 -m venv /opt/v
 /opt/v/bin/pip install -q --upgrade pip

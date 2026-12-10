@@ -333,7 +333,7 @@ class Library:
                                    result=result)
         return result
 
-    # ---- built-in skills (written by Agent Hub itself, such as the research crew of the Daily Paper)
+    # ---- built-in skills (written by Agent Hub itself, such as the research crew of Purrview)
     BUILTIN = 'built-in'
 
     def install_builtin(self, skills: dict, source: str = 'Agent Hub') -> list[str]:

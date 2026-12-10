@@ -8,7 +8,7 @@ import sys
 def main(argv=None) -> int:
     argv = list(argv if argv is not None else sys.argv[1:])
     from .extras import activate
-    activate()                                           # 0.14: parts Mona added itself (Daily Paper PDF …)
+    activate()                                           # 0.14: parts Mona added itself (Purrview PDF …)
     if argv and argv[0] in ('serve', 'pair', 'service', 'code'):
         from .engine.cli import main as engine_main      # headless: no Qt needed
         return engine_main(argv)

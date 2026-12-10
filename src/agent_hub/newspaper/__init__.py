@@ -1,4 +1,4 @@
-"""The Daily Paper: a personalised newspaper of scientific papers, prepared by the engine (Qt-free).
+"""Purrview: a personalised newspaper of scientific papers, prepared by the engine (Qt-free).
 
 Every day at the time the user sets, the engine collects new papers (arXiv, OpenAlex, Crossref, journal feeds,
 Semantic Scholar), ranks them against the user's interests without any model in the cloud, picks a few, reads a

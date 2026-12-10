@@ -1,4 +1,4 @@
-"""The Daily Paper in the native interface (offscreen Qt): the sidebar entry, the window showing an edition with its
+"""Purrview in the native interface (offscreen Qt): the sidebar entry, the window showing an edition with its
 article actions, and the settings page saving into the data folder."""
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def test_sidebar_entry_and_window_open(qt, core, monkeypatch):
     w.resize(1100, 760)
     w.show()
     links = w.hub.organizer_links
-    assert 'paper' in links.buttons and links.buttons['paper'].text() == 'Daily Paper'
+    assert 'paper' in links.buttons and links.buttons['paper'].text() == 'Purrview'
     assert pump(qt, 2, until=lambda: links.badges['paper'].isVisible())        # a dot while unread
     links.buttons['paper'].click()
     from agent_hub.ui import newspaper_view
@@ -63,7 +63,7 @@ def test_sidebar_entry_and_window_open(qt, core, monkeypatch):
     assert pump(qt, 1, until=lambda: win.isVisible() and win.list.count() == 1)
     assert win.current == eid
     text = win.view.toPlainText()
-    assert 'The Daily Paper' in text and 'Coherent control of Topic A in System B' in text
+    assert 'Purrview' in text and 'Coherent control of Topic A in System B' in text
     assert 'Commentary' in text and 'Open PDF' in text and 'Discuss in chat' in text
     links.refresh()
     assert not links.badges['paper'].isVisible()                                 # read now
@@ -87,14 +87,14 @@ def test_native_settings_page_saves_the_newspaper_settings(qt, core):
     from agent_hub.newspaper import settings
     from agent_hub.ui.settings_dialog import SettingsDialog
     d = SettingsDialog(core)
-    assert d.select('Daily Paper') and d.pages[d.nav.currentRow()] == 'Daily Paper'
-    page = next(p for t, p, _s in d.extra_pages if t == 'Daily Paper')
+    assert d.select('Purrview') and d.pages[d.nav.currentRow()] == 'Purrview'
+    page = next(p for t, p, _s in d.extra_pages if t == 'Purrview')
     page.fields['papers'].setValue(5)
     page.fields['keywords'].setPlainText('Topic A\nSystem B')
     page.fields['enabled'].setChecked(True)
     page.password.setText('pw-native-1')
     d.search.setText('magic mirror')
-    assert not d.results.isHidden() and 'Daily Paper' in d.results.item(0).text()
+    assert not d.results.isHidden() and 'Purrview' in d.results.item(0).text()
     d.search.clear()
     d._save()
     conf = settings.load(core.root)

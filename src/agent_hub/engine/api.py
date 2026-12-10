@@ -194,7 +194,7 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes):
         r('GET', '/api/v1/diagnose', self.diagnose)
         r('GET', '/api/v1/service', self.service_status)
         r('POST', '/api/v1/service', self.service_set, local=True)
-        # ---- the Daily Paper (engine.paper)
+        # ---- Purrview (engine.paper)
         self.newspaper_routes(r)
         self.code_routes(r)                     # 0.13: the Code page and the chat's file preview
 
@@ -934,7 +934,7 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes):
         from ..organizer.badges import counts
         out = counts(self.engine.organizer)
         try:
-            out['paper'] = self.paper.store.unread()             # unread Daily Paper editions (a dot)
+            out['paper'] = self.paper.store.unread()             # unread Purrview editions (a dot)
         except Exception:
             out['paper'] = 0
         return out

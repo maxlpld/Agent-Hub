@@ -1,4 +1,4 @@
-"""The research crew: five agent roles that practise on the Daily Paper and help with research work (Qt-free).
+"""The research crew: five agent roles that practise on Purrview and help with research work (Qt-free).
 
 Every edition is practice for the agents, the way reading papers is practice for a researcher. The crew keeps what
 it learns in the data folder (``newspaper/crew/``), never in the repository:
@@ -17,7 +17,7 @@ it learns in the data folder (``newspaper/crew/``), never in the repository:
 The roles become skills in the engine's skill library (Claude Code, Codex and Pi get them; chat models get them as
 context when a message matches), each with its base instructions plus a "What practice has taught" section that
 is rewritten after every edition. Learning costs no tokens: it is counting and copying. Optionally, once a week,
-one small call (the writing model of the Daily Paper, inside its budget) reflects on the week's corrections,
+one small call (the writing model of Purrview, inside its budget) reflects on the week's corrections,
 ratings and comments and writes short "practice notes" for the Reader and the Explainer.
 
 Nothing here contains user data in the code: the lessons are built from the user's own editions and settings.
@@ -351,7 +351,7 @@ class Crew:
         return out
 
     def writer_notes(self) -> str:
-        """For the Daily Paper's own writing prompt: what the Reader learned from the checker (kept short)."""
+        """For Purrview's own writing prompt: what the Reader learned from the checker (kept short)."""
         s = self.state()
         lines = [CHECK_LESSONS[k] for k, n in sorted(s['checks'].items(), key=lambda kv: -kv[1])
                  if k in CHECK_LESSONS and n][:3]
@@ -364,7 +364,7 @@ class Crew:
     def notebook_markdown(self, limit: int = 300) -> str:
         nb = self.notebook()
         lines = ['# Research notebook', '',
-                 'Papers read in the Daily Paper, newest first. "finding" is the checked one-sentence summary; '
+                 'Papers read in Purrview, newest first. "finding" is the checked one-sentence summary; '
                  '"abstract only" means the full text was not read.', '']
         for p in reversed(nb['papers'][-limit:]):
             ident = f"DOI {p['doi']}" if p.get('doi') else (f"arXiv {p['arxiv']}" if p.get('arxiv') else '')
@@ -393,7 +393,7 @@ class Crew:
             lessons = self.lessons(name, feedback)
             body = role['base'].rstrip() + '\n\n## What practice has taught\n\n'
             body += ('\n'.join('- ' + l for l in lessons) if lessons else
-                     '- Nothing yet: the Daily Paper has not given this role any practice.') + '\n'
+                     '- Nothing yet: Purrview has not given this role any practice.') + '\n'
             front = f'---\nname: {name}\ndescription: {role["description"]}\n---\n\n'
             files = {'SKILL.md': front + body}
             if name == 'research-synthesist':

@@ -40,7 +40,7 @@ PAGES = [
      'intro': 'Your mail accounts and what the assistant may do with mail.'},
     {'key': 'voice', 'title': 'Voice', 'icon': 'mic',
      'intro': 'Dictate messages with your microphone, offline by default.'},
-    {'key': 'newspaper', 'title': 'Daily Paper', 'icon': 'newspaper',
+    {'key': 'newspaper', 'title': 'Purrview', 'icon': 'newspaper',
      'intro': 'A short daily newspaper of new papers chosen for you.'},
     {'key': 'personalization', 'title': 'Personalisation', 'icon': 'palette',
      'intro': 'Choose the theme and how usage is shown.'},
@@ -261,7 +261,7 @@ SETTINGS = {
                                                                       'opens.'),
 }
 
-# The Daily Paper's own settings (stored in newspaper/settings.json, see agent_hub.newspaper.settings), on its page.
+# Purrview's own settings (stored in newspaper/settings.json, see agent_hub.newspaper.settings), on its page.
 # key: (section, label, help). The search finds them like every other option.
 NEWSPAPER_SETTINGS = {
     'enabled': ('Schedule', 'Prepare every day', 'An edition of new papers is ready each morning.'),
@@ -327,7 +327,7 @@ NEWSPAPER_SETTINGS = {
     'crew_reflection': ('Research crew', 'Weekly reflection', 'One small request a week writes practice notes from '
                         'the corrections, ratings and comments.'),
     'crew_reflect_days': ('Research crew', 'Reflect every', 'Days between two reflections.'),
-    'crew_in_writing': ('Research crew', 'Use in the Daily Paper', "The paper's own writing follows what the crew "
+    'crew_in_writing': ('Research crew', 'Use in Purrview', "The paper's own writing follows what the crew "
                         'learned.'),
 }
 

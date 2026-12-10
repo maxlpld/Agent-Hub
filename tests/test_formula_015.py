@@ -1,4 +1,4 @@
-"""0.15: formulas in the Daily Paper and in chats. The Python renderer (print PDF, Daily Paper page) and its JavaScript
+"""0.15: formulas in Purrview and in chats. The Python renderer (print PDF, Purrview page) and its JavaScript
 twin (web interface) must give the same HTML; sources must keep sub/superscripts, MathML and TeX instead of turning
 CO<sub>2</sub> into "CO 2"."""
 import json
