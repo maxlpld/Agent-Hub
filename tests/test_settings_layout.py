@@ -38,7 +38,7 @@ CHANGED = {
     'zotero_library_type': 'group', 'zotero_library_id': '12345', 'zotero_data_dir': '/tmp/zotero',
     'consensus_enabled': True, 'research_auto': False,
     # 0.13: the Code page
-    'code_remote': True, 'code_python': '/usr/bin/python3', 'code_tab_size': 2, 'code_wrap': False,
+    'code_remote': False, 'code_remote_0132': True, 'code_python': '/usr/bin/python3', 'code_tab_size': 2, 'code_wrap': False,
     'code_font_size': 15, 'code_format_on_save': True,
     'meeting_reminders': False, 'meeting_reminder_minutes': 7, 'meeting_reminder_all_events': True,
     'meeting_reminder_sound': False, 'push_meeting': False, 'todo_panel_width': 420,

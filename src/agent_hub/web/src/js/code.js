@@ -68,8 +68,14 @@ export class CodeView {
     try { overview = await api.get('/api/v1/code'); } catch (e) { this.message(e.message); return; }
     this.overview = overview;
     if (!overview.allowed) {
-      this.message('The Code page works on the engine computer. To use it from this device, turn on Settings › Code › ' +
-        'Use from paired devices on the engine computer.');
+      // 0.13.2: the way to turn it on, on a desktop engine and on a server
+      put(this.mainEl, h('div', { class: 'empty' }, icon('code'), h('h2', {}, 'Code'),
+        h('p', {}, 'The Code page runs programs and changes files on the computer where Mona\'s engine runs, so it ' +
+          'is off for paired devices until you allow it there:'),
+        h('p', {}, h('strong', {}, 'Mona on your PC: '), 'Settings › Code › Use from paired devices, on that PC.'),
+        h('p', {}, h('strong', {}, 'Mona on a server: '), 'run once on the server ', h('code', {}, 'agent-hub code allow'),
+          ' (Docker: ', h('code', {}, 'docker compose exec agent-hub agent-hub code allow'), ').'),
+        h('p', { class: 'muted small-text' }, 'Then reload this page.')));
       return;
     }
     const wanted = this.folder || load(LAST);
@@ -159,9 +165,27 @@ export class CodeView {
     else if (this.tabs.length) this.activate(this.tabs[0].path);
     else this.renderEditor();
     this.refreshChanges();
-    this.refreshJobs();
+    await this.restoreDrafts();
+    await this.refreshJobs();
+    this.showLastRun();
     this.startChat();
     this.watch();
+  }
+
+  // 0.13.2: the last program run in this folder (from any device), with its output; still running: it goes on here
+  async showLastRun() {
+    const runs = Object.values(this.jobs).filter((j) => j.folder === this.folder && j.kind !== 'terminal')
+      .sort((a, b) => b.started - a.started);
+    if (!runs.length) return;
+    let job;
+    try { job = await api.get(`/api/v1/code/jobs/${runs[0].id}`); } catch { return; }
+    this.runJob = job.id;
+    clear(this.outputEl);
+    appendOut(this.outputEl, 'cmd', `${job.state === 'running' ? 'Running' : 'Ran'} ${job.title}\n`, this.linker());
+    for (const o of job.output || []) appendOut(this.outputEl, o.stream, o.text, this.linker());
+    if (job.state === 'running') { this.inputRow.hidden = false; this.buildInputRow(); this.renderTop(); return; }
+    if (this.endedJobs) this.endedJobs.delete(job.id);         // drawn again in this (new) output area
+    this.jobEnded(job);
   }
 
   layout() {
@@ -518,6 +542,7 @@ export class CodeView {
     if (!t) return;
     if (t.kind === 'text' && t.text !== t.saved &&
       !await confirmDialog(`Close ${t.name} without saving?`, 'Your changes in this file are lost.', 'Close without saving', 'danger')) return;
+    if (t.kind === 'text' && t.text !== t.saved) api.del('/api/v1/code/draft' + q(this.folder, { path })).catch(() => {});
     const i = this.tabs.indexOf(t);
     this.tabs.splice(i, 1);
     if (this.active === path) this.active = (this.tabs[i] || this.tabs[i - 1] || {}).path || '';
@@ -533,6 +558,33 @@ export class CodeView {
     t.text = text;
     if (wasDirty !== (t.text !== t.saved)) this.renderTabs();
     if (t.split) { clearTimeout(this.splitTimer); this.splitTimer = setTimeout(() => this.renderSplit(t), 300); }
+    this.keepDraft(t);
+  }
+
+  // 0.13.2: unsaved edits are kept on the engine, so another device (your laptop, your phone) gets them too
+  keepDraft(t) {
+    clearTimeout(t.draftTimer);
+    t.draftTimer = setTimeout(() => {
+      if (!this.folder) return;
+      if (t.text !== t.saved) api.put('/api/v1/code/draft', { folder: this.folder, path: t.path, content: t.text, base_mtime: t.mtime }).catch(() => {});
+      else api.del('/api/v1/code/draft' + q(this.folder, { path: t.path })).catch(() => {});
+    }, 1200);
+  }
+
+  async restoreDrafts() {
+    let drafts = {};
+    try { drafts = (await api.get('/api/v1/code/drafts' + q(this.folder))).drafts || {}; } catch { return; }
+    for (const [path, d] of Object.entries(drafts)) {
+      if (!this.tab(path)) await this.openFile(path, { background: true, quiet: true });
+      const t = this.tab(path);
+      if (!t || t.kind !== 'text' || t.text === d.content) continue;
+      if (t.text !== t.saved) continue;                       // this window has its own unsaved edits: they stay
+      t.text = d.content;
+      t.restored = true;
+      if (d.base_mtime && Math.abs(d.base_mtime - t.mtime) > 0.001) t.conflict = true;    // changed on disk since
+    }
+    this.renderTabs();
+    if (this.tab(this.active)) this.renderEditor();
   }
 
   async save(path = this.active, force = false) {
@@ -548,6 +600,7 @@ export class CodeView {
       t.saved = content;
       if (content !== t.text) { t.text = content; if (path === this.active) this.editor.set(content, t.name, { line: this.editor.cursor().line }); }
       t.conflict = false;
+      t.restored = false;
       this.renderTabs();
       this.renderBar();
       return true;
@@ -638,6 +691,9 @@ export class CodeView {
       t.conflict ? h('span', { class: 'bar-warn small-text' }, icon('warning'), 'Changed on disk',
         button('Reload', { kind: 'small', onclick: () => this.reloadTab(t, true) }),
         button('Save mine', { kind: 'small', onclick: () => this.save(t.path, true) })) : null,
+      t.restored && t.text !== t.saved ? h('span', { class: 'bar-warn small-text' }, icon('history'), 'Unsaved changes from your other device',
+        button('Save', { kind: 'small', onclick: () => this.save(t.path, t.conflict) }),
+        button('Discard', { kind: 'small', onclick: () => { t.restored = false; api.del('/api/v1/code/draft' + q(this.folder, { path: t.path })).catch(() => {}); this.reloadTab(t, true); } })) : null,
       change && t.editAnyway ? button('Review Mona\'s changes', { icon: 'merge', kind: 'small', onclick: () => { t.editAnyway = false; this.renderEditor(); } }) : null,
       t.canPreview && !change ? button(t.split ? 'Hide the preview' : 'Preview', { icon: 'layout-columns', kind: 'small ghost', onclick: () => { t.split = !t.split; this.renderEditor(this.editor.cursor().line); } }) : null,
       t.kind === 'view' ? button('Download', { icon: 'download', kind: 'small ghost', onclick: () => download(codeSource(this.folder, t.path)) }) : null);

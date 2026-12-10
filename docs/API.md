@@ -126,7 +126,8 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 ## The Code page (0.13)
 
 Every route needs a device that may use the Code page: the engine computer, or a paired device when Settings › Code ›
-Use from paired devices is on (only the engine computer can turn it on, or change the Python interpreter). Every
+Use from paired devices is on (on by default since 0.13.2; any device may turn it off, only the engine computer — or
+`agent-hub code allow` on it — turns it on again; only the engine computer changes the Python interpreter). Every
 route but the first three takes `folder` (an opened folder, or a Mona project's folder) in the query or the body;
 `path` is relative to that folder and is refused when it leaves it.
 
@@ -145,6 +146,9 @@ route but the first three takes `folder` (an opened folder, or a Mona project's 
 | DELETE | `/api/v1/code/file` | `?path=`: delete a file or a folder |
 | POST | `/api/v1/code/create` | `{path, dir}`: a new file or folder |
 | POST | `/api/v1/code/rename` | `{path, to}`: rename or move inside the folder |
+| GET | `/api/v1/code/drafts` | unsaved edits kept on the engine (0.13.2): `{drafts: {path: {content, base_mtime, at}}}` |
+| PUT | `/api/v1/code/draft` | `{path, content, base_mtime}`: keep an unsaved edit (removed when the file is saved, renamed or deleted) |
+| DELETE | `/api/v1/code/draft` | `?path=`: drop it (the tab was closed without saving) |
 | GET | `/api/v1/code/files` | every file of the folder (for Go to file), without the heavy folders |
 | GET | `/api/v1/code/search` | `?q=`: file names and lines containing the text |
 | POST | `/api/v1/code/format` | `{path, content}`: formatted text (`ruff` or `black` for Python when installed, JSON, tidy spacing) |

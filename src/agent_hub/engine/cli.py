@@ -1,6 +1,7 @@
 """``agent-hub serve`` (headless engine), ``agent-hub pair`` (a pairing code for a phone or a PC),
 ``agent-hub service install|remove|status`` (keep running in the background), ``agent-hub tailscale``
-(print the Tailscale Serve command)."""
+(print the Tailscale Serve command), ``agent-hub code allow|deny|status`` (0.13.2: the Code page from paired
+devices, decided on the engine's own computer — on a server, the only way to turn it on)."""
 from __future__ import annotations
 
 import argparse
@@ -87,6 +88,24 @@ def pair(args) -> int:
     return 0
 
 
+def code_cmd(args) -> int:
+    """The Code page runs programs and changes files on this computer, so paired devices (phone, laptop, the
+    browsers of a server) may use it only when it is allowed here, with this computer's own token."""
+    body = {}
+    if args.action in ('allow', 'deny'):
+        body['code_remote'] = args.action == 'allow'
+    if args.python is not None:
+        body['code_python'] = args.python.strip()
+    conf = _local_call('/api/v1/settings', 'PUT', body) if body else _local_call('/api/v1/settings')
+    on = bool(conf.get('code_remote'))
+    print('Code page from paired devices:', 'allowed' if on else 'not allowed (only on this computer)')
+    print('Python for new virtual environments:', conf.get('code_python') or 'found automatically')
+    if args.action == 'allow':
+        print('Paired devices can now open folders, change files and run programs here. '
+              'Undo with: agent-hub code deny')
+    return 0
+
+
 def service_cmd(args) -> int:
     from . import service
     if args.action == 'install':
@@ -112,6 +131,9 @@ def main(argv) -> int:
     p = sub.add_parser('pair', help='a pairing code for a new device')
     p.add_argument('--name', default='')
     p.add_argument('--qr', action='store_true')
+    p = sub.add_parser('code', help='let paired devices use the Code page (it runs programs on this computer)')
+    p.add_argument('action', choices=['allow', 'deny', 'status'])
+    p.add_argument('--python', default=None, help='Python used to create virtual environments ("" = found)')
     p = sub.add_parser('service', help='background service (keep running after the window closes)')
     p.add_argument('action', choices=['install', 'remove', 'status'])
     p.add_argument('--port', type=int, default=8765)
@@ -125,4 +147,4 @@ def main(argv) -> int:
     if getattr(args, 'data', None):
         import os
         os.environ['AGENT_HUB_DATA'] = args.data
-    return {'serve': serve, 'pair': pair, 'service': service_cmd}[args.command](args)
+    return {'serve': serve, 'pair': pair, 'service': service_cmd, 'code': code_cmd}[args.command](args)

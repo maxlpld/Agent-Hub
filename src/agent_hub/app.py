@@ -7,7 +7,7 @@ import sys
 
 def main(argv=None) -> int:
     argv = list(argv if argv is not None else sys.argv[1:])
-    if argv and argv[0] in ('serve', 'pair', 'service'):
+    if argv and argv[0] in ('serve', 'pair', 'service', 'code'):
         from .engine.cli import main as engine_main      # headless: no Qt needed
         return engine_main(argv)
     if argv and argv[0] == 'install-desktop':

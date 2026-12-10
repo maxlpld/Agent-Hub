@@ -951,9 +951,12 @@ class Api(NewspaperRoutes, CodeRoutes):
         if (body.get('listen_everywhere') and not body.get('listen_everywhere_acknowledged')):
             raise ValueError('listening on every network interface needs the acknowledged warning')
         if (q.device or {}).get('kind') != 'local':     # 0.13: who may run programs is decided on the engine computer
-            for key in ('code_remote', 'code_python'):
-                if key in body and body[key] != self.engine.conf.get(key):
-                    raise PermissionError('this setting can only be changed on the engine computer')
+            if 'code_python' in body and body['code_python'] != self.engine.conf.get('code_python'):
+                raise PermissionError('this setting can only be changed on the engine computer')
+            if body.get('code_remote') and not self.engine.conf.get('code_remote'):     # 0.13.2: off from anywhere,
+                raise PermissionError('turning this on again is only possible on the engine computer '      # on only
+                                      '(on a server: agent-hub code allow)')                             # there
+
         return self.call(lambda: self.engine.save_settings(dict(self.engine.conf, **body)))
 
     def providers(self, q):

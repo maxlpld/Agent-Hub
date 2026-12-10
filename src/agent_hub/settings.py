@@ -55,7 +55,8 @@ DEFAULTS = {
     'consensus_enabled': False,
     'research_auto': True,                 # a message asking for papers or sources gets the research crew
     # ---- 0.13: the Code page
-    'code_remote': False,                  # paired devices (phone, browser) may open folders and run programs
+    'code_remote': True,                   # paired devices (phone, laptop, browser) may use the Code page (0.13.2: on)
+    'code_remote_0132': False,             # 0.13.2: turned on once for installs that saved the old default (off)
     'code_python': '',                     # Python used to create a venv and to run code without one ('' = found)
     'code_tab_size': 4,                    # spaces per indent level (Tab key, auto-indent)
     'code_wrap': True,                     # long lines wrap at the window's edge
@@ -168,6 +169,9 @@ def load(root: Path) -> dict:
         if found.get('fast_model_claude') == 'sonnet':     # the 0.10 default, never chosen in a dialog
             out['fast_model_claude'] = 'haiku'
         out['tiers_012'] = True
+    if not found.get('code_remote_0132'):                # 0.13.2: continue your code from any paired device
+        out['code_remote'] = True
+        out['code_remote_0132'] = True
     if out['host_theme'] not in ('follow', 'own'):
         out['host_theme'] = 'follow'
     if out['auto_engine'] not in ('mona', 'pi'):

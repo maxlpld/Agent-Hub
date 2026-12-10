@@ -36,6 +36,12 @@ class CodeRoutes:
                                                                           bool(q.get('dir')))))
         r('POST', b + '/rename', lambda q: self.engine.code.rename(self._folder(q), str(q.get('path', '')),
                                                                    str(q.get('to', ''))))
+        # ---- drafts: unsaved edits that follow you to another device (0.13.2)
+        r('GET', b + '/drafts', lambda q: {'drafts': self.engine.code.drafts(self._folder(q))})
+        r('PUT', b + '/draft', lambda q: self.engine.code.keep_draft(self._folder(q), str(q.get('path', '')),
+                                                                     str(q.get('content', '')), q.get('base_mtime'))
+          or {'ok': True})
+        r('DELETE', b + '/draft', lambda q: self.engine.code.drop_draft(self._folder(q), q.q('path')) or {'ok': True})
         r('GET', b + '/files', lambda q: {'files': [rel for rel, _ in cfiles.walk(self._folder(q), limit=20000)]})
         r('GET', b + '/search', lambda q: {'hits': cfiles.search(self._folder(q), q.q('q'))})
         r('POST', b + '/format', lambda q: self.engine.code.format(self._folder(q), str(q.get('path', '')),
