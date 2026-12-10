@@ -136,17 +136,23 @@ export class SettingsView {
     const spec = this.layout.pages.find((p) => p.key === this.page) || this.layout.pages[0];
     const page = clear(this.body).appendChild(h('div', {}));
     page.append(h('h2', {}, spec.title), spec.intro ? h('p', { class: 'muted page-intro' }, spec.intro) : null);
+    // 0.13.1: every section starts at once, in its own place: a slow check (Pi's router) no longer holds back the
+    // sections below it
+    const drawing = [];
     for (const [title, name] of (spec.host ? [['', 'page_host']] : SECTIONS[spec.key]) || []) {
       const box = h('div', { class: 'settings-section' });
       if (title) box.append(h('h3', { class: 'section-title' }, title));
       const inner = h('div', {});
       box.append(inner);
       page.append(box);
-      try {
-        await this[name].call(this, inner, spec);
-        inner.querySelectorAll(':scope > h2').forEach((x) => x.remove());          // older pages had their own title
-      } catch (e) { inner.append(h('p', { class: 'muted' }, e.message)); }
+      drawing.push((async () => {
+        try {
+          await this[name].call(this, inner, spec);
+          inner.querySelectorAll(':scope > h2').forEach((x) => x.remove());          // older pages had their own title
+        } catch (e) { inner.append(h('p', { class: 'muted' }, e.message)); }
+      })());
     }
+    await Promise.all(drawing);
   }
 
   // ------------------------------------------------------------ pages and sections

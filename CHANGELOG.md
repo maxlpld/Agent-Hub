@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 — Settings pages appear at once
+
+- Every section of a settings page starts at the same time. Before, a section waited for the one above it, so on a
+  busy computer the check of Pi's router (Settings › Agents) kept the worktree settings below it off the page until
+  it finished (this also made a test fail now and then on CI).
+
 ## 0.13.0 — A Code page, and files you can read in the chat
 
 - **Files an agent makes open in the chat.** When an agent creates or changes files during a turn (a report, a
