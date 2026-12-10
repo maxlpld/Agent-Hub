@@ -117,8 +117,7 @@ def test_the_printing_page_shows_the_check_colour_and_buttons(hub):
         assert 'Errno' not in text
         colour = page.locator('label.toggle:has-text("Colour")')
         colour.locator('.switch').click()
-        page.wait_for_timeout(500)
-        assert api.get('/api/v1/newspaper/settings')['print_color'] is False
+        api.wait(lambda: api.get('/api/v1/newspaper/settings')['print_color'] is False, timeout=15)   # saved
         page.click('button:has-text("Refresh printers")')
         page.wait_for_selector('.print-check h4', timeout=15000)
         assert not errors, errors
