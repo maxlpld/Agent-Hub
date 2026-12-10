@@ -227,7 +227,8 @@ class Server:
                 self.send_header('Referrer-Policy', 'no-referrer')
                 if ctype.startswith('text/html'):
                     self.send_header('Content-Security-Policy',
-                                     "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline';"
+                                     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:;"
+                                     " img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:;"
                                      " connect-src 'self' ws: wss:; media-src 'self' blob:; frame-src 'self' blob:;"
                                      " object-src 'self' blob:; frame-ancestors 'none'")
                 for k, v in (headers or {}).items():
@@ -303,8 +304,10 @@ class Server:
                     else:
                         return self._error(404, 'not found')
                 ctype = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
-                if target.suffix == '.js':
+                if target.suffix in ('.js', '.mjs'):
                     ctype = 'text/javascript'
+                elif target.suffix == '.wasm':                    # the PDF reader's image decoders (0.15)
+                    ctype = 'application/wasm'
                 elif target.suffix == '.webmanifest':
                     ctype = 'application/manifest+json'
                 if ctype.startswith('text/') or ctype.endswith(('json', 'javascript', 'svg+xml')):

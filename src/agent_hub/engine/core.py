@@ -344,6 +344,7 @@ class Run(Owner):
             extra = brainstorm.INSTRUCTIONS if brainstorming else self.engine.organizer_instructions()
             if not brainstorming and info['tools']:
                 extra += self.engine.research_setup().get('text', '')     # 0.12: Zotero and Consensus
+                extra += self.engine.notes_setup().get('text', '')        # 0.15: notes and their files
             if library_text:
                 extra += '\n' + library_text
             if chat.get('code_folder') and not brainstorming:
@@ -372,8 +373,11 @@ class Run(Owner):
             self.backend.tier_args = engine_backends.tier_args(info['kind'], tier, conf)
         if info['kind'] in ('claude-code', 'codex'):        # 0.12: research tools follow the settings each turn
             research = self.engine.research_setup()
-            self.backend.research_args = research.get('codex_args', []) if info['kind'] == 'codex' else []
-            self.backend.research_allowed = research.get('allowed', []) if info['kind'] == 'claude-code' else []
+            notes = self.engine.notes_setup()                       # 0.15: the mona-notes tools, always there
+            self.backend.research_args = (research.get('codex_args', []) + notes.get('codex_args', [])) \
+                if info['kind'] == 'codex' else []
+            self.backend.research_allowed = (research.get('allowed', []) + notes.get('allowed', [])) \
+                if info['kind'] == 'claude-code' else []
             if info['kind'] == 'claude-code' and getattr(self.backend, 'mcp_config', ''):
                 self.engine.mcp_config(self.chat_id)
         chosen_tier = list(getattr(self.backend, 'tier_args', []) or [])
@@ -1092,6 +1096,14 @@ class Engine:
                 'codex_args': research.codex_args(self.root, vault), 'allowed': ['mcp__' + research.ZOTERO_SERVER],
                 'env': research.helper_env(self.root, vault), 'text': research.agent_context(conf)}
 
+    def notes_setup(self) -> dict:
+        """0.15: the user's notes and their files (PDFs, pictures) for the agents: the mona-notes MCP server and
+        command, which reach this engine with its local token. Off with the setting ``notes_tools`` = False."""
+        if self.conf.get('notes_tools') is False:
+            return {}
+        from .. import notes_tools
+        return notes_tools.setup()
+
     def restart_pi_backends(self):
         """0.12: Pi reads its router setup when it starts: idle Pi processes stop, the next message starts Pi again."""
         for run in self.runs.values():
@@ -1136,6 +1148,9 @@ class Engine:
         research = self.research_setup()
         if research:                                 # 0.12: Zotero and Consensus for Claude Code
             servers[research['name']] = research['mcp']
+        notes = self.notes_setup()
+        if notes:                                    # 0.15: notes and their files
+            servers[notes['name']] = notes['mcp']
         path.write_text(json.dumps({'mcpServers': servers}), encoding='utf8')
         try:
             path.chmod(0o600)
