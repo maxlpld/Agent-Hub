@@ -213,3 +213,23 @@ def test_pdf_reader_is_served_locally_with_the_right_types(hub):
     with urllib.request.urlopen(handle.url + '/') as resp:
         csp = resp.headers['Content-Security-Policy']
     assert "'wasm-unsafe-eval'" in csp and "worker-src 'self' blob:" in csp and 'http' not in csp.replace('https:', '')
+
+
+def test_office_document_to_pdf_with_libreoffice(hub):
+    import shutil
+    if not (shutil.which('soffice') or shutil.which('libreoffice')):
+        pytest.skip('LibreOffice is not installed here (the tool says so to the user instead)')
+    _, api = hub
+    doc = upload(api, 'Report.html', b'<h1>Report</h1><p>CO2 levels</p>')
+    made = api.post(f"/api/v1/notes/{doc['id']}/tool", {'op': 'doc.pdf'})['created'][0]
+    assert made['file']['name'] == 'Report.pdf'
+    assert 'CO2 levels' in api.get(f"/api/v1/notes/{made['id']}/text")['text']
+
+
+def test_office_to_pdf_without_libreoffice_says_what_to_install(monkeypatch):
+    import shutil
+    from agent_hub import doctools
+    monkeypatch.setattr(shutil, 'which', lambda name: None)
+    monkeypatch.setattr(doctools.Path, 'is_file', lambda self: False)
+    with pytest.raises(doctools.ToolError, match='LibreOffice'):
+        doctools.office_to_pdf(b'x', 'a.docx')

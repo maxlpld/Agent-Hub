@@ -674,7 +674,43 @@ OPERATIONS = {
     'image.edit': ('image', 'Rotate, flip, resize, crop or grey', True), 'image.compress': ('image', 'Compress', True),
     'image.convert': ('image', 'Convert to another format', False), 'image.pdf': ('image', 'Pictures to one PDF', False),
     'text.pdf': ('text', 'Make a PDF of this note', False),
+    'doc.pdf': ('doc', 'Office document to PDF', False),
 }
+OFFICE = {'.docx', '.doc', '.odt', '.rtf', '.xlsx', '.xls', '.ods', '.pptx', '.ppt', '.odp', '.csv', '.html', '.htm'}
+
+
+def office_to_pdf(data: bytes, name: str) -> bytes:
+    """Word, Excel, PowerPoint and OpenDocument files as PDF, with LibreOffice when it is installed on the engine's
+    computer (``soffice``); it runs headless, in a temporary profile, without network access of its own."""
+    import shutil
+    import subprocess
+    import tempfile
+    exe = shutil.which('soffice') or shutil.which('libreoffice')
+    if not exe:
+        for candidate in ('/Applications/LibreOffice.app/Contents/MacOS/soffice',
+                          r'C:\Program Files\LibreOffice\program\soffice.exe'):
+            if Path(candidate).is_file():
+                exe = candidate
+                break
+    if not exe:
+        raise ToolError('Office documents become PDFs with LibreOffice, which is not installed on the engine\'s '
+                        'computer (https://www.libreoffice.org, or: sudo apt install libreoffice-core).')
+    suffix = Path(name).suffix.lower()
+    if suffix not in OFFICE:
+        raise ToolError('this kind of file cannot be turned into a PDF here')
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / ('document' + suffix)
+        src.write_bytes(data)
+        profile = Path(tmp) / 'profile'
+        try:
+            subprocess.run([exe, f'-env:UserInstallation={profile.as_uri()}', '--headless', '--convert-to', 'pdf',
+                            '--outdir', tmp, str(src)], capture_output=True, timeout=180, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ToolError(f'LibreOffice could not convert the file ({exc})') from exc
+        out = Path(tmp) / 'document.pdf'
+        if not out.is_file():
+            raise ToolError('LibreOffice could not convert this file')
+        return out.read_bytes()
 
 
 def describe() -> list[dict]:
@@ -749,6 +785,8 @@ def run(op: str, data: bytes, name: str, args: dict | None = None, others: list[
     if op == 'image.pdf':
         return {'files': [(stem + '.pdf', images_to_pdf([data] + list(others or []), args.get('page', 'fit')))],
                 'in_place': False}
+    if op == 'doc.pdf':
+        return {'files': [(stem + '.pdf', office_to_pdf(data, name))], 'in_place': False}
     if op == 'text.pdf':
         return {'files': [(stem + '.pdf', text_to_pdf(data.decode('utf-8', 'replace'), args.get('title') or stem,
                                                        markdown=not name.lower().endswith('.txt')))],

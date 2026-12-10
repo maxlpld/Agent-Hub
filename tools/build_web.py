@@ -49,9 +49,24 @@ def check_sources(folder: Path) -> list[str]:
         vendored = p.relative_to(folder).parts[0] == 'vendor'     # third-party code (pdf.js): not interface text
         if not vendored and EMOJI.search(text):
             problems.append(f'{p.relative_to(folder)}: emoji or symbol glyph')
-    for lib in (folder / 'vendor').iterdir() if (folder / 'vendor').is_dir() else ():
-        if lib.is_dir() and not (lib / 'LICENSE').is_file():
-            problems.append(f'vendor/{lib.name}: no LICENSE file')
+    vendor = folder / 'vendor'
+    if vendor.is_dir():
+        for lib in vendor.iterdir():
+            if lib.is_dir() and not (lib / 'LICENSE').is_file():
+                problems.append(f'vendor/{lib.name}: no LICENSE file')
+        # every vendored file is the published one: listed with its checksum in vendor/SHA256SUMS
+        import hashlib
+        sums = {}
+        if (vendor / 'SHA256SUMS').is_file():
+            for line in (vendor / 'SHA256SUMS').read_text(encoding='utf8').splitlines():
+                if line.strip():
+                    digest, rel = line.split(None, 1)
+                    sums[rel.strip().lstrip('*')] = digest
+        for p in vendor.rglob('*'):
+            rel = p.relative_to(vendor).as_posix()
+            if p.is_file() and p.name not in ('README.md', 'SHA256SUMS'):
+                if sums.get(rel) != hashlib.sha256(p.read_bytes()).hexdigest():
+                    problems.append(f'vendor/{rel}: not the published file (or missing from vendor/SHA256SUMS)')
     return problems
 
 

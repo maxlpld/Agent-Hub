@@ -12,9 +12,10 @@ import sys
 from pathlib import Path
 
 SETS = {
-    'newspaper': ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4'],
+    'newspaper': ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4', 'pillow>=10'],
+    'notes': ['pypdf>=4', 'pillow>=10'],                      # 0.15: the PDF and picture tools of Notes
 }
-MODULES = {'weasyprint': 'weasyprint', 'pymupdf': 'fitz', 'pypdf': 'pypdf'}
+MODULES = {'weasyprint': 'weasyprint', 'pymupdf': 'fitz', 'pypdf': 'pypdf', 'pillow': 'PIL'}
 
 
 def folder() -> Path:

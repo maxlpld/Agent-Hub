@@ -3,8 +3,13 @@
 // saves by itself on the engine (your server when you use one), so you continue on the PC what you wrote on the
 // phone; a change saved meanwhile on another device is never overwritten (keep yours, take theirs or keep both).
 // Text typed while the connection is lost stays on the device and is saved when you are online again.
+// 0.15: plain-text notes, and files as notes — import (button or drop) a Markdown or text file, a PDF, a picture or
+// any file; PDFs open in the reader (highlights, Ask Mona, tools), pictures can be edited, every change is on the
+// engine, and the reading goes on where it stopped, on any device.
 import { api } from './api.js';
 import { h, icon, button, toast, dialog, confirmDialog, put, markdown, timeAgo, menu } from './ui.js';
+import { FileNoteView, AskPanel, saveBlob } from './notefile.js';
+import { kindIcon } from './preview.js';
 
 const DRAFTS = 'mona-note-drafts';
 const OPEN = 'mona-notes-open';
@@ -42,10 +47,22 @@ export class NotesView {
       h('aside', { class: 'notes-side' },
         h('div', { class: 'notes-side-head' }, this.search,
           button('New', { kind: 'primary small', icon: 'plus', onclick: () => this.create() })),
-        h('div', { class: 'notes-filters' }, this.projectSel), this.tagsEl, this.listEl),
+        h('div', { class: 'notes-filters' }, this.projectSel,
+          this.newMenuBtn = button('More ways to add', { kind: 'small', icon: 'chevron-down', iconOnly: true, onclick: () => this.newMenu(this.newMenuBtn) }),
+          button('Import', { kind: 'small', icon: 'import', iconOnly: true, onclick: () => this.pickFiles() })),
+        this.tagsEl, this.listEl),
       h('section', { class: 'notes-main' }, this.tabsEl, this.editorEl));
     container.append(h('div', { class: 'chat' }, h('div', { class: 'topbar' }, this.hooks.menuButton(),
       h('div', { class: 'titles' }, h('h1', {}, 'Notes')), this.status), this.root));
+    // 0.15: drop files anywhere on Notes to import them
+    this.root.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); this.root.classList.add('dropping'); } });
+    this.root.addEventListener('dragleave', (e) => { if (e.target === this.root) this.root.classList.remove('dropping'); });
+    this.root.addEventListener('drop', (e) => {
+      if (!e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      this.root.classList.remove('dropping');
+      this.importFiles([...e.dataTransfer.files]);
+    });
     this.fillProjects();
     await this.refreshList();
     const want = arg || (this.open.length ? this.open[this.open.length - 1] : '');
@@ -82,7 +99,9 @@ export class NotesView {
     const proj = this.projectName(n.project);
     return h('button', { class: 'note-item' + (this.current && this.current.id === n.id ? ' active' : ''), type: 'button',
       role: 'listitem', 'data-note': n.id, onclick: () => this.show(n.id) },
-    h('div', { class: 'note-item-head' }, n.pinned ? icon('pin', 'pin') : null, h('strong', {}, n.title || 'Untitled'),
+    h('div', { class: 'note-item-head' }, n.pinned ? icon('pin', 'pin') : null,
+      n.kind === 'file' ? icon(kindIcon((n.file || {}).name || ''), 'note-kind') : n.kind === 'txt' ? icon('file', 'note-kind') : null,
+      h('strong', {}, n.title || 'Untitled'),
       h('small', { class: 'muted' }, timeAgo(Date.parse(n.updated) / 1000))),
     n.preview ? h('div', { class: 'note-preview' }, n.preview) : null,
     proj || (n.tags || []).length ? h('div', { class: 'note-meta' }, proj ? h('span', { class: 'chip small' }, proj) : null,
@@ -110,9 +129,14 @@ export class NotesView {
       return;
     }
     const n = this.current;
+    if (this.fileView && (n.kind !== 'file' || this.fileView.note.id !== n.id)) { this.fileView.destroy(); this.fileView = null; }
+    if (this.ask && this.ask.note.id !== n.id) { this.ask.close(); this.ask = null; }
+    if (n.kind === 'file') { this.renderFile(); return; }
     this.titleIn = h('input', { class: 'note-title', value: n.title || '', placeholder: 'Title', 'aria-label': 'Title',
       oninput: () => this.changed() });
-    this.body = h('textarea', { class: 'note-body', placeholder: 'Write… (Markdown: # heading, - list, **bold**)', 'aria-label': 'Note',
+    const plain = n.kind === 'txt';
+    if (plain) this.preview = false;
+    this.body = h('textarea', { class: 'note-body' + (plain ? ' plain' : ''), placeholder: plain ? 'Write… (plain text)' : 'Write… (Markdown: # heading, - list, **bold**, $x^2$, CO2)', 'aria-label': 'Note',
       spellcheck: 'true', oninput: () => this.changed() });
     this.body.value = n.body || '';
     this.previewEl = h('div', { class: 'note-rendered body' });
@@ -123,32 +147,133 @@ export class NotesView {
       'aria-label': 'Tags', onchange: () => this.changed(true) });
     const pin = button(n.pinned ? 'Pinned' : 'Pin', { kind: 'small' + (n.pinned ? ' active' : ''), icon: 'pin',
       onclick: () => { this.current.pinned = !this.current.pinned; this.changed(true); this.renderEditor(); } });
-    const view = button(this.preview ? 'Edit' : 'Preview', { kind: 'small', icon: this.preview ? 'edit' : 'eye',
+    const view = plain ? h('span', { class: 'chip small' }, 'Plain text') : button(this.preview ? 'Edit' : 'Preview', { kind: 'small', icon: this.preview ? 'edit' : 'eye',
       onclick: () => { if (!this.preview) this.current.body = this.body.value; this.preview = !this.preview; this.renderEditor(); } });
+    const askBtn = button('Ask Mona', { kind: 'small', icon: 'ai', onclick: () => this.openAsk() });
     const more = button('More', { kind: 'ghost small', icon: 'more', iconOnly: true, onclick: () => this.moreMenu(more) });
     const back = phone() ? button('Notes', { kind: 'ghost small', icon: 'chevron-left', onclick: async () => { await this.flush(); this.current = null; this.renderEditor(); this.refreshList(); } }) : null;
     this.saveState = h('span', {}, '');
     put(this.editorEl, h('div', { class: 'note-editor' },
-      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), pin, view, more),
+      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), pin, view, askBtn, more),
       this.titleIn, this.preview ? this.previewEl : this.body,
       h('div', { class: 'note-foot muted small-text' }, `Created ${new Date(n.created).toLocaleDateString()}`, this.saveState)));
+    if (this.ask) this.editorEl.append(this.ask.el);
     if (this.preview) this.previewEl.innerHTML = markdown(n.body || '') || '<p class="muted">Empty</p>';
   }
 
   moreMenu(anchor) {
+    const n = this.current;
+    const asFile = n.kind === 'file';
     menu(anchor, [
+      { label: 'Ask Mona (panel)', icon: 'ai', onclick: () => this.openAsk() },
+      !asFile ? { label: 'Make a PDF of this note', icon: 'file-pdf', onclick: () => this.textTool('text.pdf') } : null,
+      !asFile ? { label: 'Download as a file', icon: 'download', onclick: () => saveBlob(new Blob([this.fields().body], { type: 'text/plain' }), (this.fields().title || 'note').replace(/[\\/:*?"<>|]+/g, '_') + (n.kind === 'txt' ? '.txt' : '.md')) } : null,
+      !asFile ? { label: n.kind === 'txt' ? 'Turn into a Markdown note' : 'Turn into a plain-text note', icon: 'refresh', onclick: () => { this.current.kind = n.kind === 'txt' ? 'md' : 'txt'; this.changed(true); this.renderEditor(); } } : null,
+      asFile ? { label: this.showBody ? 'Hide my notes about it' : 'My notes about it', icon: 'notes', onclick: () => { this.showBody = !this.showBody; this.renderEditor(); } } : null,
       { label: this.current.archived ? 'Restore from the archive' : 'Archive', icon: 'archive', onclick: () => { this.current.archived = !this.current.archived; this.changed(true); setTimeout(() => this.closeTab(this.current.id), 100); } },
-      { label: 'Ask Mona about this note', icon: 'ai', onclick: () => { const text = `About my note "${this.titleIn.value}":\n\n${this.body.value.slice(0, 4000)}`; location.hash = '#/chat'; if (this.hooks.newChat) this.hooks.newChat(text); } },
+      { label: 'Discuss in a new chat', icon: 'chat', onclick: () => { const text = `About my note "${this.titleIn.value}":\n\n${(this.body ? this.body.value : n.body || '').slice(0, 4000)}`; location.hash = '#/chat'; if (this.hooks.newChat) this.hooks.newChat(text); } },
       { label: 'Delete', icon: 'trash', danger: true, onclick: () => this.remove() },
+    ].filter(Boolean));
+  }
+
+  // ------------------------------------------------------------------ 0.15: files, plain text, Ask Mona
+  newMenu(anchor) {
+    menu(anchor, [
+      { label: 'Markdown note', icon: 'notes', onclick: () => this.create('md') },
+      { label: 'Plain-text note', icon: 'file', onclick: () => this.create('txt') },
+      { label: 'Import files (Markdown, text, PDF, pictures, anything)…', icon: 'import', onclick: () => this.pickFiles() },
     ]);
   }
 
+  pickFiles() {
+    const input = h('input', { type: 'file', multiple: true, style: { display: 'none' }, onchange: () => { const files = [...input.files]; input.remove(); this.importFiles(files); } });
+    document.body.append(input);
+    input.click();
+  }
+
+  async importFiles(files) {
+    const project = this.filter.project !== '__all' ? this.filter.project : '';
+    let last = null;
+    for (const f of files) {
+      this.status.textContent = `Importing ${f.name}…`;
+      try {
+        last = await api.request('POST', `/api/v1/notes/import?name=${encodeURIComponent(f.name)}&project=${encodeURIComponent(project)}`
+          + (this.filter.tag ? `&tags=${encodeURIComponent(this.filter.tag)}` : ''), f, { type: f.type || 'application/octet-stream' });
+      } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
+    }
+    this.status.textContent = '';
+    await this.refreshList();
+    if (last) { await this.show(last.id, last); toast(files.length === 1 ? 'Imported' : `${files.length} files imported`); }
+  }
+
+  renderFile() {
+    const n = this.current;
+    const keepAt = this.fileView && this.fileView.reader && this.fileView.note.id === n.id && this.fileView.reader.doc ? this.fileView.reader.where() : null;
+    this.titleIn = h('input', { class: 'note-title small', value: n.title || '', placeholder: 'Title', 'aria-label': 'Title', oninput: () => this.changed() });
+    this.tagsIn = h('input', { class: 'note-tags-in', value: (n.tags || []).map((t) => '#' + t).join(' '), placeholder: '#tags', 'aria-label': 'Tags', onchange: () => this.changed(true) });
+    const proj = h('select', { 'aria-label': 'Project', onchange: () => { this.current.project = proj.value; this.changed(true); } },
+      h('option', { value: '' }, 'No project'), (this.state.projects || []).map((p) => h('option', { value: p.id }, p.name)));
+    proj.value = n.project || '';
+    const back = phone() ? button('Notes', { kind: 'ghost small', icon: 'chevron-left', onclick: async () => { await this.flush(); this.current = null; this.renderEditor(); this.refreshList(); } }) : null;
+    const tools = button('Tools', { kind: 'small', icon: 'tools', onclick: () => this.fileView && this.fileView.toolsMenu(tools, this.notes) });
+    const more = button('More', { kind: 'ghost small', icon: 'more', iconOnly: true, onclick: () => this.moreMenu(more) });
+    const pin = button(n.pinned ? 'Pinned' : 'Pin', { kind: 'small' + (n.pinned ? ' active' : ''), icon: 'pin', iconOnly: phone(),
+      onclick: () => { this.current.pinned = !this.current.pinned; this.changed(true); this.renderEditor(); } });
+    this.saveState = h('span', {}, '');
+    this.body = null;
+    if (this.showBody) {
+      this.body = h('textarea', { class: 'note-body file-notes', placeholder: 'Your notes about this file (Markdown)', 'aria-label': 'My notes', oninput: () => this.changed() });
+      this.body.value = n.body || '';
+    }
+    const viewBox = h('div', { class: 'note-file-box' });
+    const editor = h('div', { class: 'note-editor file' },
+      h('div', { class: 'note-toolbar' }, back, this.titleIn, h('span', { class: 'grow' }), proj, this.tagsIn, pin,
+        button('Ask Mona', { kind: 'small', icon: 'ai', onclick: () => this.openAsk() }), tools, more),
+      this.body, viewBox,
+      h('div', { class: 'note-foot muted small-text' }, `${(n.file || {}).name || ''} · added ${new Date(n.created).toLocaleDateString()}`, this.saveState));
+    put(this.editorEl, editor);
+    if (this.ask) this.editorEl.append(this.ask.el);
+    if (this.fileView && this.fileView.note.id === n.id && this.fileView.box && this.fileView.rev === (n.file || {}).sha) {
+      viewBox.replaceWith(this.fileView.box);                     // same file: keep the reader where it is
+      this.fileView.box.classList.add('note-file-box');
+      if (keepAt) requestAnimationFrame(() => this.fileView.reader.goto(keepAt.page, keepAt.top, true));
+      return;
+    }
+    if (this.fileView) this.fileView.destroy();
+    this.fileView = new FileNoteView(n, {
+      changed: (note, reload) => { Object.assign(this.current, note); if (reload) { this.fileView.destroy(); this.fileView = null; } this.renderEditor(); this.refreshList(); },
+      created: async (notes) => { await this.refreshList(); if (notes.length === 1) this.show(notes[0].id, notes[0]); },
+      askPanel: () => this.openAsk(),
+    });
+    this.fileView.rev = (n.file || {}).sha;
+    this.fileView.mount(viewBox);
+  }
+
+  openAsk() {
+    if (!this.current) return null;
+    if (!this.ask || this.ask.note.id !== this.current.id) {
+      if (this.ask) this.ask.close();
+      this.ask = new AskPanel(this.current, { closed: () => { this.ask = null; } });
+    }
+    this.ask.open(this.editorEl);
+    return this.ask;
+  }
+
+  async textTool(op) {
+    await this.flush();
+    try {
+      const r = await api.post(`/api/v1/notes/${encodeURIComponent(this.current.id)}/tool`, { op });
+      await this.refreshList();
+      if ((r.created || []).length) { toast('New note: ' + r.created[0].title); this.show(r.created[0].id, r.created[0]); }
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
   // ------------------------------------------------------------------ actions
-  async create() {
+  async create(kind = 'md') {
     await this.flush();
     const project = this.filter.project !== '__all' ? this.filter.project : '';
     let n;
-    try { n = await api.post('/api/v1/notes', { title: '', body: '', project, tags: this.filter.tag ? [this.filter.tag] : [] }); }
+    try { n = await api.post('/api/v1/notes', { title: '', body: '', kind: kind === 'txt' ? 'txt' : 'md', project, tags: this.filter.tag ? [this.filter.tag] : [] }); }
     catch (e) { toast(e.message, 'error'); return; }
     await this.refreshList();
     await this.show(n.id, n);
@@ -196,8 +321,10 @@ export class NotesView {
   fields() {
     const tags = (this.tagsIn ? this.tagsIn.value : '').split(/[\s,]+/).map((t) => t.replace(/^#/, '')).filter(Boolean);
     const body = this.preview || !this.body ? this.current.body : this.body.value;
-    return { title: this.titleIn ? this.titleIn.value : this.current.title, body,
+    const out = { title: this.titleIn ? this.titleIn.value : this.current.title, body,
       project: this.current.project || '', tags, pinned: !!this.current.pinned, archived: !!this.current.archived };
+    if (this.current.kind === 'md' || this.current.kind === 'txt') out.kind = this.current.kind;
+    return out;
   }
 
   changed(now = false) {
@@ -279,7 +406,17 @@ export class NotesView {
     this.refreshList();
     if (this.current && e.note === this.current.id && !this.dirty && !this.saving) {
       api.get('/api/v1/notes/' + e.note).then((n) => {
-        if (this.dirty || !this.current || this.current.id !== n.id || n.version === this.current.version) return;
+        if (this.dirty || !this.current || this.current.id !== n.id) return;
+        if (n.kind === 'file' && this.fileView) {            // 0.15: highlights or the file changed on another device
+          this.fileView.setHighlights(n.highlights || []);
+          const fileChanged = (n.file || {}).sha !== (this.current.file || {}).sha;
+          if (!fileChanged && n.version === this.current.version) return;
+          this.current = n;
+          if (fileChanged) { this.fileView.destroy(); this.fileView = null; }
+          this.renderEditor();
+          return;
+        }
+        if (n.version === this.current.version) return;
         this.current = n;
         this.renderEditor();
       }).catch(() => {});

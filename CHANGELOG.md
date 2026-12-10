@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.15.0 — Formulas shown right, and Notes that read, highlight and change your PDFs and pictures
+
+- **Formulas in the Daily Paper are shown correctly.** Collecting the papers turned every tag of the publishers'
+  abstracts into a space, so CO<sub>2</sub> became "CO 2" and formulas lost their indices. Subscripts,
+  superscripts, MathML and TeX are now kept (as LaTeX), the writer is told to keep every formula, and the page and
+  the printed PDF draw them: LaTeX (`$…$`, `$$…$$`, `\(…\)`), chemistry in `\ce{…}` and formulas written plainly
+  (CO2, Fe2O3, SO4^2-, Na+). Words such as COVID19, H1N1 or B12 stay as they are, and `$5` stays money.
+- **Formulas in chats and notes** too, with the same renderer (no library, nothing loaded from another site); inline
+  code and links are left as they are.
+- **Notes hold files.** Import Markdown and text files (they become notes you edit), PDFs, pictures and any other
+  file, with the Import button or by dropping them on Notes. They are kept on the engine: open them on the PC,
+  continue on the phone or another computer. New plain-text notes; download a note as `.md` or `.txt`; make a PDF of
+  a note.
+- **A PDF reader**: pages drawn as you scroll, selectable text, zoom, find, password-protected PDFs, and the page
+  where you stopped is kept for your next device. Highlights in six colours with comments, a list of them, and a
+  copy of the PDF with the highlights written in (any reader shows them). Built on PDF.js 6, served by the engine.
+- **Ask Mona while you read**: select text and choose Explain, Summarise, Translate or Ask; or ask about the whole
+  file (summary, key points, questions to check your understanding). The answer appears next to the file, in the
+  note's own chat.
+- **PDF and picture tools** (no other program to install): compress, rotate, delete, keep, reorder, reverse,
+  extract, split, merge, pages to pictures, text as a note, title and author, protect with a password or remove it;
+  pictures: rotate, flip, resize, crop, black and white, compress, convert, pictures to one PDF; Word, Excel and
+  PowerPoint files to PDF when LibreOffice is installed. A change keeps the
+  earlier file: Undo, five steps back.
+- **Mona does it for you**: agents get the `mona-notes` tools (Claude Code and Codex as an MCP server, Pi and any
+  shell as `python -m agent_hub.notes_tools`) to find, read, create and change notes and run every PDF and picture
+  tool, and `python -m agent_hub.doctools` works on any file. See [docs/NOTES.md](docs/NOTES.md).
+- pypdf and Pillow are now installed with Mona (and kept by every update, the Docker image and `install.sh`).
+
 ## 0.14.0 — Switches that never blank the app, printing out of the box, settings you can share
 
 - **Turning a switch on or off no longer blanks the app.** Clicking a switch (for example *Suggest from chats* in

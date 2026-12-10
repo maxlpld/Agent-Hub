@@ -100,6 +100,21 @@ def personal_words() -> dict[str, str]:
 
 
 _PERSONAL = None
+_VENDOR = None
+
+
+def vendored(name: str, data: bytes) -> bool:
+    """Third-party code kept exactly as published (web/src/vendor/SHA256SUMS lists each file): skipped, since its
+    minified tables look like addresses and paths to the patterns above. A changed file is scanned as any other."""
+    global _VENDOR
+    if '/vendor/' not in '/' + name.replace('\\', '/'):
+        return False
+    if _VENDOR is None:
+        sums = ROOT / 'src' / 'agent_hub' / 'web' / 'src' / 'vendor' / 'SHA256SUMS'
+        _VENDOR = {line.split()[0] for line in sums.read_text(encoding='utf8').splitlines() if line.strip()} \
+            if sums.is_file() else set()
+    import hashlib
+    return hashlib.sha256(data).hexdigest() in _VENDOR
 
 
 def scan_text(name: str, text: str) -> list[str]:
@@ -137,6 +152,8 @@ def scan_repo() -> list[str]:
         rel = p.relative_to(ROOT).as_posix()
         if rel in SKIP_FILES or p.suffix.lower() in BINARY or not p.is_file():
             continue
+        if vendored(rel, p.read_bytes()):
+            continue
         try:
             findings += scan_text(rel, p.read_text(encoding='utf8'))
         except UnicodeDecodeError:
@@ -153,8 +170,11 @@ def scan_archive(path: Path) -> list[str]:
                 continue
             if any(name.endswith(s) for s in SKIP_FILES):
                 continue
+            raw = z.read(info)
+            if vendored(name, raw):
+                continue
             try:
-                text = z.read(info).decode('utf8')
+                text = raw.decode('utf8')
             except UnicodeDecodeError:
                 continue
             findings += scan_text(f'{path.name}!{name}', text)
@@ -176,6 +196,8 @@ def scan_history() -> list[str]:
         if kind != 'blob':
             continue
         data = subprocess.run(['git', '-C', str(ROOT), 'cat-file', 'blob', sha], capture_output=True).stdout
+        if vendored(name, data):
+            continue
         try:
             findings += scan_text(f'{name}@{sha[:8]}', data.decode('utf8'))
         except UnicodeDecodeError:

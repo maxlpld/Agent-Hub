@@ -200,7 +200,8 @@ TOOLS = [
      'pdf.extract {"pages": "2-5"}, pdf.split {"every": 1} or {"ranges": "1-3, 4-"}, pdf.protect {"password"}, '
      'pdf.unlock {"password"}, pdf.metadata {"title", "author"}, pdf.annotate (writes the highlights into a copy), '
      'pdf.text, image.edit {"rotate", "flip", "width", "height", "percent", "crop", "grey"}, image.compress '
-     '{"level"}, image.convert {"format": "png|jpeg|webp|pdf"}, text.pdf (a PDF of a text note). Changes in place '
+     '{"level"}, image.convert {"format": "png|jpeg|webp|pdf"}, text.pdf (a PDF of a text note), doc.pdf (Word, Excel, '
+     'PowerPoint or OpenDocument to PDF, with LibreOffice). Changes in place '
      'keep the old version for Undo; as_new makes a new note instead.',
      'inputSchema': {'type': 'object', 'required': ['id', 'op'], 'properties': {
          'id': _ID, 'op': {'type': 'string'}, 'args': {'type': 'object'},
