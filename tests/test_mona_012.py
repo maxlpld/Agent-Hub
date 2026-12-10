@@ -454,13 +454,17 @@ def test_research_secrets_never_go_to_a_plain_file(tmp_path, monkeypatch):
     monkeypatch.setattr(CredentialStore, '_volatile', {})
     monkeypatch.setattr(CredentialStore, '__init__', lambda self: setattr(self, 'keyring', None))
     monkeypatch.setattr(CredentialStore, 'vault', None)
-    assert 'restarts' in secrets.put('zotero_api_key', 'K1')            # no keyring, no vault: memory only
+    monkeypatch.delenv('MONA_RESEARCH_VAULT', raising=False)             # 0.13.1: the precondition, stated
+    where = secrets.put('zotero_api_key', 'K1')
+    assert 'restarts' in where, (where, CredentialStore.vault)           # no keyring, no vault: memory only
     vault = Vault(tmp_path / 'engine')
     monkeypatch.setattr(CredentialStore, 'vault', None)
     monkeypatch.setattr(CredentialStore, '_volatile', {})
     monkeypatch.setenv('MONA_RESEARCH_VAULT', str(vault.folder))         # the helper process finds the vault
-    assert 'encrypted' in secrets.put('zotero_api_key', 'K2')
-    assert secrets.get('zotero_api_key') == 'K2' and b'K2' not in (vault.folder / 'vault.enc').read_bytes()
+    where = secrets.put('zotero_api_key', 'K2')
+    assert 'encrypted' in where, (where, CredentialStore.vault, sorted(p.name for p in vault.folder.iterdir()))
+    got = secrets.get('zotero_api_key')
+    assert got == 'K2' and b'K2' not in (vault.folder / 'vault.enc').read_bytes(), (got, CredentialStore.vault)
 
 
 # ------------------------------------------------------------------ the page

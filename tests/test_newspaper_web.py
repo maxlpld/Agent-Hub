@@ -114,6 +114,8 @@ def test_settings_page_saves_and_reloads(served):
         page.wait_for_selector('.settings-page h2 >> text=Daily Paper')
         page.wait_for_selector('.settings-page .section-title:has-text("Writing notes")')   # the last section
         assert page.locator('.settings-page .section-title:has-text("Library access")').count() == 1
+        # 0.13.1: the sections load side by side (no longer one after the other), so wait for this one's text
+        page.wait_for_selector('.settings-page :text("terms of use")', timeout=15000)
         assert 'terms of use' in page.inner_text('.settings-page')
         papers = page.locator('input[data-np="papers"]')
         papers.fill('4')
