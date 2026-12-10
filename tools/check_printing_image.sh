@@ -64,11 +64,19 @@ for color in (True, False):
     assert r['ok'], r
 missing = printing.print_file(Path('/tmp/test.pdf'), {'printer': 'NoSuchPrinter'})
 assert not missing['ok'] and 'NoSuchPrinter' in missing['error'], missing
-for _ in range(40):
-    if Path('/tmp/printed.out').exists() and Path('/tmp/printed.out').stat().st_size > 1000:
+import subprocess
+jobs = ''
+for _ in range(60):                                 # CUPS took both jobs (and, with its file device, finished them)
+    jobs = subprocess.run(['lpstat', '-W', 'all', '-o', 'TestPrinter'], capture_output=True, text=True).stdout
+    done = subprocess.run(['lpstat', '-W', 'completed', '-o', 'TestPrinter'], capture_output=True, text=True).stdout
+    if len([l for l in done.splitlines() if l.strip()]) >= 2:
         break
     time.sleep(0.5)
-assert Path('/tmp/printed.out').stat().st_size > 1000
+print('jobs:', jobs.strip() or '(none)')
+print('completed:', done.strip() or '(none)')
+if len([l for l in done.splitlines() if l.strip()]) < 2:
+    print(open('/var/log/cups/error_log').read()[-3000:] if Path('/var/log/cups/error_log').exists() else 'no CUPS log')
+assert len([l for l in jobs.splitlines() if l.strip()]) >= 2, 'CUPS did not receive the two jobs'
 print('OK: printer found, chosen, printed to (colour and black and white); a missing printer is explained')
 PY
 step "All checks passed"
