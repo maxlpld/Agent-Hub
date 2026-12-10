@@ -221,6 +221,17 @@ you / review}`, `code.python {folder, python}`, `code.packages {folder}`. `POST 
 | GET | `/api/v1/notes/{id}` | one note with its text and `version` |
 | PUT | `/api/v1/notes/{id}` | change it; with `base` (the version the editor started from) a change made meanwhile elsewhere answers 409 with the current note |
 | DELETE | `/api/v1/notes/{id}` | delete a note |
+| POST | `/api/v1/notes/import` | 0.15: the request body is a file (`?name=`, `?project=`, `?tags=`); Markdown and text become editable notes (`kind` `md` / `txt`), anything else a file note (`kind` `file`, with `file: {name, mime, size, sha, rev}`); `?as=file` keeps a Markdown or text file as a file |
+| GET | `/api/v1/notes/{id}/file` | the note's file (a text note: its text); HTML and other text files are sent as plain text |
+| PUT | `/api/v1/notes/{id}/file` | a new version of the file (body; `?name=`, `?highlights=0` drops the highlights); the earlier one stays for Undo |
+| POST | `/api/v1/notes/{id}/undo` | back to the earlier version (up to five are kept) |
+| GET | `/api/v1/notes/{id}/text` | `{text, truncated, chars}`: the text read from the file (or the note's text); `?max=` |
+| POST | `/api/v1/notes/{id}/highlights` | `{add: {page, rects: [[x1, y1, x2, y2] in PDF points], text, note, color}}`, `{change: {id, color, note}}` or `{remove: id}`; answers `{highlights}`. Merged on the engine: never a conflict |
+| PUT | `/api/v1/notes/{id}/position` | `{page, zoom, top}`: where reading stopped, for the next device (event `notes.position`) |
+| GET | `/api/v1/notes/tools` | the operations (`op`, what they work on, `in_place`) and which of pypdf, Pillow and PyMuPDF are installed |
+| POST | `/api/v1/notes/{id}/tool` | `{op, args, others, as_new}`: run one operation (`pdf.compress`, `pdf.rotate`, `pdf.keep`, `pdf.delete`, `pdf.reverse`, `pdf.extract`, `pdf.split`, `pdf.merge`, `pdf.protect`, `pdf.unlock`, `pdf.metadata`, `pdf.annotate`, `pdf.text`, `pdf.images`, `image.edit`, `image.compress`, `image.convert`, `image.pdf`, `text.pdf`); answers `{note}` (changed in place, Undo keeps the old file) or `{created: [notes]}`, and `text` |
+| POST | `/api/v1/notes/tools/merge` | `{ids}`: PDFs merged, or pictures put into one PDF, as a new note |
+| POST | `/api/v1/notes/{id}/ask` | `{question, selection, page}`: a message in the note's own chat (made the first time) with the note's text and the passage; answers `{chat, run}` |
 | GET | `/api/v1/todo/notes` | the notes page: `{notes, version, updated}` |
 | PUT | `/api/v1/todo/notes` | `{notes, base}`: save; with `base` (the version the editor started from) a change saved meanwhile elsewhere answers 409 with the current notes |
 | GET | `/api/v1/mail/presets` | the mail providers (servers and hints) and whether passwords are kept safely |

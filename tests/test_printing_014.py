@@ -192,7 +192,7 @@ def test_repair_installs_only_what_is_missing_into_monas_folder(tmp_path, monkey
 
 def test_updates_keep_the_daily_paper_parts():
     from agent_hub.engine import selfupdate
-    assert selfupdate.NEWSPAPER_DEPS == ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4']
+    assert selfupdate.NEWSPAPER_DEPS == ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4', 'pillow>=10']
     src = (ROOT / 'src' / 'agent_hub' / 'engine' / 'selfupdate.py').read_text()
     assert src.count('_newspaper_deps(') == 3                              # container, server, the helper
 

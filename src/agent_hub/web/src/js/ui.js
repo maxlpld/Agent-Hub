@@ -1,6 +1,7 @@
 // Small DOM helpers: h() builds elements, icon() returns a line icon, plus toasts, dialogs, menus and a safe
 // Markdown subset for replies (text is escaped first; no HTML from the model is ever inserted).
 import { ICONS } from './icons.js';
+import { toHtml } from './formula.js';
 
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -201,9 +202,9 @@ export function markdown(text) {
       out += `<pre class="code"><div class="code-head"><span>${escapeHtml(lang)}</span><button type="button" class="copy-code">Copy</button></div><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`;
       return;
     }
-    const lines = escapeHtml(part).split('\n');
+    const lines = part.split('\n');
     let list = '';
-    for (let line of lines) {
+    for (const line of lines) {
       const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
       if (li) { if (!list) { out += '<ul>'; list = 'ul'; } out += '<li>' + inline(li[1]) + '</li>'; continue; }
       if (list) { out += '</ul>'; list = ''; }
@@ -215,11 +216,18 @@ export function markdown(text) {
   });
   return out;
 }
-function inline(s) {
-  return s.replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+// One line of Markdown, raw text in, safe HTML out. Inline code and links are escaped as they are; the prose between
+// them goes through formula.js (0.15), which escapes it and draws $…$, \ce{} and formulas such as CO2.
+const PROTECTED = /(`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"']+)/;
+function inline(raw) {
+  return String(raw).split(PROTECTED).map((piece, i) => {
+    if (i % 2) {
+      return escapeHtml(piece).replace(/^`([^`]+)`$/, '<code>$1</code>')
+        .replace(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+    return toHtml(piece);
+  }).join('').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
 }
 
 export function timeAgo(ts) {

@@ -46,8 +46,27 @@ def check_sources(folder: Path) -> list[str]:
                              r'import\s+[^;]*?from\s+["\'](https?://[^"\']+)|fetch\(["\'](https?://[^"\']+)', text):
             url = next(g for g in m.groups() if g)
             problems.append(f'{p.relative_to(folder)}: external resource {url}')
-        if EMOJI.search(text):
+        vendored = p.relative_to(folder).parts[0] == 'vendor'     # third-party code (pdf.js): not interface text
+        if not vendored and EMOJI.search(text):
             problems.append(f'{p.relative_to(folder)}: emoji or symbol glyph')
+    vendor = folder / 'vendor'
+    if vendor.is_dir():
+        for lib in vendor.iterdir():
+            if lib.is_dir() and not (lib / 'LICENSE').is_file():
+                problems.append(f'vendor/{lib.name}: no LICENSE file')
+        # every vendored file is the published one: listed with its checksum in vendor/SHA256SUMS
+        import hashlib
+        sums = {}
+        if (vendor / 'SHA256SUMS').is_file():
+            for line in (vendor / 'SHA256SUMS').read_text(encoding='utf8').splitlines():
+                if line.strip():
+                    digest, rel = line.split(None, 1)
+                    sums[rel.strip().lstrip('*')] = digest
+        for p in vendor.rglob('*'):
+            rel = p.relative_to(vendor).as_posix()
+            if p.is_file() and p.name not in ('README.md', 'SHA256SUMS'):
+                if sums.get(rel) != hashlib.sha256(p.read_bytes()).hexdigest():
+                    problems.append(f'vendor/{rel}: not the published file (or missing from vendor/SHA256SUMS)')
     return problems
 
 
@@ -97,7 +116,9 @@ def main(argv) -> int:
     version = digest.hexdigest()[:12]
     sw = (DIST / 'sw.js').read_text(encoding='utf8')
     sw = sw.replace("const VERSION = 'dev';", f"const VERSION = '{version}';")
-    sw = sw.replace("const ASSETS = ['/', '/index.html'];", 'const ASSETS = ' + json.dumps(['/'] + ['/' + f for f in files]) + ';')
+    # the PDF reader (vendor/, about 5 MB) is not downloaded ahead: it is kept once it was opened
+    shell = [f for f in files if not f.startswith('vendor/')]
+    sw = sw.replace("const ASSETS = ['/', '/index.html'];", 'const ASSETS = ' + json.dumps(['/'] + ['/' + f for f in shell]) + ';')
     (DIST / 'sw.js').write_text(sw, encoding='utf8')
     (DIST / 'build.json').write_text(json.dumps({'version': version, 'files': len(files)}), encoding='utf8')
     print(f'web interface built: {len(files)} files, version {version}')

@@ -26,6 +26,7 @@ FRENCH = ['vous', 'votre', 'vos', 'avec', 'dans', 'fichier', 'fichiers', 'param√
 WORD = re.compile(r'(?<![\w-])(' + '|'.join(map(re.escape, FRENCH)) + r')(?![\w-])', re.I)
 REGEX_CALLS = {'compile', 'search', 'match', 'sub', 'findall', 'fullmatch', 'split', 'finditer'}
 ALLOWED = {
+    ('web/src/vendor/pdfjs/pdf.worker.min.js', 'les'): 'a scrambled lookup table inside PDF.js (third-party code), not text',
     ('host.py', 'r√©pondre'): 'keywords that suggest a project for a French request (matched, not shown)',
     ('host.py', 'courrier'): 'same keyword list',
     ('host.py', 'lettre'): 'same keyword list',

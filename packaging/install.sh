@@ -213,7 +213,7 @@ fi
 # the server needs no Qt: the wheel without its desktop dependency, plus what the engine uses
 "$PREFIX/venv/bin/pip" install -q --no-deps --force-reinstall "$WHEEL"
 "$PREFIX/venv/bin/pip" install -q "cryptography>=41" "segno>=1.5" "keyring>=24"
-"$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" \
+"$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" \
   || echo "note: the Daily Paper's PDF parts could not be installed; Settings › Daily Paper › Printing › Repair."
 chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update button can update it later
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub

@@ -44,6 +44,14 @@ tries your library now, or lets you drop a PDF you have; the article is then rew
 ratings (quality of the presentation, relevance to you), quick tags (Too long, Too technical, Unclear figure
 explanation, Great pick, Not my field), a comment box and a **Star** (keeps the article after the retention period).
 
+## Formulas (0.15)
+
+Titles and abstracts keep their formulas: subscripts and superscripts (`CO<sub>2</sub>`), MathML and TeX from the
+publishers' metadata are kept as LaTeX instead of being flattened to "CO 2". The writer is told to keep every
+formula, unit and chemical species and to write them as plain formulas (CO2, SO4^2-), in `\ce{…}` or in LaTeX
+(`$T_c$`). The page in the app and the printed PDF both show them with real subscripts, superscripts, fractions and
+symbols (Mona's own renderer: nothing is loaded from another site). See [Notes › Formulas](NOTES.md#formulas).
+
 ## Setting it up on a server
 
 1. Install and pair the server as in [SERVER_MODE.md](SERVER_MODE.md).

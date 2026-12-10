@@ -17,6 +17,7 @@ from . import API_VERSION
 from .server import ApiError, dumps
 from .paper import NewspaperRoutes
 from .code_api import CodeRoutes
+from .notes_api import NotesFileRoutes
 
 
 class Route:
@@ -28,7 +29,7 @@ class Route:
         self.local = local
 
 
-class Api(NewspaperRoutes, CodeRoutes):
+class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes):
     def __init__(self, server):
         self.server = server
         self.engine = server.engine
@@ -154,7 +155,8 @@ class Api(NewspaperRoutes, CodeRoutes):
         r('POST', '/api/v1/todo/quick', self.todo_quick)
         r('PATCH', '/api/v1/todo/tasks/{id}', self.todo_update)
         r('DELETE', '/api/v1/todo/tasks/{id}', self.todo_delete)
-        # 0.11: several notes, with projects, tags and pins
+        # 0.11: several notes, with projects, tags and pins; 0.15: files, highlights, tools (before /notes/{id})
+        self.notes_file_routes(r)
         r('GET', '/api/v1/notes', self.notes_list)
         r('POST', '/api/v1/notes', self.notes_create)
         r('GET', '/api/v1/notes/{id}', lambda q: self.org_call(lambda o: o.notes.get(q.params['id'])))

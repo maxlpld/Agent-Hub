@@ -136,6 +136,22 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Tasks with a deadline in the calendar, linked both ways | ✓ | ✓ | ✓ | |
 | Deadlines as notifications (iPhone included) | ✓ | ✓ | ✓ | |
 
+## Notes (0.11, files 0.15)
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Markdown and plain-text notes, projects, tags, pins, tabs, drafts kept offline, conflicts | ✓ | ✓ | web view | |
+| Import any file (button or drop): Markdown and text become notes, PDFs, pictures and the rest file notes | ✓ | ✓ | web view | kept on the engine, the same on every device |
+| PDF reader: pages, selectable text, zoom, find, password-protected PDFs | | ✓ | web view | PDF.js 6 (vendored, served by the engine) |
+| Highlights in six colours with comments, list of highlights, written into a copy of the PDF | ✓ | ✓ | web view | stored in PDF coordinates, merged on the engine |
+| Reading position kept (page, zoom) for the next device | ✓ | ✓ | web view | |
+| Ask Mona: Explain, Summarise, Translate, Ask on a selection; summarise the whole file | ✓ | ✓ | web view | one chat per note, shown next to the file |
+| PDF tools: compress, rotate, delete, keep or reorder, reverse, extract, split, merge, protect, unlock, title and author, pages to pictures, text as a note | ✓ | ✓ | web view | Undo (five versions); pypdf and Pillow, PyMuPDF when installed |
+| Picture tools: rotate, flip, resize, crop, black and white, compress, convert, pictures to PDF | ✓ | ✓ | web view | |
+| A PDF of a Markdown or text note | ✓ | ✓ | web view | WeasyPrint or Chromium when there, otherwise Mona's own writer |
+| Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex, Pi |
+| Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and the Daily Paper | ✓ | ✓ | web view | print PDF too |
+
 ## E-mail
 
 | Feature | Engine | Web | Native | Note |
