@@ -195,9 +195,25 @@ def print_file(path: Path, conf: dict, run=subprocess.run, platform: str = sys.p
     except (OSError, subprocess.SubprocessError) as exc:           # no lp at all: say so, do not raise
         return {'ok': False, 'command': cmd[0], 'output': '', 'error': explain(exc, conf.get('printer', ''), platform)}
     out = (r.stdout or r.stderr or '').strip()[-300:]
-    return {'ok': r.returncode == 0, 'command': cmd[0], 'output': out,
-            'error': '' if r.returncode == 0 else explain(out or f'exit code {r.returncode}', conf.get('printer', ''),
-                                                          platform)}
+    error = ''
+    if r.returncode != 0:
+        error = _service_down(run, platform) or explain(out or f'exit code {r.returncode}', conf.get('printer', ''),
+                                                        platform)
+    return {'ok': r.returncode == 0, 'command': cmd[0], 'output': out, 'error': error}
+
+
+def _service_down(run, platform: str) -> str:
+    """After a failed print: is the printing service there at all? (Then that is the cause, whatever lp said.)"""
+    if platform == 'win32':
+        return ''
+    try:
+        sched = run(['lpstat', '-r'], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return ''
+    said = ((sched.stdout or '') + (sched.stderr or '')).lower()
+    if 'not running' in said or 'unable to connect' in said or 'not responding' in said:
+        return explain('scheduler is not running', platform=platform)
+    return ''
 
 
 TEST_PAGE = ('The Daily Paper — test page\n\nIf you can read this, Mona can print the Daily Paper on this '
@@ -222,9 +238,11 @@ def test_page(conf: dict, run=subprocess.run, platform: str = sys.platform) -> d
         except (OSError, subprocess.SubprocessError) as exc:
             return {'ok': False, 'output': '', 'error': explain(exc, conf.get('printer', ''), platform)}
         out = (r.stdout or r.stderr or '').strip()[-300:]
-        return {'ok': r.returncode == 0, 'output': out,
-                'error': '' if r.returncode == 0 else explain(out or f'exit code {r.returncode}',
-                                                              conf.get('printer', ''), platform)}
+        error = ''
+        if r.returncode != 0:
+            error = _service_down(run, platform) or explain(out or f'exit code {r.returncode}',
+                                                            conf.get('printer', ''), platform)
+        return {'ok': r.returncode == 0, 'output': out, 'error': error}
     finally:
         Path(name).unlink(missing_ok=True)
 

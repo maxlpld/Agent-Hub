@@ -99,7 +99,7 @@ def test_printing_without_lp_says_so_and_does_not_raise(tmp_path):
     run = _run({'lp -d': FileNotFoundError(2, "No such file or directory: 'lp'")})
     res = printing.print_file(pdf, {'printer': 'EPSON', 'print_color': False}, run=run, platform='linux')
     assert res['ok'] is False and 'not installed' in res['error']
-    run = _run({'lp -d': (1, '', 'lp: Unable to connect to server')})
+    run = _run({'lp -d': (1, '', 'lp: Unable to connect to server'), 'lpstat -r': (0, 'scheduler is running')})
     res = printing.print_file(pdf, {'printer': 'EPSON'}, run=run, platform='linux')
     assert res['ok'] is False and 'cannot be reached' in res['error']
     run = _run({'lp -d': (0, 'request id is EPSON-12 (1 file(s))')})
@@ -262,3 +262,17 @@ def test_no_printing_service_is_said_even_when_lpstat_lists_nothing_and_succeeds
     assert 'cannot be reached' in found['error'] and found['printers'] == []
     c = printing.check({}, run=run, platform='linux')
     assert c['cups_server'] is False and any('cannot be reached' in p for p in c['problems'])
+
+
+
+def test_a_failed_print_without_a_printing_service_names_the_real_cause(tmp_path):
+    """Found by the Docker check on CI: with no CUPS server, lp says "No default destination"."""
+    from agent_hub.newspaper import printing
+    pdf = tmp_path / 'e.pdf'
+    pdf.write_bytes(b'%PDF-1.4')
+    run = _run({'lp -n': (1, '', 'lp: Error - No default destination.'), 'lpstat -r': (1, 'scheduler is not running')})
+    res = printing.print_file(pdf, {}, run=run, platform='linux')
+    assert res['ok'] is False and 'cannot be reached' in res['error']
+    run = _run({'lp -n': (1, '', 'lp: Error - No default destination.'), 'lpstat -r': (0, 'scheduler is running')})
+    res = printing.print_file(pdf, {}, run=run, platform='linux')
+    assert 'No printer is chosen' in res['error']
