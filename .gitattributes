@@ -1,2 +1,4 @@
 # shell installers keep Unix line endings on every checkout
 *.sh text eol=lf
+# 0.15: vendored libraries stay byte for byte as published (checked against vendor/SHA256SUMS)
+src/agent_hub/web/src/vendor/** -text
