@@ -42,6 +42,7 @@ def _run(table):
     ('no lpstat', 'printing software (CUPS) is not installed'),
     ('lpstat: Unable to connect to server: No such file or directory', 'cannot be reached'),
     ('lp: Error - scheduler not responding.\nscheduler is not running', 'cannot be reached'),
+    ('lp: Error - scheduler not responding.', 'cannot be reached'),
     ('lp: Error - No default destination.', 'No printer is chosen'),
     ('lp: The printer or class does not exist.', 'not known to CUPS'),
     ('no printers', 'has no printer'),
@@ -62,7 +63,8 @@ def test_the_docker_fix_is_named_in_a_container(monkeypatch):
 # ------------------------------------------------------------------ printers, status, colour
 def test_printers_their_status_and_no_default():
     from agent_hub.newspaper import printing
-    run = _run({'lpstat -e': (0, 'EPSON_ET_1810_Series\nOffice\n'),
+    run = _run({'lpstat -r': (0, 'scheduler is running\n'),
+                'lpstat -e': (0, 'EPSON_ET_1810_Series\nOffice\n'),
                 'lpstat -d': (0, 'no system default destination\n'),
                 'lpstat -p': (0, 'printer EPSON_ET_1810_Series is idle.  enabled since Thu\n'
                                  'printer Office disabled since Wed -\n\treason unknown\n')})
@@ -85,7 +87,7 @@ def test_colour_or_black_and_white():
     grey = printing.lp_command(Path('/tmp/x.pdf'), 'EPSON', 1, True, 'A4', color=False)
     assert 'print-color-mode=color' in colour and 'print-color-mode=monochrome' not in colour
     assert 'print-color-mode=monochrome' in grey and 'ColorModel=Gray' in grey
-    assert colour[:3] == ['lp', '-d', 'EPSON'] and colour[-1] == '/tmp/x.pdf'
+    assert colour[:3] == ['lp', '-d', 'EPSON'] and colour[-1] == str(Path('/tmp/x.pdf'))
     from agent_hub.newspaper import settings
     assert settings.DEFAULTS['print_color'] is True
 
@@ -196,16 +198,16 @@ def test_updates_keep_the_daily_paper_parts():
 
 
 def test_the_docker_setup_has_everything_and_no_privileges():
-    import yaml
     text = (ROOT / 'packaging' / 'docker-compose.yml').read_text()
-    svc = yaml.safe_load(text)['services']['agent-hub']
-    build = svc['build']['dockerfile_inline']
     for pkg in ('cups-client', 'libpango-1.0-0', 'libpangoft2-1.0-0', 'libharfbuzz-subset0', 'fonts-dejavu-core',
                 '"weasyprint>=60"', '"pymupdf>=1.23"', '"pypdf>=4"'):
-        assert pkg in build, pkg
-    assert svc['environment']['CUPS_SERVER'] == '/run/cups/cups.sock'
-    assert '/run/cups:/run/cups:ro' in svc['volumes'] and 'agent-hub-home:/home/agenthub' in svc['volumes']
-    assert 'privileged' not in svc and 'cap_add' not in svc and '631' not in text            # no port, no privilege
+        assert pkg in text, pkg
+    assert '      CUPS_SERVER: /run/cups/cups.sock' in text
+    assert '      - /run/cups:/run/cups:ro' in text and '      - agent-hub-home:/home/agenthub' in text
+    import re
+    keys = '\n'.join(line.split('#')[0] for line in text.splitlines())             # without the comments
+    for forbidden in (r'^\s*privileged:', r'^\s*cap_add:', r'631', r'network_mode:\s*host', r'^\s*devices:'):
+        assert not re.search(forbidden, keys, re.M), forbidden                        # no port, no privilege
     install = (ROOT / 'packaging' / 'install.sh').read_text()
     assert 'cups-client libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core' in install
     assert '"weasyprint>=60" "pymupdf>=1.23" "pypdf>=4"' in install
@@ -250,3 +252,13 @@ def test_a_test_pdf_without_any_printer(hub):
         pytest.skip(f'the PDF renderer cannot run here: {str(exc).splitlines()[0]}')
     pdf = api.get('/api/v1/newspaper/printing/test-pdf')
     assert pdf[:4] == b'%PDF'
+
+
+def test_no_printing_service_is_said_even_when_lpstat_lists_nothing_and_succeeds():
+    """Found by the Docker check on CI: without a CUPS server, ``lpstat -e`` prints nothing and exits 0."""
+    from agent_hub.newspaper import printing
+    run = _run({'lpstat -r': (1, 'scheduler is not running\n'), 'lpstat -e': (0, '')})
+    found = printing.list_printers(run=run, platform='linux')
+    assert 'cannot be reached' in found['error'] and found['printers'] == []
+    c = printing.check({}, run=run, platform='linux')
+    assert c['cups_server'] is False and any('cannot be reached' in p for p in c['problems'])

@@ -37,6 +37,12 @@ def list_printers(run=subprocess.run, platform: str = sys.platform) -> dict:
     if not shutil.which('lpstat') and run is subprocess.run:
         return {'printers': [], 'default': '', 'status': {}, 'system': '', 'error': explain('no lpstat', platform=platform)}
     try:
+        # is the printing service there at all? (with no server, ``lpstat -e`` lists nothing and still succeeds)
+        sched = run(['lpstat', '-r'], capture_output=True, text=True, timeout=20)
+        said = ((sched.stdout or '') + (sched.stderr or '')).lower()
+        if 'not running' in said or 'unable to connect' in said or (sched.returncode != 0 and 'running' not in said):
+            return {'printers': [], 'default': '', 'status': {}, 'system': 'cups',
+                    'error': explain('scheduler is not running', platform=platform)}
         r = run(['lpstat', '-e'], capture_output=True, text=True, timeout=20)
         names = [n.strip() for n in r.stdout.splitlines() if n.strip()]
         d = run(['lpstat', '-d'], capture_output=True, text=True, timeout=20)
@@ -106,7 +112,8 @@ def explain(error, printer: str = '', platform: str = sys.platform) -> str:
             (isinstance(error, FileNotFoundError) and platform != 'win32')):
         return 'The printing software (CUPS) is not installed where Mona runs. ' + fix_cups(platform)
     if ('unable to connect' in low or 'scheduler is not running' in low or 'connection refused' in low or
-            'cups.sock' in low or 'bad file descriptor' in low):
+            'cups.sock' in low or 'bad file descriptor' in low or 'not responding' in low or
+            ('scheduler' in low and 'not' in low)):
         hint = (' The container reaches the server\'s CUPS through /run/cups/cups.sock: ' + DOCKER_FIX
                 if deployment() == 'container' else ' Start it with: sudo systemctl enable --now cups')
         return 'The printing service (CUPS) cannot be reached.' + hint
