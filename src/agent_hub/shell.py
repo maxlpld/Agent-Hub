@@ -486,6 +486,11 @@ class HubWebView(QWidget):
         self._theme = theme
         self.page_ready = False
         self.pending_asks = []
+        try:                                                # 0.14: the system turns light or dark: tell the page
+            from PySide6.QtGui import QGuiApplication
+            QGuiApplication.styleHints().colorSchemeChanged.connect(lambda *_: self.push_theme())
+        except Exception:                                   # Qt before 6.5: the page asks the browser engine
+            pass
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         root = Path(current_host().data_dir()) / 'web-profile'
@@ -587,7 +592,11 @@ class HubWebView(QWidget):
         if tokens:
             from PySide6.QtGui import QColor
             tokens['dark'] = QColor(tokens.get('window', '#ffffff')).lightness() < 128
-        return tokens
+            return tokens
+        # 0.14: Mona's own app gives no colours, only whether the system is light or dark, so "Mona (automatic)"
+        # shows Mona by day and Mona Night by night even where the browser engine does not report it
+        dark = system_is_dark()
+        return {'system_dark': dark} if dark is not None else {}
 
     def push_theme(self):
         self.bridge.themeChanged.emit(json.dumps(self.theme_tokens()))
@@ -597,6 +606,25 @@ class HubWebView(QWidget):
             self.pending_asks.append((text, send))
             return
         self.bridge.askAssistant.emit(text, send)
+
+
+def system_is_dark():
+    """True / False from Qt (6.5+: the system's colour scheme; else the palette), None when unknown."""
+    try:
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QGuiApplication
+        scheme = QGuiApplication.styleHints().colorScheme()
+        if scheme == Qt.ColorScheme.Dark:
+            return True
+        if scheme == Qt.ColorScheme.Light:
+            return False
+    except Exception:
+        pass
+    try:
+        from PySide6.QtGui import QGuiApplication, QPalette
+        return QGuiApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    except Exception:
+        return None
 
 
 class HubWebWindow(QMainWindow):

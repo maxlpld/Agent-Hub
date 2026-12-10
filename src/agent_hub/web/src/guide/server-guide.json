@@ -55,6 +55,9 @@
       },
       {
        "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
+      },
+      {
+       "text": "To print the Daily Paper from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Daily Paper › Printing, which also says what is missing."
       }
      ]
     },
@@ -180,6 +183,9 @@
       },
       {
        "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
+      },
+      {
+       "text": "To print the Daily Paper from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Daily Paper › Printing, which also says what is missing."
       }
      ]
     },

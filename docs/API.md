@@ -119,6 +119,8 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | POST | `/api/v1/usage/refresh` | refresh one ring now: `{group}` (`anthropic`: one tiny Claude Code request; `openai`: re-reads Codex's logs) |
 | GET | `/api/v1/settings` | every setting (no secrets) |
 | PUT | `/api/v1/settings` | change settings (keys with key / token / secret / password are refused) |
+| GET | `/api/v1/settings/export` | the settings as a file to share (0.14; `?interests=1` adds the Daily Paper's interests): never personal data, secrets or permissions |
+| POST | `/api/v1/settings/import` | `{data, apply}`: what a settings file would change (`settings`, `newspaper`, `labels`); with `apply`, saved. Personal data, secrets and permissions in a file are ignored |
 | GET | `/api/v1/providers` | provider catalogue and direct connections (`has_key`, never the key) |
 | POST | `/api/v1/providers` | `{provider, model, label?, base?, api_key?}` (the key goes to the keyring / vault) |
 | DELETE | `/api/v1/providers/{id}` | |
@@ -273,6 +275,10 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 | POST | `/api/v1/newspaper/editions/{id}/articles/{article}/discuss` | a new chat in "Research & literature" with the stored presentation and extracted text → `{chat, title, files}` (no download, no new summary) |
 | GET | `/api/v1/newspaper/printers` | `{printers, default, system: cups\|windows, error, renderer, devices}` (devices: paired desktops online that can print) |
 | POST | `/api/v1/newspaper/printers/test` | print a test page on the chosen printer |
+| GET | `/api/v1/newspaper/printing/check` | 0.14: PDF renderer (WeasyPrint version, or why it does not load), CUPS (installed and reachable), printers with their status, the printer used, last success and last error, the problems in plain words and what an administrator must install |
+| POST | `/api/v1/newspaper/printing/repair` | install the missing Python parts (WeasyPrint, PyMuPDF, pypdf) into Mona's own folder (`~/.local/share/agent-hub-extras`) |
+| GET | `/api/v1/newspaper/printing/test-pdf` | a one-page PDF made like the edition's, without a printer |
+| POST | `/api/v1/newspaper/printing/print-latest` | print the latest edition now (`{where}` optional) |
 | POST | `/api/v1/newspaper/print-device` | `{desktop: true, name, printers}` — a paired desktop app says it is online and can print (heartbeat) |
 | GET | `/api/v1/newspaper/settings` | every Daily Paper setting, `has_library_password` / `has_library_session` (never the secrets), `renderer`, `feed_token` (when the feed is on), `library_state` |
 | PUT | `/api/v1/newspaper/settings` | change settings; `library_password` is accepted and goes to the keyring / vault (write-only) |

@@ -7,6 +7,8 @@ import sys
 
 def main(argv=None) -> int:
     argv = list(argv if argv is not None else sys.argv[1:])
+    from .extras import activate
+    activate()                                           # 0.14: parts Mona added itself (Daily Paper PDF …)
     if argv and argv[0] in ('serve', 'pair', 'service', 'code'):
         from .engine.cli import main as engine_main      # headless: no Qt needed
         return engine_main(argv)
@@ -65,7 +67,7 @@ def main(argv=None) -> int:
     from .ui.onboarding import maybe_run
     from .ui.window import HubWindow
     core = HubCore()
-    theme.set_standalone(core.conf.get('standalone_theme', 'light'))
+    theme.set_standalone(core.conf.get('standalone_theme', 'auto'))
     window = HubWindow(core)
     guard.activateRequested.connect(lambda: (window.showNormal(), window.raise_(), window.activateWindow()))
 

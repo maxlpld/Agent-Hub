@@ -172,6 +172,40 @@ def renderer_name() -> str:
     return 'chromium'
 
 
+def renderer_info() -> dict:
+    """0.14: what can make the PDF here, for Settings › Daily Paper › Printing: WeasyPrint's version, or why it does
+    not load (its system libraries missing), and whether the Chromium fallback is there."""
+    out = {'renderer': '', 'weasyprint': '', 'weasyprint_error': '', 'chromium': False}
+    try:
+        import weasyprint
+        out['weasyprint'] = str(getattr(weasyprint, '__version__', '') or getattr(weasyprint, 'VERSION', '') or 'yes')
+    except ImportError:
+        out['weasyprint_error'] = 'not installed'
+    except Exception as exc:                                     # OSError: Pango or HarfBuzz missing
+        out['weasyprint_error'] = 'installed, but its system libraries are missing: ' + str(exc).splitlines()[0][:200]
+    try:
+        from playwright.sync_api import sync_playwright  # noqa: F401
+        out['chromium'] = True
+    except Exception:
+        pass
+    out['renderer'] = 'weasyprint' if out['weasyprint'] else 'chromium' if out['chromium'] else ''
+    return out
+
+
+TEST_PDF = ('<!doctype html><html><head><meta charset="utf-8"><style>@page {{ size: {paper}; margin: 20mm }} '
+            'body {{ font-family: DejaVu Serif, Georgia, serif; font-size: 12pt }} h1 {{ font-size: 22pt }} '
+            '.box {{ border: 1px solid #000; padding: 8pt; margin-top: 12pt }} .c {{ color: #b3261e }}</style></head>'
+            '<body><h1>The Daily Paper — test PDF</h1><p>If you can read this, Mona can make the Daily Paper\'s PDF '
+            'on this computer.</p><div class="box">Paper: {paper} · Renderer: {renderer}<br><span class="c">This line '
+            'is red when printed in colour.</span></div></body></html>')
+
+
+def test_pdf(paper: str = 'A4') -> bytes:
+    """A one-page PDF made like the edition's (no printer needed)."""
+    name = renderer_name()
+    return render_pdf(TEST_PDF.format(paper='A4' if paper == 'A4' else 'Letter', renderer=name or 'none'), paper)
+
+
 def render_pdf(html_text: str, paper: str = 'A4') -> bytes:
     name = renderer_name()
     if name == 'weasyprint':
@@ -188,8 +222,8 @@ def render_pdf(html_text: str, paper: str = 'A4') -> bytes:
                                 prefer_css_page_size=True)
             finally:
                 browser.close()
-    raise RuntimeError('No PDF renderer: install WeasyPrint (pip install "agent-hub[newspaper]") or Playwright '
-                       'with Chromium.')
+    raise RuntimeError('No PDF renderer on this computer: WeasyPrint is missing. Settings › Daily Paper › Printing › '
+                       'Repair installs it (or: pip install "agent-hub[newspaper]").')
 
 
 def count_pages(pdf: bytes) -> int:

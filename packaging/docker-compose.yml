@@ -5,6 +5,10 @@
 #   docker compose up -d --build
 #   docker compose exec agent-hub claude          # sign in to Claude Code (then: codex login --device-auth, pi)
 #   docker compose exec agent-hub agent-hub pair --qr
+#
+# Printing (Daily Paper): the container uses the server's own printing service (CUPS) through its socket, read-only:
+# no privileged container, no extra capability, no printing port opened. Without CUPS on the server, printing just
+# says so (the PDF still works). Install it with: sudo apt install cups (most network printers are then found).
 services:
   agent-hub:
     build:
@@ -15,6 +19,7 @@ services:
         FROM node:22-bookworm-slim
         ARG AGENT_HUB_VERSION
         RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv git ca-certificates curl \
+              cups-client libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
             && rm -rf /var/lib/apt/lists/*
         RUN useradd --create-home --shell /bin/bash agenthub && python3 -m venv /opt/agent-hub
         # The doubled dollar signs hand the variable to Docker's build (a single one would be filled in by Compose
@@ -23,6 +28,7 @@ services:
               "https://github.com/maxlpld/Agent-Hub/releases/download/v$${AGENT_HUB_VERSION}/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl" \
             && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
             && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" \
+            && /opt/agent-hub/bin/pip install "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" \
             && rm /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl
         RUN npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent || true
         ENV PATH=/opt/agent-hub/bin:$$PATH AGENT_HUB_CONTAINER=1
@@ -33,10 +39,12 @@ services:
     restart: unless-stopped
     environment:
       AGENT_HUB_SERVE_HOSTS: ""            # your tailnet name, comma separated
+      CUPS_SERVER: /run/cups/cups.sock     # the server's printing service (see Printing above)
     ports:
       - "127.0.0.1:8765:8765"            # this machine only
     volumes:
       - agent-hub-home:/home/agenthub    # chats, settings, skills, agent sign-ins, ~/github
+      - /run/cups:/run/cups:ro           # the server's CUPS socket (printing the Daily Paper)
 
 volumes:
   agent-hub-home:

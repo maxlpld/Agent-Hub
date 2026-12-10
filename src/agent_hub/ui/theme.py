@@ -33,7 +33,34 @@ DARK = {
     'hub_status_approval': '#F0B355', 'hub_status_done': '#5DC28A', 'hub_status_error': '#F0716A',
     'hub_graph_1': '#E0895C', 'hub_graph_2': '#6EA4FF', 'hub_radius': 12, 'font_family': '', 'font_size': 13,
 }
-BUILTIN = {'light': LIGHT, 'dark': DARK}
+# 0.14: Mona and Mona Night (the same colours as the web pages' themes), and "auto": Mona by day, Mona Night by night
+MONA = dict(LIGHT, **{
+    'window': '#FFFFFF', 'surface': '#FFFFFF', 'surface_alt': '#F5F4F2', 'border': '#E9E7E3', 'text': '#141414',
+    'muted': '#5F5E5A', 'subtle': '#9A9893', 'accent': '#141414', 'accent_fg': '#FFFFFF', 'selection': '#EFEEEB',
+    'warning': '#8A6A1F', 'error': '#B3261E', 'success': '#2E6B4A', 'hub_user_bubble': '#F5F4F2',
+    'hub_user_text': '#141414', 'hub_code_bg': '#F7F6F4', 'hub_composer_bg': '#FFFFFF', 'hub_sidebar_bg': '#FAFAF9',
+    'hub_graph_1': '#141414'})
+MONA_NIGHT = dict(DARK, **{
+    'window': '#0E0E0E', 'surface': '#141414', 'surface_alt': '#1E1E1D', 'border': '#2A2A28', 'text': '#F5F4F2',
+    'muted': '#A3A19C', 'subtle': '#74726E', 'accent': '#F5F4F2', 'accent_fg': '#141414', 'selection': '#2A2A28',
+    'warning': '#E3BE6B', 'error': '#F08A80', 'success': '#7CC7A0', 'hub_user_bubble': '#1E1E1D',
+    'hub_user_text': '#F5F4F2', 'hub_code_bg': '#0A0A0A', 'hub_composer_bg': '#181817', 'hub_sidebar_bg': '#0B0B0B',
+    'hub_graph_1': '#F5F4F2'})
+BUILTIN = {'light': LIGHT, 'dark': DARK, 'mona': MONA, 'mona-night': MONA_NIGHT}
+
+
+def system_dark() -> bool:
+    """Is the system dark (Qt 6.5+ colour scheme, else the palette)?"""
+    try:
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QGuiApplication
+        scheme = QGuiApplication.styleHints().colorScheme()
+        if scheme in (Qt.ColorScheme.Dark, Qt.ColorScheme.Light):
+            return scheme == Qt.ColorScheme.Dark
+        from PySide6.QtGui import QPalette
+        return QGuiApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    except Exception:
+        return False
 
 # One colour per provider / account group, used everywhere a provider is shown: usage rings, the model picker,
 # the model line under each reply. Readable on the light and the dark theme.
@@ -108,9 +135,12 @@ def load_theme_file(path: Path) -> dict:
 
 
 def set_standalone(name_or_path: str):
-    """Standalone theme: 'light', 'dark' or a theme JSON path."""
+    """Standalone theme: 'auto' (Mona by day, Mona Night by night), 'mona', 'mona-night', 'light' and 'dark'
+    (Classic) or a theme JSON path."""
     global _override
-    if name_or_path in BUILTIN:
+    if name_or_path in ('auto', ''):
+        _override = dict(MONA_NIGHT if system_dark() else MONA)
+    elif name_or_path in BUILTIN:
         _override = dict(BUILTIN[name_or_path])
     else:
         try:

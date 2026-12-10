@@ -7,6 +7,21 @@ let host = null;
 const listeners = [];
 
 export function bridge() { return host; }
+
+// 0.14: a host app that gives its own colours (SPM Studio). The standalone Mona app also has a bridge, but no
+// colours: "Mona (automatic)" there is Mona / Mona Night, not the page's Classic colours.
+let hostColours = false;
+let systemDark = null;          // the system's light / dark as the app sees it (null: ask the browser)
+export function hostTheme() { return hostColours; }
+export function appSystemDark() { return systemDark; }
+export function readHostTheme(json) {
+  let t = null;
+  try { t = typeof json === 'string' ? JSON.parse(json) : json; } catch {}
+  t = t || {};
+  hostColours = Object.keys(t).some((k) => !['dark', 'system_dark'].includes(k));
+  if (typeof t.system_dark === 'boolean') systemDark = t.system_dark;
+  return t;
+}
 export function onBridge(fn) { if (host) fn(host); else listeners.push(fn); }
 
 export function initBridge() {

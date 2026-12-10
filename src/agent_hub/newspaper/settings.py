@@ -72,6 +72,7 @@ DEFAULTS = {
     'copies': 1,
     'duplex': True,
     'paper': 'A4',                        # A4 · Letter
+    'print_color': True,                  # 0.14: colour, or black and white
     'max_pages': 2,
     'print_where': 'engine',              # engine · device (a paired desktop prints)
     'print_offline': 'later',             # later (when a device comes online today) · skip

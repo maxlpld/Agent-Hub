@@ -60,6 +60,8 @@ def has_desktop_parts() -> bool:
 
 
 SERVER_DEPS = ['cryptography>=41', 'segno>=1.5', 'keyring>=24']
+# 0.14: the Daily Paper's PDF and its source PDFs, kept by every update (they were missing after an in-app update)
+NEWSPAPER_DEPS = ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4']
 
 
 def install_container(wheel: Path, version: str) -> tuple[bool, str]:
@@ -74,8 +76,14 @@ def install_container(wheel: Path, version: str) -> tuple[bool, str]:
     if ok:
         ok, log = _run([str(py), '-m', 'pip', 'install', '-q', *SERVER_DEPS])
     if ok:
+        _newspaper_deps(py)
         (rt / 'VERSION').write_text(version + '\n', encoding='utf8')
     return ok, log
+
+
+def _newspaper_deps(py) -> None:
+    """Best effort: a missing wheel for one platform must not stop the update itself."""
+    _run([str(py), '-m', 'pip', 'install', '-q', *NEWSPAPER_DEPS])
 
 
 def install_here(wheel: Path) -> tuple[bool, str]:
@@ -89,6 +97,8 @@ def install_here(wheel: Path) -> tuple[bool, str]:
     ok, log = _run([sys.executable, '-m', 'pip', 'install', '-q', '--no-deps', '--force-reinstall', str(wheel)])
     if ok:
         ok, log = _run([sys.executable, '-m', 'pip', 'install', '-q', *SERVER_DEPS])
+    if ok:
+        _newspaper_deps(sys.executable)
     return ok, log
 
 

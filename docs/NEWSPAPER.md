@@ -47,7 +47,9 @@ explanation, Great pick, Not my field), a comment box and a **Star** (keeps the 
 ## Setting it up on a server
 
 1. Install and pair the server as in [SERVER_MODE.md](SERVER_MODE.md).
-2. For printing and PDF extraction on the server: `pip install "agent-hub[newspaper]"` (PyMuPDF, WeasyPrint, pypdf).
+2. For printing and PDF extraction: since 0.14 the Docker image, `install.sh` and every update install them
+   (PyMuPDF, WeasyPrint with its system libraries and fonts, pypdf, and CUPS); elsewhere Settings › Daily
+   Paper › Printing › *Repair* adds the Python parts (or `pip install "agent-hub[newspaper]"`).
    Without it, Mona uses Playwright's headless Chromium for the print PDF when it is installed, and pypdf for
    reading PDFs; Settings › Daily Paper › Printing says which renderer it found.
 3. In the app (any device): **Settings › Daily Paper**.
@@ -158,6 +160,36 @@ Where it prints:
 Scheduled printing is a local action you set up once in the settings; it sends nothing away on your behalf, so it does
 not ask for approval each day. The settings page says exactly what will be printed, where and when. *Print a test
 page* checks the printer.
+
+**Colour** (on by default): off prints in black and white (`print-color-mode=monochrome`, and `ColorModel=Gray` for
+older drivers such as many Epson ones). On Windows, the printer's own setting decides.
+
+### The printing check (0.14)
+
+The top of Settings › Daily Paper › Printing shows what works and what is missing: the PDF renderer (WeasyPrint and
+its version, or why it does not load), the printing software (CUPS) and whether the printing service can be reached,
+the printers found with their status (ready, printing, paused), the printer used, the last successful print and the
+last error. Every problem is a sentence that says what to do, never a raw error such as `[Errno 2] No such file or
+directory: 'lp'`. Buttons: *Refresh printers*, *Check again*, *Repair* (installs the missing Python parts into Mona's
+own folder, kept across updates), *Print a test page*, *Generate a test PDF* (no printer needed) and *Print the latest
+edition now*. When something needs an administrator (system packages), the exact command for where Mona runs is
+shown. A printing problem never stops the edition: it is made, published and readable in the app; the scheduled print
+is tried once that day, and the error is kept for the check.
+
+### Printing from Docker
+
+The container uses the server's own printing service through its socket (`/run/cups/cups.sock`, mounted read-only,
+`CUPS_SERVER` set): no privileged container, no extra capability, no printing port. On the server:
+
+```bash
+sudo apt install cups cups-client      # most network printers are found by themselves
+sudo lpadmin -d <printer>              # optional: a default printer (Mona can also use a chosen one without it)
+curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+```
+
+The last line installs or updates Mona in Docker with this setup and keeps your data (the volume, settings, sign-ins,
+paired devices and chats). Then choose the printer in Settings › Daily Paper › Printing. Without CUPS on the server,
+the check says so and the PDF still works.
 
 ## Magic Mirror feed
 

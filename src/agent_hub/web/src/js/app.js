@@ -1,14 +1,14 @@
 // Agent Hub web interface: one page for the app window, SPM Studio's panel, browsers and the iPhone web app.
 import { api, ApiError } from './api.js';
 import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark } from './ui.js';
-import { initBridge, bridge, call, applyHostTheme } from './bridge.js';
+import { initBridge, bridge, call, applyHostTheme, hostTheme, readHostTheme, appSystemDark } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView, meetingPopup } from './calendar.js';
 import { TodoView } from './todo.js';
 import { NotesView } from './notes.js';
 import { CodeView } from './code.js';
 import { WORDMARK, MODULE_ICONS } from './mona.js';
-import { applyTheme, applyCachedTheme, themeChoice, onHostThemeNeeded } from './themes.js';
+import { applyTheme, applyCachedTheme, themeChoice, onHostThemeNeeded, useAppSystemDark } from './themes.js';
 import { MailView } from './mail.js';
 import { SettingsView } from './settings.js';
 import { ProjectView, importProject } from './project.js';
@@ -25,20 +25,48 @@ const views = {};
 let reloadTimer = null;
 
 // ---------------------------------------------------------------- boot
+// 0.14: the app's window never scrolls (each page scrolls inside itself). A browser can still scroll it, for
+// example to show a control that has focus; it then stayed shifted and the app looked blank until a restart. Put it
+// back at once, except while a phone keyboard moves the page to show the text field being typed into.
+function keepWindowInPlace() {
+  const typing = () => {
+    const a = document.activeElement;
+    if (!a) return false;
+    const textual = a.isContentEditable || a.tagName === 'TEXTAREA' ||
+      (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(a.type));
+    return textual && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  };
+  const reset = () => {
+    if ((window.scrollX || window.scrollY) && !typing()) window.scrollTo(0, 0);
+    const root = document.scrollingElement;
+    if (root && (root.scrollTop || root.scrollLeft) && !typing()) { root.scrollTop = 0; root.scrollLeft = 0; }
+  };
+  window.addEventListener('scroll', reset, { passive: true });
+  document.addEventListener('focusout', () => setTimeout(reset, 0));
+}
+
 async function boot() {
+  keepWindowInPlace();
   const theme = safeGet('agent-hub-theme');
   if (theme) document.documentElement.dataset.theme = theme;
   await initBridge();
   const b = bridge();
-  applyCachedTheme(!!b);                 // 0.10: the theme chosen in Settings › Personalisation
+  useAppSystemDark(appSystemDark);
+  if (b) readHostTheme(await call('theme'));     // 0.14: does the app give colours (SPM Studio) or not (Mona's own app)?
+  applyCachedTheme(hostTheme());         // 0.10: the theme chosen in Settings › Personalisation
   let hostToken = '';
   if (b) {
     hostToken = await call('token');
     if (hostToken) api.setToken(hostToken);
-    applyHostTheme(await call('theme'));
+    if (hostTheme()) applyHostTheme(await call('theme'));
     onHostThemeNeeded(async () => applyHostTheme(await call('theme')));
-    // the host's theme changed: followed unless Personalisation says to keep Mona's own theme inside the host
-    if (b.themeChanged) b.themeChanged.connect((json) => { if (!state.settings || themeChoice(state.settings, true) === '') applyHostTheme(json); });
+    // the host's theme changed: followed unless Personalisation says to keep Mona's own theme inside the host;
+    // in Mona's own app this is the system turning light or dark: "Mona (automatic)" follows it
+    if (b.themeChanged) b.themeChanged.connect((json) => {
+      readHostTheme(json);
+      if (hostTheme()) { if (!state.settings || themeChoice(state.settings, true) === '') applyHostTheme(json); }
+      else applyTheme(themeChoice(state.settings || {}, false), false);
+    });
     // the host (an editor, the to-do list …) asks: a new chat with the text, sent when asked to
     if (b.askAssistant) b.askAssistant.connect((text, send) => newChat('', '', { text, send }));
     document.documentElement.classList.add('in-host');
@@ -63,7 +91,7 @@ async function boot() {
   // and the SPM Studio panel), so the other one connects by itself
   if (b && b.rememberToken && !hostToken && state.device && state.device.kind !== 'local') call('rememberToken', api.token);
   await loadAll();
-  applyTheme(themeChoice(state.settings, !!b), !!b);
+  applyTheme(themeChoice(state.settings, hostTheme()), hostTheme());
   if (!state.settings.first_run_done && state.device.kind === 'local') {
     await runWizard(document.getElementById('root'), state);
     await loadAll();
@@ -478,7 +506,7 @@ function onEvent(e) {
       if (p) { state.projects = p.projects; renderChatList(); }
     }, 120);
   }
-  if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); applyTheme(themeChoice(s, !!bridge()), !!bridge()); renderRings(); });
+  if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); applyTheme(themeChoice(s, hostTheme()), hostTheme()); renderRings(); });
   if (e.type === 'backends.changed') api.get('/api/v1/backends').then((b) => { state.backends = b.backends; });
   if (['usage.changed', 'limits.changed'].includes(e.type)) renderRings();
   if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed', 'newspaper.ready'].includes(e.type)) loadBadges();

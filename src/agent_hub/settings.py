@@ -85,7 +85,7 @@ DEFAULTS = {
     # ---- embedding (hosts with a main window)
     'open_mode': 'panel',                  # panel (docked) · window
     'detached_close': 'hide',              # hide · redock
-    'standalone_theme': 'light',           # light · dark · a theme file name
+    'standalone_theme': 'auto',            # 0.14: auto (Mona / Mona Night) · mona · mona-night · light · dark · a file
     'font_scale': 100,
     # ---- 0.3: calendar, to-do and e-mail for the assistant
     'assistant_organizer': True,           # the assistant may use the calendar / to-do tools
