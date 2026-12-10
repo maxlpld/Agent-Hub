@@ -295,16 +295,19 @@ def test_code_api_open_edit_run_and_guard(hub, folder):
     assert fmt['content'] == '{\n  "a": 1\n}\n'
 
 
-def test_paired_devices_need_the_setting_and_cannot_turn_it_on(hub, folder):
+def test_paired_devices_use_the_code_page_by_default_and_only_the_engine_turns_it_back_on(hub, folder):
+    # 0.13.2 (asked for): on by default, to continue the code from any paired device
     handle, api = hub
     phone = _pair(handle, api)
-    assert phone.get('/api/v1/code')['allowed'] is False
-    phone.call('POST', '/api/v1/code/open', {'path': str(folder)}, expect=403)
-    phone.call('PUT', '/api/v1/settings', {'code_remote': True}, expect=403)
-    phone.call('PUT', '/api/v1/settings', {'code_python': '/tmp/evil'}, expect=403)
-    api.call('PUT', '/api/v1/settings', {'code_remote': True})            # on the engine computer
     assert phone.get('/api/v1/code')['allowed'] is True
     assert phone.post('/api/v1/code/open', {'path': str(folder)})['name'] == 'demo'
+    phone.call('PUT', '/api/v1/settings', {'code_python': '/tmp/evil'}, expect=403)   # never from a paired device
+    phone.call('PUT', '/api/v1/settings', {'code_remote': False})             # turning it off works from anywhere
+    assert phone.get('/api/v1/code')['allowed'] is False
+    phone.call('POST', '/api/v1/code/open', {'path': str(folder)}, expect=403)
+    phone.call('PUT', '/api/v1/settings', {'code_remote': True}, expect=403)  # on again: not from a paired device
+    api.call('PUT', '/api/v1/settings', {'code_remote': True})                # on the engine computer
+    assert phone.get('/api/v1/code')['allowed'] is True
 
 
 def test_the_folders_chat_works_in_the_folder_and_its_changes_wait_for_review(hub, folder):
@@ -349,11 +352,17 @@ def test_a_chat_shows_and_serves_only_the_files_listed_under_its_replies(hub, tm
 # ------------------------------------------------------------------ settings and the web page
 def test_code_settings_have_defaults_limits_and_a_page():
     from agent_hub import settings as s, settings_layout as layout
-    assert s.DEFAULTS['code_remote'] is False and s.DEFAULTS['code_tab_size'] == 4 and s.DEFAULTS['code_wrap'] is True
+    assert s.DEFAULTS['code_remote'] is True and s.DEFAULTS['code_tab_size'] == 4 and s.DEFAULTS['code_wrap'] is True
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         out = s.save(Path(d), {'code_tab_size': 99, 'code_font_size': 2})
         assert out['code_tab_size'] == 8 and out['code_font_size'] == 9
+        # 0.13.2: an install that saved the old default (off) is turned on once; turned off later, it stays off
+        import json
+        (Path(d) / 'settings.json').write_text(json.dumps({'code_remote': False}))
+        assert s.load(Path(d))['code_remote'] is True
+        out = s.save(Path(d), dict(s.load(Path(d)), code_remote=False))
+        assert out['code_remote'] is False and s.load(Path(d))['code_remote'] is False
     assert layout.page('code')['title'] == 'Code'
     assert all(layout.SETTINGS[k][0] == 'code' for k in ('code_tab_size', 'code_wrap', 'code_remote', 'code_python'))
 
@@ -472,6 +481,75 @@ def test_a_file_the_agent_made_is_readable_in_the_chat(hub):
         page.wait_for_selector('.preview-pane .doc-preview h1 >> text=Plan')                     # and beside the chat
         page.click('.preview-pane button[aria-label="Close the preview"]')
         assert page.locator('.preview-pane').is_hidden()
+        assert not errors, errors
+    finally:
+        browser.close()
+        pw.stop()
+
+
+# ------------------------------------------------------------------ 0.13.2: continue from another device
+def test_the_server_command_turns_the_code_page_on_and_off(tmp_path, monkeypatch, capsys):
+    """With Mona on a server every browser is a paired device: `agent-hub code allow|deny` decides there."""
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
+    monkeypatch.setenv('AGENT_HUB_DATA', str(tmp_path / 'data'))
+    from agent_hub.engine import runner
+    from agent_hub.app import main
+    monkeypatch.setattr(runner, 'data_root', lambda: tmp_path / 'data')       # the folder of the running engine
+    handle = runner.start(tmp_path / 'data', detect=False, ticker=False)
+    try:
+        assert main(['code', 'deny']) == 0
+        assert handle.engine.conf['code_remote'] is False
+        assert 'not allowed' in capsys.readouterr().out
+        assert main(['code', 'allow']) == 0
+        assert handle.engine.conf['code_remote'] is True
+        assert main(['code', 'status', '--python', '/usr/bin/python3']) == 0
+        out = capsys.readouterr().out
+        assert 'allowed' in out and '/usr/bin/python3' in out and handle.engine.conf['code_python'] == '/usr/bin/python3'
+    finally:
+        handle.stop()
+
+
+def test_unsaved_edits_follow_you_to_another_device(hub, folder):
+    handle, api = hub
+    phone = _pair(handle, api)
+    api.post('/api/v1/code/open', {'path': str(folder)})
+    r = api.get('/api/v1/code/file' + _q(folder, path='main.py'))
+    api.call('PUT', '/api/v1/code/draft', {'folder': str(folder), 'path': 'main.py', 'content': 'print("half done")\n',
+                                           'base_mtime': r['mtime']})
+    drafts = phone.get('/api/v1/code/drafts' + _q(folder))['drafts']        # at home, on the phone
+    assert drafts['main.py']['content'] == 'print("half done")\n'
+    assert (folder / 'main.py').read_text() == 'print("hi")\nx = 1\n'       # the file itself is untouched
+    phone.call('PUT', '/api/v1/code/file', {'folder': str(folder), 'path': 'main.py', 'content': 'print("done")\n',
+                                            'base_mtime': r['mtime']})
+    assert api.get('/api/v1/code/drafts' + _q(folder))['drafts'] == {}      # saved: the draft is gone
+    api.call('PUT', '/api/v1/code/draft', {'folder': str(folder), 'path': '../outside.py', 'content': 'x'}, expect=403)
+
+
+def test_another_device_sees_the_last_run_and_the_draft(hub, folder):
+    from test_web_ui import _browser
+    handle, api = hub
+    api.post('/api/v1/code/open', {'path': str(folder)})
+    job = api.post('/api/v1/code/run', {'folder': str(folder), 'path': 'main.py'})      # run "at work"
+    api.wait(lambda: api.get(f"/api/v1/code/jobs/{job['id']}")['state'] == 'exited', timeout=20)
+    r = api.get('/api/v1/code/file' + _q(folder, path='main.py'))
+    api.call('PUT', '/api/v1/code/draft', {'folder': str(folder), 'path': 'main.py',
+                                           'content': 'print("hi")\nx = 2  # not saved yet\n', 'base_mtime': r['mtime']})
+    phone = _pair(handle, api)
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1200, 'height': 800})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{phone.token}');"
+                            f"localStorage.setItem('mona-code-folder', {str(folder)!r})")
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(handle.url + '/#/code')                                    # "at home"
+        page.wait_for_selector('.out-line.s-ok', timeout=30000)
+        assert 'hi' in page.inner_text('.console') and 'Ran python main.py' in page.inner_text('.console')
+        page.wait_for_selector('.code-tab .dirty-dot', timeout=30000)
+        page.click('.code-tab:has-text("main.py")')
+        page.wait_for_selector('.code-bar :text("Unsaved changes from your other device")')
+        assert 'not saved yet' in page.eval_on_selector('.ed-ta', 'e => e.value')
         assert not errors, errors
     finally:
         browser.close()

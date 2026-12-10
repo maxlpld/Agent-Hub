@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.2 — Continue your code from any of your devices
+
+- **The Code page works from your paired devices by default** (your phone, your laptop, the browser of a server):
+  start at work, continue at home on the same folders, files and Mona chat. Settings › Code › *Use from paired
+  devices* is now on, also for installs that saved the old default once. Any device can turn it off; only the
+  engine computer turns it on again (on a server: `agent-hub code allow`).
+- **`agent-hub code allow | deny | status`** on the engine's computer (over SSH on a server; in Docker:
+  `docker compose exec agent-hub agent-hub code allow`), with `--python` for the interpreter of new virtual
+  environments. With Mona on a server every browser is a paired device, so this is where it is decided.
+- **Unsaved edits follow you.** What you type is kept on the engine as a draft (until you save, or close the tab
+  without saving); opening the folder on another device restores it, marked *Unsaved changes from your other
+  device* with Save and Discard (and a warning when the file changed on disk meanwhile).
+- **The last run, from any device.** Opening the folder shows the last program run there with its output; when it is
+  still running, its output keeps coming in and it can be given input or stopped.
+
 ## 0.13.1 — Settings pages appear at once
 
 - Every section of a settings page starts at the same time. Before, a section waited for the one above it, so on a

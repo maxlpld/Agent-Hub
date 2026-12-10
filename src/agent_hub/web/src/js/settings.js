@@ -761,9 +761,18 @@ export class SettingsView {
       if (v && !await confirmDialog('Let paired devices use the Code page?', 'A phone or browser paired with this engine could then open folders, ' +
         'change files and run programs on this computer.', 'Allow', 'danger solid')) { this.render(); return; }
       await this.save({ code_remote: v });
-    }, local ? 'Off: the Code page only works on the engine computer itself.' : 'Can only be changed on the engine computer.');
-    if (!local) t.querySelectorAll('input').forEach((i) => { i.disabled = true; });
-    p.append(h('div', { class: 'section' }, t));
+    }, local ? 'On by default: your paired phone, laptop and browsers continue the same folders, files and Mona chat. Off: only on this computer.'
+      : c.code_remote ? 'On: you can continue your code from this device. Turning it off here works; turning it on again only on the engine computer.'
+        : 'Off. Turning it on is only possible on the engine computer.');
+    if (!local && !c.code_remote) t.querySelectorAll('input').forEach((i) => { i.disabled = true; });   // 0.13.2: off from anywhere
+    // 0.13.2: with Mona on a server every browser is a paired device: the server's command line decides
+    const server = h('div', { class: 'small-text muted', style: { marginTop: '8px' } },
+      'Mona on a server, or not at the engine computer? Run this once on it (over SSH; in Docker: ',
+      h('code', {}, 'docker compose exec agent-hub agent-hub code allow'), '):',
+      h('pre', { class: 'code-line' }, 'agent-hub code allow'),
+      'Then every paired device (your PC, laptop, iPhone) continues the same folders, files and Mona chat. ',
+      h('code', {}, 'agent-hub code deny'), ' turns it off again.');
+    p.append(h('div', { class: 'section' }, t, c.code_remote ? null : server));
   }
 
   // ------------------------------------------------------------ 0.12: commands

@@ -56,7 +56,8 @@ class CodeService:
     def check(self, device):
         if not self.allowed(device):
             raise PermissionError('The Code page works on the engine computer. To use it from this device, turn on '
-                                  'Settings › Code › Use from paired devices on the engine computer.')
+                                  'Settings › Code › Use from paired devices on the engine computer, or on a '
+                                  'server run: agent-hub code allow')
 
     # ------------------------------------------------------------ folders
     def project_folders(self) -> list[dict]:
@@ -157,21 +158,54 @@ class CodeService:
         parent = str(p.parent) if p.parent != p else ''
         return {'path': str(p), 'parent': parent, 'folders': items[:2000]}
 
+    # ------------------------------------------------------------ drafts: unsaved edits, kept on the engine (0.13.2)
+    # so that a file you were editing at work opens with your unsaved changes on your laptop or phone at home
+    def _drafts_file(self, folder: str) -> Path:
+        import hashlib
+        return self.dir / 'drafts' / (hashlib.sha1(folder.encode('utf8')).hexdigest()[:16] + '.json')
+
+    def drafts(self, folder: str) -> dict:
+        try:
+            data = json.loads(self._drafts_file(folder).read_text(encoding='utf8'))
+        except (OSError, ValueError):
+            return {}
+        return {k: v for k, v in data.items() if isinstance(v, dict) and (Path(folder) / k).is_file()}
+
+    def keep_draft(self, folder: str, rel: str, content: str, base_mtime=None):
+        rel = cfiles.rel_of(folder, cfiles.inside(folder, rel))
+        if len(content) > cfiles.MAX_EDIT:
+            raise ValueError('this file is too large to keep as a draft')
+        with self._lock:
+            data = self.drafts(folder)
+            data[rel] = {'content': content, 'base_mtime': base_mtime, 'at': round(time.time(), 3)}
+            from ..agents.security import atomic_json
+            atomic_json(self._drafts_file(folder), data)
+
+    def drop_draft(self, folder: str, rel: str):
+        with self._lock:
+            data = self.drafts(folder)
+            if data.pop(rel, None) is not None:
+                from ..agents.security import atomic_json
+                atomic_json(self._drafts_file(folder), data)
+
     # ------------------------------------------------------------ files (the review follows your own saves)
     def save(self, folder: str, rel: str, content: str, base_mtime=None, force=False) -> dict:
         meta = cfiles.write(folder, rel, content, base_mtime, force)
+        self.drop_draft(folder, meta['path'])                    # saved: the draft has done its job
         self.review.saved_by_user(folder, meta['path'], content)
         self.engine.events.publish('code.changed', folder=folder, paths=[meta['path']], by='you')
         return meta
 
     def rename(self, folder: str, rel: str, new_rel: str) -> dict:
         out = cfiles.rename(folder, rel, new_rel)
+        self.drop_draft(folder, rel)
         self.review.forget_path(folder, rel, out['path'])
         self.engine.events.publish('code.changed', folder=folder, paths=[rel, out['path']], by='you')
         return out
 
     def delete(self, folder: str, rel: str) -> dict:
         out = cfiles.delete(folder, rel)
+        self.drop_draft(folder, rel)
         self.review.forget_path(folder, rel)
         self.engine.events.publish('code.changed', folder=folder, paths=[rel], by='you')
         return out

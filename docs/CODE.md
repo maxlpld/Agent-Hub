@@ -74,11 +74,26 @@ What counts as "changed" is the difference from the folder as you last approved 
 folder that is how it was then; what you save yourself, rename or delete from the page is approved by doing it.
 Changes made by another program while the page is open also show here.
 
-## On other devices
+## On your other devices: start at work, continue at home
 
-The Code page runs programs on the engine computer, so it works there only. To use it from a paired phone or
-browser, turn on Settings › Code › *Use from paired devices* on the engine computer; a paired device can neither
-turn it on nor change the Python interpreter.
+The Code page shows the files of the computer where Mona's engine runs, and runs programs there. Every device paired
+with that engine — your PC at work, your laptop at home, your iPhone — opens the same folders, the same files, the
+same Mona chat and the same changes waiting for review (Settings › Code › *Use from paired devices*, on by default).
+
+- **Unsaved edits follow you**: what you type is kept on the engine as a draft until you save; another device opens
+  the file with it, marked *Unsaved changes from your other device* (Save or Discard).
+- **The last run follows you**: opening the folder shows the last program run there with its output; still running,
+  its output keeps coming in, and you can give it input or stop it.
+- **Mona on your PC**: the PC must stay on (and Mona running), and your devices must reach it (Settings › Devices).
+- **Mona on a server**: nothing else to do; it is always on. The folders are on the server (in Docker, inside
+  `/home/agenthub`, which is kept across updates) — for example a git repository cloned there.
+
+Turning it off: Settings › Code on any device. Turning it on again is only possible on the engine computer: Settings ›
+Code there, or on a server `agent-hub code allow` (Docker: `docker compose exec agent-hub agent-hub code allow`;
+`agent-hub code deny` and `agent-hub code status` too).
+
+On a phone the file list and Mona open as panels; there is no Tab key or F5, so use the Run button (the automatic
+indentation still works).
 
 ## Files from the agents in every chat
 

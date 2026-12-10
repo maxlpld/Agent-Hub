@@ -98,6 +98,13 @@ PC: in the Mona app or SPM Studio, Settings › Mode & server: choose My server,
 
 iPhone: with the Tailscale app connected, scan the QR code (or open the address and type the code), then Share › Add to Home Screen. Open it from the home screen and turn on Settings › Notifications.
 
+The Code page (edit and run your code on the server, with Mona) works from every paired device by default: start at work, continue at home. Keep your projects under the server user's home folder (in Docker: /home/agenthub). To turn it off or on again:
+
+```sh
+sudo -iu agenthub agent-hub code deny     # or: code allow, code status
+# Docker: docker compose exec agent-hub agent-hub code allow
+```
+
 ### 7. Updating
 
 ```sh
@@ -194,6 +201,13 @@ sudo -iu agenthub agent-hub pair --qr
 ```
 
 PC: Settings › Mode & server › My server, then Connect. iPhone: scan the code with the Tailscale app connected, then Share › Add to Home Screen, and turn on notifications.
+
+The Code page (edit and run your code on the server, with Mona) works from every paired device by default: start at work, continue at home. Keep your projects under the server user's home folder (in Docker: /home/agenthub). To turn it off or on again:
+
+```sh
+sudo -iu agenthub agent-hub code deny     # or: code allow, code status
+# Docker: docker compose exec agent-hub agent-hub code allow
+```
 
 ### 7. Updating
 

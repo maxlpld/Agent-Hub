@@ -188,10 +188,12 @@ SETTINGS = {
     'code_font_size': ('code', 'Editor', 'Font size', 'The editor and console text size.'),
     'code_format_on_save': ('code', 'Editor', 'Format on save', 'Python with ruff or black when installed; '
                             'other files get tidy indentation and no trailing spaces.'),
+    'code_remote_0132': ('code', 'Access', 'Paired devices turned on', 'Set once when 0.13.2 turned on the Code page '
+                         'for paired devices (the new default); your later choice is kept.'),
     'code_python': ('code', 'Python', 'Python interpreter', 'Used to create a .venv and to run code in a folder '
                     'without one. Empty: found automatically.'),
-    'code_remote': ('code', 'Access', 'Use from paired devices', 'Phones and browsers paired with this engine may '
-                    'open folders, edit files and run programs here. Off: only on the engine computer.'),
+    'code_remote': ('code', 'Access', 'Use from paired devices', 'Your paired phones, laptops and browsers may '
+                    'open folders, edit files and run programs here (on by default).'),
     # ---- Agents
     'worktrees': ('agents', 'Advanced', 'Worktree per chat',
                   'A chat working in a repository gets its own branch and folder, merged after CI.'),
