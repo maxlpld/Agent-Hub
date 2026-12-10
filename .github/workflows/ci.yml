@@ -34,3 +34,12 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest -q -rfEs
+  printing-in-docker:
+    # 0.14: the Docker image's Daily Paper parts (PDF with WeasyPrint, printing through CUPS's socket), in the image's
+    # own base, without and with CUPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: PDF and printing in the image's base
+        run: docker run --rm -v "$PWD:/src:ro" node:22-bookworm-slim bash /src/tools/check_printing_image.sh

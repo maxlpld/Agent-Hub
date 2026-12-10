@@ -163,6 +163,11 @@ class NewspaperRoutes:
         r('GET', base + '/printers', lambda q: self._np_printers())
         r('POST', base + '/printers/test', self.np_test_page)
         r('POST', base + '/print-device', self.np_print_device)
+        # 0.14: Settings › Daily Paper › Printing: what works, what is missing, and the buttons to try it
+        r('GET', base + '/printing/check', lambda q: self._np_check())
+        r('POST', base + '/printing/repair', self.np_repair)
+        r('GET', base + '/printing/test-pdf', self.np_test_pdf)
+        r('POST', base + '/printing/print-latest', lambda q: self.paper.print_latest(str(q.get('where') or '')))
         r('GET', base + '/settings', lambda q: self.paper.public_settings())
         r('PUT', base + '/settings', self.np_put_settings)
         r('POST', base + '/library/signin', self.np_library_signin)
@@ -264,6 +269,48 @@ class NewspaperRoutes:
     def np_test_page(self, q):
         from ..newspaper import printing
         return printing.test_page(self.paper.conf)
+
+    def _np_check(self):
+        from ..newspaper import printing
+        out = printing.check(self.paper.conf)
+        state = self.paper.store.state()
+        out['last_ok'] = state.get('last_print_ok') or ({k: v for k, v in (state.get('last_print') or {}).items()}
+                                                        if (state.get('last_print') or {}).get('ok') else None)
+        out['last_error'] = state.get('last_print_error')
+        out['devices'] = self.paper.devices.online()
+        out['system_fix'] = self._np_system_fix(out)
+        return out
+
+    def _np_system_fix(self, found: dict) -> str:
+        """What only an administrator can do (system packages), for where Mona runs."""
+        from ..newspaper import printing
+        needs_libs = bool(found.get('weasyprint_error')) and 'system libraries' in found.get('weasyprint_error', '')
+        needs_cups = not found.get('cups_client') or not found.get('cups_server')
+        if not (needs_libs or needs_cups):
+            return ''
+        if found.get('deployment') == 'container':
+            return printing.DOCKER_FIX + (' Then install CUPS on the server if it is not there: sudo apt install cups.'
+                                          if needs_cups else '')
+        if found.get('platform', '').startswith('linux'):
+            pkgs = (['cups', 'cups-client'] if needs_cups else []) + \
+                (['libpango-1.0-0', 'libpangoft2-1.0-0', 'libharfbuzz-subset0', 'fonts-dejavu-core'] if needs_libs else [])
+            return 'On this computer: sudo apt install ' + ' '.join(pkgs)
+        if found.get('platform') == 'darwin' and needs_libs:
+            return 'On this Mac: brew install pango (WeasyPrint uses it).'
+        return ''
+
+    def np_repair(self, q):
+        """Installs the missing Python parts (WeasyPrint, PyMuPDF, pypdf) into Mona's own extras folder."""
+        from .. import extras
+        res = extras.install('newspaper')
+        return dict(res, check=self._np_check())
+
+    def np_test_pdf(self, q):
+        from ..newspaper import render
+        try:
+            return 200, render.test_pdf(self.paper.conf.get('paper', 'A4')), 'application/pdf'
+        except Exception as exc:
+            raise ValueError(str(exc) if 'renderer' in str(exc).lower() else 'The PDF could not be made: ' + str(exc))
 
     def np_print_device(self, q):
         """A paired desktop app says it is online and can print (heartbeat, every minute)."""

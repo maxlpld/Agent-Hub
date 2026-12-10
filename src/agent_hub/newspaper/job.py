@@ -721,25 +721,49 @@ class Newspaper:
         return path
 
     def print_edition(self, eid: str, where: str = '') -> dict:
+        """Prints an edition (engine or a paired desktop). Never raises: a failure is a clear message, kept for
+        Settings › Daily Paper › Printing (0.14), and the edition itself stays ready and published."""
         conf = self.conf
-        path = self.print_pdf(eid)
         where = where or conf['print_where']
+        try:
+            path = self.print_pdf(eid)
+        except Exception as exc:
+            msg = printing.explain(exc) if 'renderer' not in str(exc).lower() else str(exc)
+            msg = 'The PDF could not be made: ' + msg if not msg.startswith('No PDF') else msg
+            self._printed(eid, False, where, msg)
+            return {'ok': False, 'where': where, 'error': msg, 'reason': msg}
         if where == 'engine':
             res = printing.print_file(path, conf)
-            self._printed(eid, res.get('ok'), 'engine')
+            self._printed(eid, res.get('ok'), 'engine', res.get('error', ''))
             return dict(res, where='engine')
         online = self.devices.online()
         if not online:
-            return {'ok': False, 'where': 'device', 'reason': 'No paired desktop that can print is online.'}
+            msg = 'No paired desktop that can print is online.'
+            self._printed(eid, False, 'device', msg)
+            return {'ok': False, 'where': 'device', 'reason': msg, 'error': msg}
         self.hooks.publish('newspaper.print', edition=eid, devices=[d['id'] for d in online],
                            printer=conf.get('printer', ''), copies=conf.get('copies', 1),
-                           duplex=conf.get('duplex', True), paper=conf.get('paper', 'A4'))
+                           duplex=conf.get('duplex', True), paper=conf.get('paper', 'A4'),
+                           color=conf.get('print_color', True))
         self._printed(eid, True, 'device')
         return {'ok': True, 'where': 'device', 'devices': [d['name'] or d['id'] for d in online]}
 
-    def _printed(self, eid: str, ok: bool, where: str):
-        self.store.update_state(last_print_day=eid[:10] if ok else self.store.state().get('last_print_day', ''),
-                                last_print={'edition': eid, 'ok': bool(ok), 'where': where, 'ts': time.time()})
+    def print_latest(self, where: str = '') -> dict:
+        ready = [e for e in self.store.editions() if e.get('status') == 'ready']
+        if not ready:
+            return {'ok': False, 'error': 'There is no edition yet: make one first (Daily Paper › Make an edition now).'}
+        return self.print_edition(ready[0]['id'], where)
+
+    def _printed(self, eid: str, ok: bool, where: str, error: str = ''):
+        now = time.time()
+        state = self.store.state()
+        fields = {'last_print_day': eid[:10] if ok else state.get('last_print_day', ''),
+                  'last_print': {'edition': eid, 'ok': bool(ok), 'where': where, 'ts': now, 'error': error}}
+        if ok:
+            fields['last_print_ok'] = {'edition': eid, 'where': where, 'ts': now}
+        else:
+            fields['last_print_error'] = {'edition': eid, 'where': where, 'ts': now, 'error': error}
+        self.store.update_state(**fields)
 
     def _print_tick(self, now: dt.datetime):
         conf = self.conf
@@ -758,7 +782,14 @@ class Newspaper:
             if conf['print_offline'] == 'skip':
                 self.store.update_state(print_skipped=today)
             return                                         # 'later': try again when a device comes online today
-        self.print_edition(ready[0]['id'])
+        try:                                               # 0.14: printing never stops the paper
+            res = self.print_edition(ready[0]['id'])
+        except Exception as exc:
+            res = {'ok': False, 'error': printing.explain(exc)}
+            self._printed(ready[0]['id'], False, conf['print_where'], res['error'])
+        if not res.get('ok'):
+            self.store.update_state(print_skipped=today)   # one try a day: the error is shown in the settings
+            self.hooks.publish('newspaper.print_failed', edition=ready[0]['id'], error=res.get('error', ''))
 
 
 def render_markdown(a: dict) -> str:

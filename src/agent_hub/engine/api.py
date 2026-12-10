@@ -101,6 +101,9 @@ class Api(NewspaperRoutes, CodeRoutes):
         r('GET', '/api/v1/updates/progress', self.updates_progress)    # 0.9.1: any paired device; runs on the engine
         r('POST', '/api/v1/engine/handoff', self.engine_handoff, local=True)
         r('PUT', '/api/v1/settings', self.put_settings)
+        # 0.14: share the settings (no personal data, no secrets, no permissions)
+        r('GET', '/api/v1/settings/export', self.export_settings)
+        r('POST', '/api/v1/settings/import', self.import_settings)
         r('GET', '/api/v1/pi/router', self.pi_router)                  # 0.12: Pi's router: check and proposal
         # ---- 0.12: research sources (Zotero, Consensus) and chat commands
         r('GET', '/api/v1/research', self.research_status)
@@ -944,6 +947,29 @@ class Api(NewspaperRoutes, CodeRoutes):
         return dict(result, updated=usage_refresh.human_age(result.get('observed')))
 
     SECRET_KEYS = re.compile(r'(?i)(key|token|secret|password)')
+
+    def export_settings(self, q):
+        from .. import settings_share, __version__
+        data = settings_share.export(self.call(lambda: dict(self.engine.conf)), dict(self.paper.conf),
+                                     interests=q.q('interests') == '1', version=__version__)
+        return 200, json.dumps(data, indent=2, ensure_ascii=False).encode('utf8'), 'application/json; charset=utf-8'
+
+    def import_settings(self, q):
+        """``{data, apply}``: without ``apply``, what would change; with it, the settings are saved."""
+        from .. import settings_share
+        main, paper = settings_share.read((q.body or {}).get('data'))
+        conf = self.call(lambda: dict(self.engine.conf))
+        paper_conf = dict(self.paper.conf)
+        out = {'settings': settings_share.changes(conf, main), 'newspaper': settings_share.changes(paper_conf, paper)}
+        out['labels'] = settings_share.labels(out['settings'] + out['newspaper'])
+        if not (q.body or {}).get('apply'):
+            return dict(out, applied=False)
+        if out['settings']:
+            self.call(lambda: self.engine.save_settings(dict(self.engine.conf, **main)))      # tells every page
+        if out['newspaper']:
+            self.paper.save_settings(paper)
+            self.engine.events.publish('newspaper.settings')
+        return dict(out, applied=True)
 
     def put_settings(self, q):
         body = {k: v for k, v in (q.body or {}).items() if not self.SECRET_KEYS.search(k) or k in (

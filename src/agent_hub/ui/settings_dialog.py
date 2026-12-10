@@ -416,10 +416,13 @@ class SettingsDialog(SectionsMixin, QDialog):
         v = QVBoxLayout(page)
         v.setContentsMargins(0, 0, 0, 0)
         self.theme = QComboBox()
-        self.theme.addItem('Light', 'light')
-        self.theme.addItem('Dark', 'dark')
+        self.theme.addItem('Mona (automatic)', 'auto')      # 0.14: Mona by day, Mona Night by night
+        self.theme.addItem('Mona', 'mona')
+        self.theme.addItem('Mona Night', 'mona-night')
+        self.theme.addItem('Classic light', 'light')
+        self.theme.addItem('Classic dark', 'dark')
         cur = self.conf['standalone_theme']
-        if cur not in ('light', 'dark'):
+        if cur not in ('auto', 'mona', 'mona-night', 'light', 'dark'):
             self.theme.addItem(Path(cur).name, cur)
         self.theme.setCurrentIndex(max(0, self.theme.findData(cur)))
         action_row(v, 'Theme', 'Follows the host app\'s theme here; this one is for the Agent Hub window.'
@@ -1149,7 +1152,7 @@ class SettingsDialog(SectionsMixin, QDialog):
             c['open_mode'] = picked(self.open_group, 'panel')
             c['detached_close'] = picked(self.close_group, 'hide')
         c['send_with_enter'] = self.enter.isChecked()
-        c['standalone_theme'] = self.theme.currentData() or 'light'
+        c['standalone_theme'] = self.theme.currentData() or 'auto'
         c['font_scale'] = self.scale.value()
         c['routing_profile'] = self.profile.currentData() or 'balanced'
         c['default_backend'] = self.default_backend.currentData() or 'auto'

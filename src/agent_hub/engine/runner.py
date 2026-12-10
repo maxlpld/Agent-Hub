@@ -62,6 +62,8 @@ def data_root() -> Path:
 
 def start(root: Path | None = None, host: str = '127.0.0.1', port: int = 0, ticker: bool = True,
           detect: bool = True, vault: bool = False) -> Handle:
+    from ..extras import activate
+    activate()                                           # 0.14: parts Mona added itself (Daily Paper PDF …)
     from .core import Engine
     from .lock import DataLock
     from .server import Server

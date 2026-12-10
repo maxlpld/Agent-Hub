@@ -85,8 +85,8 @@ SETTINGS = {
                     'limit is used; or rings.'),
     'interface': ('general', 'Interface', 'Interface', 'Native window or web pages; applies the next time Mona '
                                                        'starts.'),
-    'standalone_theme': ('general', 'Interface', 'Theme', 'Light, dark or a theme file. Inside a host app, its theme '
-                                                          'is used.'),
+    'standalone_theme': ('general', 'Interface', 'Theme', 'Mona (automatic), Mona, Mona Night, light, dark or a '
+                                                          'theme file. Inside a host app, its theme is used.'),
     'font_scale': ('general', 'Interface', 'Text size', 'Size of all text in Mona, in percent.'),
     'send_with_enter': ('general', 'Interface', 'Enter sends', 'Shift+Enter adds a line. When off, Ctrl+Enter sends.'),
     'layout': ('general', 'Interface', 'Chat layout', 'One chat, columns or a grid. Also on the toolbar.', 'toolbar'),

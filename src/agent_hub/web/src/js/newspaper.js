@@ -282,7 +282,9 @@ export function startPrintAgent() {
       if (!(e.devices || []).includes(me.id)) return;
       const r = await api.request('GET', `/api/v1/newspaper/editions/${encodeURIComponent(e.edition)}/pdf`, undefined, { raw: true });
       const data = await toBase64(await r.blob());
-      await call('printFile', data, JSON.stringify({ printer: e.printer, copies: e.copies, duplex: e.duplex, paper: e.paper }));
+      const ok = await call('printFile', data, JSON.stringify({ printer: e.printer, copies: e.copies, duplex: e.duplex, paper: e.paper,
+        print_color: e.color !== false }));
+      if (ok === false) toast('The Daily Paper could not be printed here: check the printer in Settings › Daily Paper › Printing.', 'error');
     } catch (err) { toast('The Daily Paper could not be printed here: ' + err.message, 'error'); }
   });
 }

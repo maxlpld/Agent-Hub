@@ -304,6 +304,9 @@ export const THEMES = [
  }
 ];
 
+let systemDarkFromApp = null;
+export function useAppSystemDark(fn) { systemDarkFromApp = fn; }
+
 export function findTheme(id) { return THEMES.find((t) => t.id === id) || null; }
 
 const CACHE = 'mona-theme';
@@ -320,7 +323,9 @@ export function resolveTheme(choice) {
   if (choice && findTheme(choice)) return findTheme(choice);
   let forced = '';
   try { forced = localStorage.getItem('agent-hub-theme') || ''; } catch {}
-  const dark = forced ? forced === 'dark' : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const app = systemDarkFromApp ? systemDarkFromApp() : null;    // 0.14: the desktop app knows the system's mode
+  const dark = forced ? forced === 'dark'
+    : typeof app === 'boolean' ? app : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   return findTheme(dark ? 'mona-night' : 'mona');
 }
 
@@ -372,6 +377,8 @@ export function applyTheme(choice, inHost = false) {
 }
 
 // At start, before the settings arrive: the last choice made on this device (no flash of other colours).
+export function reapplyTheme(inHost = false) { applyTheme(current || '', inHost); }
+
 export function applyCachedTheme(inHost = false) {
   const c = cached();
   applyTheme(c === null ? '' : c, inHost);

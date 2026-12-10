@@ -5,7 +5,7 @@
 // Older page addresses still open the right page.
 import { api, Client } from './api.js';
 import { h, icon, button, clear, toast, dialog, confirmDialog, toggle, select, field, put, markdown } from './ui.js';
-import { bridge, call } from './bridge.js';
+import { bridge, call, hostTheme } from './bridge.js';
 import { THEMES, findTheme, applyTheme, themeChoice } from './themes.js';
 import { subscribePush, unsubscribePush, pushState } from './push.js';
 import { guideView, diagram } from './guide.js';
@@ -26,7 +26,7 @@ const SERVER_SUMMARY = ['Your server runs the agents, so they keep working when 
 // each page: [section title ('' = none), builder]
 const SECTIONS = {
   general: [['Interface', 'page_general'], ['Start', 'sec_start'], ['Files', 'sec_files'], ['Notifications', 'page_notifications'],
-    ['Back up and move', 'sec_backup'], ['Share a profile', 'page_profile']],
+    ['Back up and move', 'sec_backup'], ['Export and import settings', 'sec_share'], ['Share a profile', 'page_profile']],
   accounts: [['Cloud subscriptions', 'sec_subscriptions'], ['API keys and local models', 'page_models']],
   agents: [['', 'sec_agents'], ["Pi's router", 'sec_pi_router'], ['', 'sec_worktrees_advanced']],
   research: [['Zotero', 'sec_zotero'], ['Consensus', 'sec_consensus'], ['Research agents', 'sec_research_agents']],
@@ -164,14 +164,57 @@ export class SettingsView {
       h('div', { class: 'section' },
         field('Interface', select([['native', 'Native window'], ['web', 'Web pages (this one)']], c.interface,
           (v) => this.save({ interface: v })), 'Applies the next time Mona starts.'),
-        bridge() ? null : field('Theme', select([['', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], theme, (v) => {
+        hostTheme() ? null : field('Theme', select([['', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], theme, (v) => {
           try { v ? localStorage.setItem('agent-hub-theme', v) : localStorage.removeItem('agent-hub-theme'); } catch {}
           if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+          applyTheme(themeChoice(this.conf, hostTheme()), hostTheme());     // 0.14: Mona / Mona Night follow it
         })),
         toggle('Enter sends', c.send_with_enter !== false, (v) => this.save({ send_with_enter: v }), 'Shift+Enter adds a line. When off, Ctrl+Enter sends.'),
         toggle('Sort new chats', c.auto_sort !== 'off', (v) => this.save({ auto_sort: v ? 'ask' : 'off' }),
           'Suggest a project for a new chat that clearly fits one.'),
         h('div', { class: 'row' }, button('Keyboard shortcuts (F1)', { icon: 'keyboard', onclick: () => import('./keys.js').then((k) => k.shortcutsHelp()) }))));
+  }
+
+  // 0.14: export the settings to a file (no personal data, no secrets, no permissions), import such a file
+  sec_share(p) {
+    const interests = h('input', { type: 'checkbox' });
+    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr-only', onchange: async () => {
+      const f = file.files[0];
+      file.value = '';
+      if (!f) return;
+      let data;
+      try { data = JSON.parse(await f.text()); } catch { toast('This file is not a Mona settings file.', 'error'); return; }
+      try {
+        const preview = await api.post('/api/v1/settings/import', { data });
+        const label = (k) => (preview.labels || {})[k] || k.replace(/_/g, ' ');
+        const names = [...preview.settings.map(label), ...preview.newspaper.map((k) => 'Daily Paper › ' + label(k))];
+        if (!names.length) { toast('These settings are the same as yours: nothing to change.'); return; }
+        const ok = await confirmDialog(`Import ${names.length} setting${names.length > 1 ? 's' : ''}?`,
+          'They replace yours: ' + names.slice(0, 18).join(', ') + (names.length > 18 ? ` and ${names.length - 18} more` : '') +
+          '. Your accounts, folders, permissions and secrets are never changed by a file.', 'Import');
+        if (!ok) return;
+        await api.post('/api/v1/settings/import', { data, apply: true });
+        this.state.settings = await api.get('/api/v1/settings');
+        this._np = null;
+        toast('Settings imported');
+        this.render();
+      } catch (e) { toast(e.message, 'error'); }
+    } });
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'small-text muted' }, 'A file with your settings, to give to someone or to use on another installation. It never ' +
+        'contains your names, addresses, accounts, folders, server, printer or secrets, nor what agents may do without asking.'),
+      h('label', { class: 'check-row small-text' }, interests, ' Include my Daily Paper interests (keywords, authors, journals, feeds)'),
+      h('div', { class: 'row' },
+        button('Export settings', { icon: 'download', onclick: async () => {
+          try {
+            const r = await api.request('GET', '/api/v1/settings/export' + (interests.checked ? '?interests=1' : ''), undefined, { raw: true });
+            const url = URL.createObjectURL(await r.blob());
+            const a = h('a', { href: url, download: `mona-settings-${new Date().toISOString().slice(0, 10)}.json` });
+            document.body.append(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          } catch (e) { toast(e.message, 'error'); }
+        } }),
+        button('Import settings…', { icon: 'upload', onclick: () => file.click() }), file)));
   }
 
   // 0.10: Personalisation — the theme (kept in the settings: the same on every device, still chosen after a restart)
@@ -187,21 +230,21 @@ export class SettingsView {
       return h('button', { class: 'theme-card' + (id === chosen ? ' active' : ''), type: 'button', 'aria-pressed': String(id === chosen),
         onclick: async () => {
           // inside a host app, picking a theme here means: use it instead of the host's theme
-          await this.save(bridge() ? { theme_name: id, host_theme: 'own' } : { theme_name: id });
-          applyTheme(id, !!bridge()); this.render();
+          await this.save(hostTheme() ? { theme_name: id, host_theme: 'own' } : { theme_name: id });
+          applyTheme(id, hostTheme()); this.render();
         } },
       swatch, h('strong', {}, name), h('small', {}, note));
     };
     const mona = findTheme('mona');
     const hostName = (this.host && this.host.label) || 'the host app';
-    if (bridge()) p.append(h('div', { class: 'section' }, toggle(`Follow ${hostName}'s theme`, (this.conf.host_theme || 'follow') === 'follow',
+    if (hostTheme()) p.append(h('div', { class: 'section' }, toggle(`Follow ${hostName}'s theme`, (this.conf.host_theme || 'follow') === 'follow',
       async (v) => { const s = await this.save({ host_theme: v ? 'follow' : 'own' }); applyTheme(themeChoice(s, true), true); this.render(); },
       `Mona takes ${hostName}'s colours and changes with them. Off: the theme picked below.`)));
     p.append(h('div', { class: 'theme-grid' },
       card('', 'Mona (automatic)', 'Mona by day, Mona Night by night, like the system.', mona.vars),
       THEMES.map((t) => card(t.id, t.name, t.note, t.vars)),
       card('classic', 'Classic', 'The warm look from before Mona.', null)),
-    bridge() ? h('p', { class: 'muted small-text' }, `Inside ${(this.host && this.host.label) || 'a host app'}, "Mona (automatic)" uses its colours.`) : null);
+    hostTheme() ? h('p', { class: 'muted small-text' }, `Inside ${(this.host && this.host.label) || 'a host app'}, "Mona (automatic)" uses its colours.`) : null);
   }
 
   sec_usage_icons(p) {
@@ -1101,28 +1144,87 @@ export class SettingsView {
         catch (e) { toast(e.message, 'error'); } } }))));
   }
 
+  // 0.14: printing that says what works and what is missing, with the buttons to try and to repair it
   async np_printing(p) {
-    const c = await this.npConf();
-    let pr = { printers: [], error: '', renderer: '' };
-    try { pr = await api.get('/api/v1/newspaper/printers'); } catch {}
-    const what = c.print_enabled ? `Every day at ${c.print_time}, the day's edition (at most ${c.max_pages} page(s), ${c.paper}, ${c.duplex ? 'two-sided' : 'one-sided'}, ` +
-      `${c.copies} cop${c.copies === 1 ? 'y' : 'ies'}) is printed ${c.print_where === 'device' ? 'on a paired desktop at home' : 'on ' + (c.printer || 'the default printer')}.` : 'Nothing is printed automatically.';
-    p.append(h('div', { class: 'section' },
-      h('p', { class: 'small-text' }, what + ' This is a local action you set up here, so it does not ask for approval each day.'),
-      h('p', { class: 'small-text muted' }, pr.renderer ? `PDF renderer: ${pr.renderer === 'weasyprint' ? 'WeasyPrint' : 'headless Chromium'}.` :
-        'No PDF renderer found: install WeasyPrint (pip install "agent-hub[newspaper]") or Playwright with Chromium.'),
-      toggle('Print every day', !!c.print_enabled, (v) => this.npSave({ print_enabled: v })),
-      this.npText('Print time', 'print_time', c, '', 'time'),
-      field('Where it prints', select([['engine', 'On the server (CUPS printer it can reach)'], ['device', 'On a paired desktop at home']], c.print_where, (v) => this.npSave({ print_where: v }))),
-      field('No desktop online', select([['later', 'Print when one comes online later today'], ['skip', 'Skip that day']], c.print_offline, (v) => this.npSave({ print_offline: v }))),
-      field('Printer', select([['', '(default printer)']].concat((pr.printers || []).map((x) => [x, x])).concat(c.printer && !(pr.printers || []).includes(c.printer) ? [[c.printer, c.printer]] : []),
-        c.printer || '', (v) => this.npSave({ printer: v })), pr.error || ''),
-      this.npNumber('Copies', 'copies', c, 1, 10),
-      toggle('Two-sided', c.duplex !== false, (v) => this.npSave({ duplex: v })),
-      field('Paper size', select([['A4', 'A4'], ['Letter', 'Letter']], c.paper, (v) => this.npSave({ paper: v }))),
-      this.npNumber('Page limit', 'max_pages', c, 1, 20, 'Short versions first, then smaller figures, no glossary, fewer articles. Text stays at 10 pt or more.'),
-      h('div', { class: 'row' }, button('Print a test page', { icon: 'newspaper', onclick: async () => {
-        try { const r = await api.post('/api/v1/newspaper/printers/test'); toast(r.ok ? 'Test page sent' : r.output || 'Not printed', r.ok ? '' : 'error'); } catch (e) { toast(e.message, 'error'); } } }))));
+    const box = h('div', {});
+    p.append(box);
+    const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
+    const draw = async (fresh = false) => {
+      const c = await this.npConf(fresh);
+      put(box, h('p', { class: 'muted small-text' }, 'Checking the printing setup…'));
+      let k = { printers: [], status: {}, problems: [] };
+      try { k = await api.get('/api/v1/newspaper/printing/check'); } catch (e) { k.problems = [e.message]; }
+      const status = (name) => ({ ready: 'ready', printing: 'printing', paused: 'paused' }[(k.status || {})[name]] || (k.status || {})[name] || '');
+      const line = (ok, label, value) => h('div', { class: 'check-line' + (ok ? ' ok' : ' bad') }, icon(ok ? 'check' : 'warning'),
+        h('span', { class: 'check-label' }, label), h('span', { class: 'check-value' }, value));
+      const renderer = k.renderer === 'weasyprint' ? `WeasyPrint ${k.weasyprint}` : k.renderer === 'chromium' ? 'headless Chromium (WeasyPrint missing)' : 'none';
+      const target = c.printer || k.default || '';
+      const actions = h('div', { class: 'row wrap' },
+        button('Refresh printers', { icon: 'refresh', kind: 'small', onclick: () => draw(true) }),
+        button('Check again', { icon: 'check', kind: 'small', onclick: () => draw(true) }),
+        (!k.renderer || k.weasyprint_error === 'not installed') ? button('Repair', { icon: 'download', kind: 'small primary', onclick: async (e) => {
+          const b = e.currentTarget; b.disabled = true; b.lastChild.textContent = 'Installing…';
+          try {
+            const r = await api.post('/api/v1/newspaper/printing/repair');
+            toast(r.ok ? (r.installed.length ? 'Installed: ' + r.installed.join(', ') : 'Nothing was missing') : 'Repair failed: ' + r.log.slice(-200), r.ok ? '' : 'error');
+          } catch (err) { toast(err.message, 'error'); }
+          draw(true);
+        } }) : null,
+        button('Print a test page', { icon: 'newspaper', kind: 'small', onclick: async () => {
+          try { const r = await api.post('/api/v1/newspaper/printers/test'); toast(r.ok ? 'Test page sent to ' + (target || 'the default printer') : r.error || r.output || 'Not printed', r.ok ? '' : 'error'); }
+          catch (e) { toast(e.message, 'error'); }
+          draw(true);
+        } }),
+        button('Generate a test PDF', { icon: 'file-pdf', kind: 'small', onclick: async () => {
+          try {
+            const r = await api.request('GET', '/api/v1/newspaper/printing/test-pdf', undefined, { raw: true });
+            const url = URL.createObjectURL(await r.blob());
+            const a = h('a', { href: url, download: 'daily-paper-test.pdf' }); document.body.append(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+          } catch (e) { toast(e.message, 'error'); }
+        } }),
+        button('Print the latest edition now', { icon: 'run', kind: 'small', onclick: async () => {
+          try {
+            const r = await api.post('/api/v1/newspaper/printing/print-latest');
+            toast(r.ok ? (r.where === 'device' ? 'Sent to ' + (r.devices || []).join(', ') : 'Printing on ' + (target || 'the default printer')) : (r.error || r.reason || 'Not printed'), r.ok ? '' : 'error');
+          } catch (e) { toast(e.message, 'error'); }
+          draw(true);
+        } }));
+      const printerOptions = [['', k.default ? `(the system's default: ${k.default})` : '(the system\'s default printer)']]
+        .concat((k.printers || []).map((x) => [x, x + (status(x) ? ` — ${status(x)}` : '')]))
+        .concat(c.printer && !(k.printers || []).includes(c.printer) ? [[c.printer, `${c.printer} — not found`]] : []);
+      const what = c.print_enabled ? `Every day at ${c.print_time}, the day's edition (at most ${c.max_pages} page(s), ${c.paper}, ${c.duplex ? 'two-sided' : 'one-sided'}, ` +
+        `${c.print_color !== false ? 'in colour' : 'in black and white'}, ${c.copies} cop${c.copies === 1 ? 'y' : 'ies'}) is printed ${c.print_where === 'device' ? 'on a paired desktop at home' : 'on ' + (target || 'the default printer')}.` : 'Nothing is printed automatically.';
+      put(box,
+        h('div', { class: 'section print-check' },
+          h('h4', {}, 'Printing check'),
+          line(!!k.renderer, 'PDF', renderer),
+          k.deployment !== 'desktop' || k.platform !== 'win32' ? line(!!k.cups_client, 'Printing software (CUPS)', k.cups_client ? 'installed' : 'missing') : null,
+          k.platform !== 'win32' ? line(!!k.cups_server, 'Printing service', k.cups_server ? 'reachable' : 'not reachable') : null,
+          line((k.printers || []).length > 0, 'Printers found', (k.printers || []).length ? (k.printers || []).join(', ') : 'none'),
+          line(!!target && (!k.selected_state || k.selected_state !== 'paused') && (!c.printer || (k.printers || []).includes(c.printer)), 'Printer used',
+            target ? `${target}${k.selected_state ? ' (' + k.selected_state + ')' : ''}${!c.printer ? ', the system\'s default' : ''}` : 'none chosen'),
+          k.last_ok ? line(true, 'Last printed', `${when(k.last_ok.ts)}${k.last_ok.where === 'device' ? ' on a paired desktop' : ''}`) : null,
+          k.last_error ? line(false, 'Last error', `${when(k.last_error.ts)}: ${k.last_error.error || 'not printed'}`) : null,
+          (k.problems || []).length ? h('ul', { class: 'check-problems small-text' }, (k.problems || []).map((x) => h('li', {}, x))) : h('p', { class: 'small-text muted' }, 'Everything needed to make and print the Daily Paper is there.'),
+          k.system_fix ? h('div', { class: 'small-text' }, 'Needs an administrator, once:', h('pre', { class: 'code-line' }, k.system_fix)) : null,
+          actions),
+        h('div', { class: 'section' },
+          h('p', { class: 'small-text' }, what + ' This is a local action you set up here, so it does not ask for approval each day. A printing problem never stops the edition itself.'),
+          toggle('Print every day', !!c.print_enabled, (v) => this.npSave({ print_enabled: v })),
+          this.npText('Print time', 'print_time', c, '', 'time'),
+          field('Where it prints', select([['engine', 'On the server (CUPS printer it can reach)'], ['device', 'On a paired desktop at home']], c.print_where, (v) => this.npSave({ print_where: v }))),
+          field('No desktop online', select([['later', 'Print when one comes online later today'], ['skip', 'Skip that day']], c.print_offline, (v) => this.npSave({ print_offline: v }))),
+          field('Printer', select(printerOptions, c.printer || '', async (v) => { await this.npSave({ printer: v }); draw(true); }),
+            'Printers found by CUPS (most network printers are found by themselves). Works without a system default printer.'),
+          this.npNumber('Copies', 'copies', c, 1, 10),
+          toggle('Two-sided', c.duplex !== false, (v) => this.npSave({ duplex: v })),
+          toggle('Colour', c.print_color !== false, (v) => this.npSave({ print_color: v }),
+            k.platform === 'win32' ? 'Off: black and white. On Windows, the printer\'s own setting decides.' : 'Off: black and white (saves the colour ink).'),
+          field('Paper size', select([['A4', 'A4'], ['Letter', 'Letter']], c.paper, (v) => this.npSave({ paper: v }))),
+          this.npNumber('Page limit', 'max_pages', c, 1, 20, 'Short versions first, then smaller figures, no glossary, fewer articles. Text stays at 10 pt or more.')));
+    };
+    await draw();
   }
 
   async np_feed(p) {

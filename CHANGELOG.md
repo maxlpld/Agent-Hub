@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.14.0 — Switches that never blank the app, printing out of the box, settings you can share
+
+- **Turning a switch on or off no longer blanks the app.** Clicking a switch (for example *Suggest from chats* in
+  Settings › Daily Paper) scrolled the whole window to the switch's hidden checkbox: the app moved out of sight and
+  stayed blank until a restart. It happened with switches on every page. The hidden controls now stay in their own
+  box, and the app's window is put back at once if anything scrolls it. A test turns every switch of every settings
+  page on and off again, changes every choice and back, ticks the boxes of the other pages, and checks each time that
+  the app is still on screen.
+- **The Daily Paper prints out of the box.**
+  - The Docker image has the printing software (CUPS), WeasyPrint's libraries and fonts, and the Daily Paper's Python
+    parts; the container uses the server's CUPS through its socket, read-only (no privileged container, no extra
+    capability, no printing port); without CUPS on the server, printing says so and the PDF still works.
+  - `install.sh` installs them on Linux, and every update (the Update button too) keeps them.
+  - Settings › Daily Paper › Printing shows a **check**: PDF renderer and WeasyPrint version, CUPS (installed and reachable),
+    the printers found and their status, the printer used, the last print and the last error, each problem as a
+    sentence that says what to do, and the administrator's command when a system package is missing. Buttons:
+    Refresh printers, Check again, Repair (installs missing Python parts into Mona's own folder, kept across
+    updates), Print a test page, Generate a test PDF, Print the latest edition now.
+  - **Colour printing on or off** (black and white saves the colour ink).
+  - A printer can be chosen without a system default printer; a printing problem never stops the edition.
+- **Export and import your settings** (Settings › General): a file to give to someone or to use on another
+  installation. Never in it: your names, addresses, accounts, folders, server, printer or secrets, nor what agents may
+  do without asking; your Daily Paper interests only when you tick it. Importing shows what changes before it does.
+- **Mona (automatic) is Mona by day and Mona Night by night in the desktop app too.** The app was taken for a host
+  app with its own colours (like SPM Studio), so the page fell back to the Classic colours (brown and orange at
+  night). Now only a host that gives colours counts, and the app tells the page when the system turns light or dark.
+  General › Theme (light / dark) re-applies the Mona theme at once. The native window has Mona, Mona Night and
+  *Mona (automatic)* (the default) too.
+
 ## 0.13.2 — Continue your code from any of your devices
 
 - **The Code page works from your paired devices by default** (your phone, your laptop, the browser of a server):

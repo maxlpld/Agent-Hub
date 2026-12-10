@@ -106,6 +106,22 @@ if command -v apt-get >/dev/null; then
     say "Installing ${need[*]}"
     apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${need[@]}"
   fi
+  # 0.14: the Daily Paper's PDF (WeasyPrint's libraries and a font) and printing (the CUPS client); each one is
+  # optional, so a system without one of them still installs
+  if [ "$DOCKER" = 0 ]; then
+    paper=()
+    for pkg in cups-client libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
+    done
+    if [ ${#paper[@]} -gt 0 ]; then
+      say "Installing what the Daily Paper needs to print: ${paper[*]}"
+      [ ${#need[@]} -gt 0 ] || apt-get update -qq || true
+      for pkg in "${paper[@]}"; do
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$pkg" >/dev/null 2>&1 \
+          || echo "note: $pkg is not available here; the Daily Paper's settings say what is missing."
+      done
+    fi
+  fi
 fi
 command -v python3 >/dev/null || { echo "python3 (3.10 or newer) is required." >&2; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || { echo "Python 3.10 or newer is required." >&2; exit 1; }
@@ -197,6 +213,8 @@ fi
 # the server needs no Qt: the wheel without its desktop dependency, plus what the engine uses
 "$PREFIX/venv/bin/pip" install -q --no-deps --force-reinstall "$WHEEL"
 "$PREFIX/venv/bin/pip" install -q "cryptography>=41" "segno>=1.5" "keyring>=24"
+"$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" \
+  || echo "note: the Daily Paper's PDF parts could not be installed; Settings › Daily Paper › Printing › Repair."
 chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update button can update it later
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub
 

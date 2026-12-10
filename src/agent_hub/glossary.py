@@ -42,7 +42,7 @@ ALLOWED = [
     r'test(ing)? (the )?connection', r'connection test', r'(internet|network|secure|mail server|imap|smtp) connection',
     r'connection (failed|refused|lost|error|timed out)', r'no connection', r'oauth client', r'client (id|secret)',
     r'desktop client', r'mail client', r'web client', r'clients? of the (engine|api)', r'public client',
-    r'\(client\) id',
+    r'\(client\) id', r'cups-client',                   # 0.14: the Debian package of the printing software
 ]
 
 WRITING = [r'\bnote that\b', r'\bthis allows you to\b', r'\ballows you to\b', r'\bseamless(ly)?\b', r'\bleverag\w*',
