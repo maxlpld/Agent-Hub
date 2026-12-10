@@ -73,6 +73,6 @@ def test_python_and_javascript_agree(tmp_path):
     script.write_text(f"import {{ toHtml }} from {json.dumps(JS.as_uri())};\n"
                       f"const cases = {json.dumps(CASES)};\nconsole.log(JSON.stringify(cases.map((c) => toHtml(c))));\n",
                       encoding='utf8')
-    out = json.loads(subprocess.run(['node', str(script)], capture_output=True, text=True, check=True).stdout)
+    out = json.loads(subprocess.run(['node', str(script)], capture_output=True, text=True, encoding='utf-8', check=True).stdout)
     for case, js in zip(CASES, out):
         assert js == formula.to_html(case), case
