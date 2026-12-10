@@ -54,7 +54,10 @@ STYLE_RULES = """Style:
 - Start "tldr" with the finding, not with "This paper".
 - "question": the problem in one or two plain sentences, then why it was open.
 - "approach": concrete (material, sample, setup, temperature, model) as the authors state it.
-- Define every abbreviation once. Prefer short sentences. British or American spelling, consistently."""
+- Define every abbreviation once. Prefer short sentences. British or American spelling, consistently.
+- Keep every formula, unit and chemical species of the source exactly. Write chemistry as plain formulas (CO2, Fe2O3,
+  SO4^2-) or in \\ce{...}, and mathematics in LaTeX between $...$ (e.g. $T_c = 90$ K, $\\Delta G$). The paper shows
+  them with proper subscripts; never spell "CO 2" or drop the indices."""
 TEXT_FIELDS = ('tldr', 'question', 'approach', 'why_it_matters')
 LIST_FIELDS = ('results', 'limitations', 'glossary', 'read_next')
 PRICES = {   # USD per million tokens (input, output) — rough public list prices, used only for estimates

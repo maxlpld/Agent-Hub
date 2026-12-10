@@ -2,11 +2,15 @@
 // the articles (TL;DR, the question, what they did, main results with their place in the paper, key figure with the
 // original caption, why it matters to you — marked as the assistant's commentary —, limits, glossary, read next),
 // the sources and the tokens used. Per article: Open PDF, Discuss in chat, Get full text (abstract only), two
-// ratings, quick tags, a comment and a star. Everything is rendered from the engine's JSON (text only; nothing is
-// inserted as HTML).
+// ratings, quick tags, a comment and a star. Everything is rendered from the engine's JSON as text; formulas (0.15:
+// LaTeX, \ce{} and plain chemistry such as CO2) go through formula.js, which escapes the text and adds only its own
+// sub/sup and spans.
 import { api } from './api.js';
 import { h, icon, button, clear, toast, put, confirmDialog } from './ui.js';
 import { bridge, call } from './bridge.js';
+import { toHtml } from './formula.js';
+
+const fx = (text) => h('span', { class: 'fx', html: toHtml(text || '') });
 
 const TAGS = ['Too long', 'Too technical', 'Unclear figure explanation', 'Great pick', 'Not my field'];
 const STAGES = { collect: 'Collecting new papers', rank: 'Ranking', shortlist: 'Shortlisting', slots: 'Choosing',
@@ -103,8 +107,8 @@ export class NewspaperView {
       h('header', { class: 'masthead' }, h('h2', {}, 'The Daily Paper'),
         h('div', { class: 'muted' }, `${formatDate(e.date)} · Edition ${e.number} · about ${e.reading_minutes} min of reading`)),
       h('section', { class: 'front' }, h('h3', {}, 'Today'), h('ol', {}, arts.map((a) => h('li', {},
-        badge(a.slot_label || 'New'), h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); this.scrollTo(a.key); } }, a.title),
-        h('div', { class: 'muted small-text' }, a.reason || ''))))),
+        badge(a.slot_label || 'New'), h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); this.scrollTo(a.key); } }, fx(a.title)),
+        h('div', { class: 'muted small-text' }, fx(a.reason)))))),
       (e.notes || []).length ? h('p', { class: 'muted small-text' }, e.notes.join(' · ')) : null,
       arts.map((a) => this.article(a)),
       h('section', { class: 'sources' }, h('h3', {}, 'Sources'), h('ol', {}, (e.sources || []).map((s) => h('li', {}, s.title,
@@ -126,23 +130,23 @@ export class NewspaperView {
     const box = h('section', { class: 'paper-article', 'data-article': a.key });
     box.append(h('div', { class: 'badges' }, badge(a.slot_label || 'New'), a.access === 'open-access' ? badge('Open access') : null,
       a.access === 'library' ? badge('Library') : null, a.abstract_only ? badge('Based on the abstract only', 'warn') : null),
-    h('h2', {}, a.title),
+    h('h2', {}, fx(a.title)),
     h('div', { class: 'byline muted' }, (a.authors || []).slice(0, 8).join(', ') + ((a.authors || []).length > 8 ? ' et al.' : ''),
       ' · ', a.venue || '', ' · ', a.date || '', links.length ? [' · ', links.flatMap((l, i) => (i ? [' · ', l] : [l]))] : null));
-    if (a.slot === 'background' && a.helps) box.append(h('p', { class: 'muted' }, 'Background: helps to understand ', h('em', {}, a.helps)));
-    if (!t) box.append(h('h3', {}, 'Abstract'), h('p', {}, a.abstract || 'No abstract available.'));
+    if (a.slot === 'background' && a.helps) box.append(h('p', { class: 'muted' }, 'Background: helps to understand ', h('em', {}, fx(a.helps))));
+    if (!t) box.append(h('h3', {}, 'Abstract'), h('p', {}, a.abstract ? fx(a.abstract) : 'No abstract available.'));
     else {
-      for (const [k, title] of SECTIONS) if (t[k] && v(t[k])) box.append(h('h3', {}, title), h('p', {}, v(t[k])));
-      if ((t.results || []).length) box.append(h('h3', {}, 'Main results'), h('ul', {}, t.results.map((r) => h('li', {}, v(r), ' ',
+      for (const [k, title] of SECTIONS) if (t[k] && v(t[k])) box.append(h('h3', {}, title), h('p', {}, fx(v(t[k]))));
+      if ((t.results || []).length) box.append(h('h3', {}, 'Main results'), h('ul', {}, t.results.map((r) => h('li', {}, fx(v(r)), ' ',
         h('span', { class: 'muted small-text' }, `(${r.source_ref || 'no place given'})`), r.flag ? h('span', { class: 'flag small-text' }, ' ' + r.flag) : null))));
-      if (t.key_figure || a.figure) box.append(h('h3', {}, 'Key figure'), t.key_figure ? h('p', {}, v(t.key_figure)) : null,
-        a.figure ? h('figure', {}, h('figcaption', { class: 'muted' }, `Figure ${a.figure.index} (original caption): ${a.figure.caption}`)) : null);
+      if (t.key_figure || a.figure) box.append(h('h3', {}, 'Key figure'), t.key_figure ? h('p', {}, fx(v(t.key_figure))) : null,
+        a.figure ? h('figure', {}, h('figcaption', { class: 'muted' }, `Figure ${a.figure.index} (original caption): `, fx(a.figure.caption))) : null);
       if (t.why_it_matters) box.append(h('div', { class: 'commentary' }, h('h3', {}, a.slot === 'exploration' ? 'Why this could matter to you' : 'Why it matters to you'),
-        h('div', { class: 'small-text commentary-label' }, "Commentary: the assistant's own reasoning, not a claim of the paper"), h('p', {}, v(t.why_it_matters))));
-      if ((t.limitations || []).length) box.append(h('h3', {}, 'Limits (as stated by the authors)'), h('ul', {}, t.limitations.map((x) => h('li', {}, v(x)))));
-      if ((t.glossary || []).length) box.append(h('h3', {}, 'Glossary'), h('dl', {}, t.glossary.map((x) => [h('dt', {}, x.term), h('dd', {}, v(x))])));
+        h('div', { class: 'small-text commentary-label' }, "Commentary: the assistant's own reasoning, not a claim of the paper"), h('p', {}, fx(v(t.why_it_matters)))));
+      if ((t.limitations || []).length) box.append(h('h3', {}, 'Limits (as stated by the authors)'), h('ul', {}, t.limitations.map((x) => h('li', {}, fx(v(x))))));
+      if ((t.glossary || []).length) box.append(h('h3', {}, 'Glossary'), h('dl', {}, t.glossary.map((x) => [h('dt', {}, fx(x.term)), h('dd', {}, fx(v(x)))])));
       if ((t.read_next || []).length) box.append(h('h3', {}, 'Read next'), h('ul', {}, t.read_next.map((x) => h('li', {},
-        x.doi ? link('https://doi.org/' + x.doi, x.title) : x.title, ' — ', v(x)))));
+        x.doi ? link('https://doi.org/' + x.doi, x.title) : fx(x.title), ' — ', fx(v(x))))));
       if ((a.checks || []).length) box.append(h('details', { class: 'checks small-text muted' }, h('summary', {}, `${a.checks.length} statement(s) removed or flagged by the checks`),
         h('ul', {}, a.checks.map((c) => h('li', {}, `${c.check}: ${c.removed || c.flagged || ''}`)))));
     }

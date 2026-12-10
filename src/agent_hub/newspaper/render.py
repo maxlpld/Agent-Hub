@@ -26,6 +26,12 @@ def esc(text) -> str:
     return html.escape(str(text or ''), quote=True)
 
 
+def fx(text) -> str:
+    """Prose with its formulas (0.15): LaTeX, \\ce{} and plain chemistry such as CO2 as sub/superscripts."""
+    from ..formula import to_html
+    return to_html(str(text or ''))
+
+
 def _link(url: str, label: str) -> str:
     if not re.match(r'^https?://', str(url or '')):
         return esc(label)
@@ -59,11 +65,11 @@ a { color: inherit; }
   article { break-inside: auto; } h2, h3 { break-after: avoid; } figure { break-inside: avoid; }
   a { text-decoration: none; }
 }
-"""
+""" + __import__('agent_hub.formula', fromlist=['CSS']).CSS + "\n"
 
 
 def _text(item, version) -> str:
-    return esc((item or {}).get(version) or (item or {}).get('long') or '')
+    return fx((item or {}).get(version) or (item or {}).get('long') or '')
 
 
 def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, glossary: bool = True,
@@ -82,13 +88,13 @@ def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, 
     if a.get('arxiv'):
         links.append(_link('https://arxiv.org/abs/' + a['arxiv'], 'arXiv:' + a['arxiv']))
     authors = ', '.join((a.get('authors') or [])[:8]) + (' et al.' if len(a.get('authors') or []) > 8 else '')
-    parts = [f'<article id="a-{esc(a["id"])}">', ''.join(badges), f'<h2>{esc(a.get("title"))}</h2>',
+    parts = [f'<article id="a-{esc(a["id"])}">', ''.join(badges), f'<h2>{fx(a.get("title"))}</h2>',
              f'<div class="byline">{esc(authors)} · {esc(a.get("venue"))} · {esc(a.get("date"))}'
              + (' · ' + ' · '.join(links) if links else '') + '</div>']
     if a.get('slot') == 'background' and a.get('helps'):
-        parts.append(f'<p class="why">Background: helps to understand <em>{esc(a["helps"])}</em></p>')
+        parts.append(f'<p class="why">Background: helps to understand <em>{fx(a["helps"])}</em></p>')
     if not t:
-        parts.append(f'<h3>Abstract</h3><p>{esc(a.get("abstract") or "No abstract available.")}</p>')
+        parts.append(f'<h3>Abstract</h3><p>{fx(a.get("abstract") or "No abstract available.")}</p>')
     for key, title in SECTION_TITLES:
         if t.get(key) and (t[key].get(version) or t[key].get('long')):
             parts.append(f'<h3>{title}</h3><p>{_text(t[key], version)}</p>')
@@ -102,10 +108,10 @@ def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, 
         img = ''
         if image_data and fig and (private or fig.get('image_allowed')):
             img = f'<img alt="Figure {esc(fig.get("index"))}" src="data:image/png;base64,{base64.b64encode(image_data).decode()}">'
-        caption = f'Figure {esc(fig.get("index"))} (original caption): {esc(fig.get("caption"))}' if fig else ''
+        caption = f'Figure {esc(fig.get("index"))} (original caption): {fx(fig.get("caption"))}' if fig else ''
         explain = f'<p>{_text(t.get("key_figure"), version)}</p>' if t.get('key_figure') else ''
         parts.append(f'<h3>Key figure</h3>{explain}<figure style="--fig:{figure_scale}">{img}'
-                     f'<figcaption>{caption}{" — " + esc(a.get("title")) if caption else ""}</figcaption></figure>')
+                     f'<figcaption>{caption}{" — " + fx(a.get("title")) if caption else ""}</figcaption></figure>')
     if t.get('why_it_matters'):
         title = 'Why this could matter to you' if a.get('slot') == 'exploration' else 'Why it matters to you'
         parts.append(f'<div class="commentary"><h3>{title}</h3><div class="label">Commentary: the assistant\'s own '
@@ -114,7 +120,7 @@ def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, 
         parts.append('<h3>Limits (as stated by the authors)</h3><ul>' +
                      ''.join(f'<li>{_text(x, version)}</li>' for x in t['limitations']) + '</ul>')
     if glossary and t.get('glossary'):
-        parts.append('<h3>Glossary</h3><dl>' + ''.join(f'<dt><b>{esc(x.get("term"))}</b></dt><dd>{_text(x, version)}</dd>'
+        parts.append('<h3>Glossary</h3><dl>' + ''.join(f'<dt><b>{fx(x.get("term"))}</b></dt><dd>{_text(x, version)}</dd>'
                                                        for x in t['glossary']) + '</dl>')
     if t.get('read_next'):
         parts.append('<h3>Read next</h3><ul>' + ''.join(
@@ -134,11 +140,11 @@ def html_edition(edition: dict, private: bool = True, print_mode: bool = False, 
     css = CSS.replace('{body}', f'{body_pt:g}').replace('{fig}', str(int(figure_scale))) \
         .replace('{paper}', 'A4' if paper == 'A4' else 'letter')
     front = ''.join(f'<li><span class="badge">{esc(a.get("slot_label"))}</span> <a href="#a-{esc(a["id"])}">'
-                    f'{esc(a.get("title"))}</a><br><span class="why">{esc(a.get("reason"))}</span></li>' for a in arts)
+                    f'{fx(a.get("title"))}</a><br><span class="why">{fx(a.get("reason"))}</span></li>' for a in arts)
     body = '\n'.join(article_html(a, versions.get(a['id'], a.get('version') or 'long'), private, figure_scale,
                                   glossary, images.get(a['id'])) for a in arts)
     sources = ''.join(
-        f'<li>{esc(s.get("title"))}' + (f' — {esc(", ".join(s.get("authors") or []))}' if s.get('authors') else '')
+        f'<li>{fx(s.get("title"))}' + (f' — {esc(", ".join(s.get("authors") or []))}' if s.get('authors') else '')
         + (f' · DOI {_link("https://doi.org/" + s["doi"], s["doi"])}' if s.get('doi') else '')
         + (f' · {_link("https://arxiv.org/abs/" + s["arxiv"], "arXiv:" + s["arxiv"])}' if s.get('arxiv') else '')
         + (f' · {_link(s["fulltext"], "full text used")}' if s.get('fulltext') else '') + '</li>'

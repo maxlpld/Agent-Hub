@@ -64,7 +64,8 @@ def key(p: dict) -> str:
 
 
 def clean_text(text: str) -> str:
-    text = re.sub(r'<[^>]+>', ' ', html.unescape(str(text or '')))          # JATS / HTML tags in abstracts
+    from ..formula import from_markup                   # 0.15: keeps sub/sup, MathML and TeX as LaTeX ($…$)
+    text = from_markup(html.unescape(str(text or '')) if '&lt;' in str(text or '') else str(text or ''))
     text = re.sub(r'^\s*(abstract|summary)[:.]?\s+', '', text, flags=re.I)
     return re.sub(r'\s+', ' ', text).strip()
 

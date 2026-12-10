@@ -1042,3 +1042,16 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .check-value { overflow-wrap: anywhere; }
 .check-problems { margin: 8px 0; padding-left: 18px; color: var(--warning); }
 .row.wrap { flex-wrap: wrap; }
+
+/* 0.15: formulas (formula.js / formula.py) in chats, notes and the Daily Paper */
+.math { white-space: nowrap; }
+.math.display { display: block; text-align: center; margin: .4em 0; overflow-x: auto; white-space: nowrap; }
+.frac { display: inline-block; vertical-align: middle; text-align: center; font-size: 90%; margin: 0 .1em; }
+.frac > .num { display: block; border-bottom: 1px solid currentColor; padding: 0 .15em; }
+.frac > .den { display: block; padding: 0 .15em; }
+.sqrt { border-top: 1px solid currentColor; padding-top: .05em; }
+.ov { border-top: 1px solid currentColor; }
+.body sub, .body sup, .fx sub, .fx sup, .math sub, .math sup, .note-preview sub, .note-preview sup {
+  font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+.body sup, .fx sup, .math sup, .note-preview sup { top: -.5em; }
+.body sub, .fx sub, .math sub, .note-preview sub { bottom: -.25em; }
