@@ -153,11 +153,9 @@ def html_edition(edition: dict, private: bool = True, print_mode: bool = False, 
     cost = f" · cost {'≈' if u.get('estimated') else ''}{u['cost_usd']:.4f} USD" if u.get('cost_usd') is not None else ''
     footer = (f"Tokens used: {int(u.get('input_tokens') or 0):,} in, {int(u.get('output_tokens') or 0):,} out{cost}."
               + (f" Written by {esc(', '.join(u.get('writers') or []))}." if u.get('writers') else ''))
-    minutes = edition.get('reading_minutes') or ''
-    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>The Daily Paper — '
+    return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Purrview — '
             f'{esc(edition.get("date"))}</title><style>{css}</style></head><body>'
-            f'<header class="masthead"><h1>The Daily Paper</h1><div class="meta">{esc(edition.get("date"))} · Edition '
-            f'{esc(edition.get("number"))} · about {esc(minutes)} min of reading</div></header>'
+            f'<header class="masthead"><h1>Purrview</h1><div class="meta">{esc(edition.get("date"))}</div></header>'
             f'<section class="front"><h3>Today</h3><ul>{front}</ul></section>{body}'
             f'<section class="sources"><h3>Sources</h3><ol>{sources}</ol></section><footer>{footer}</footer>'
             '</body></html>')
@@ -179,7 +177,7 @@ def renderer_name() -> str:
 
 
 def renderer_info() -> dict:
-    """0.14: what can make the PDF here, for Settings › Daily Paper › Printing: WeasyPrint's version, or why it does
+    """0.14: what can make the PDF here, for Settings › Purrview › Printing: WeasyPrint's version, or why it does
     not load (its system libraries missing), and whether the Chromium fallback is there."""
     out = {'renderer': '', 'weasyprint': '', 'weasyprint_error': '', 'chromium': False}
     try:
@@ -201,7 +199,7 @@ def renderer_info() -> dict:
 TEST_PDF = ('<!doctype html><html><head><meta charset="utf-8"><style>@page {{ size: {paper}; margin: 20mm }} '
             'body {{ font-family: DejaVu Serif, Georgia, serif; font-size: 12pt }} h1 {{ font-size: 22pt }} '
             '.box {{ border: 1px solid #000; padding: 8pt; margin-top: 12pt }} .c {{ color: #b3261e }}</style></head>'
-            '<body><h1>The Daily Paper — test PDF</h1><p>If you can read this, Mona can make the Daily Paper\'s PDF '
+            '<body><h1>Purrview — test PDF</h1><p>If you can read this, Mona can make Purrview\'s PDF '
             'on this computer.</p><div class="box">Paper: {paper} · Renderer: {renderer}<br><span class="c">This line '
             'is red when printed in colour.</span></div></body></html>')
 
@@ -228,7 +226,7 @@ def render_pdf(html_text: str, paper: str = 'A4') -> bytes:
                                 prefer_css_page_size=True)
             finally:
                 browser.close()
-    raise RuntimeError('No PDF renderer on this computer: WeasyPrint is missing. Settings › Daily Paper › Printing › '
+    raise RuntimeError('No PDF renderer on this computer: WeasyPrint is missing. Settings › Purrview › Printing › '
                        'Repair installs it (or: pip install "agent-hub[newspaper]").')
 
 

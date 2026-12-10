@@ -1,4 +1,4 @@
-"""Settings › Daily Paper in the native window: every option of ``agent_hub.newspaper.settings`` (labels and help from
+"""Settings › Purrview in the native window: every option of ``agent_hub.newspaper.settings`` (labels and help from
 ``settings_layout.NEWSPAPER_SETTINGS``, the same texts as the web page and the search). Values are written to the
 data folder when the dialog is saved; the library password goes to the keyring or vault and is never shown."""
 from __future__ import annotations
@@ -199,5 +199,5 @@ class NewspaperSettings(QWidget):
         from PySide6.QtWidgets import QMessageBox
         from ..newspaper import printing
         res = printing.test_page(dict(self.conf, **self.values()))
-        QMessageBox.information(self, 'Daily Paper', 'Test page sent.' if res.get('ok') else
+        QMessageBox.information(self, 'Purrview', 'Test page sent.' if res.get('ok') else
                                 'Not printed: ' + (res.get('output') or 'no printer'))

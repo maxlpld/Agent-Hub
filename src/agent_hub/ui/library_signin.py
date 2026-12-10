@@ -1,4 +1,4 @@
-"""Signing in to the library proxy for the Daily Paper (Qt): the proxy's sign-in page in a window with its own
+"""Signing in to the library proxy for Purrview (Qt): the proxy's sign-in page in a window with its own
 browser profile. The user signs in there (single sign-on and two-factor work as in any browser); when the window is
 closed, the session cookies of the proxy's host are returned (``name=value; …``) for the engine to keep in the
 keyring or its vault until they expire. Nothing is stored here and the profile is thrown away afterwards."""

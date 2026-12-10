@@ -1,7 +1,7 @@
 """Formulas as HTML (0.15), without any library: LaTeX between ``$…$``, ``$$…$$`` or ``\\(…\\)``, chemistry in
 ``\\ce{…}``, and plain chemical formulas such as CO2, H2O or Fe2O3 in a sentence.
 
-Used for the Daily Paper (the page and the print PDF, which WeasyPrint makes: MathML is not an option there) and, in
+Used for Purrview (the page and the print PDF, which WeasyPrint makes: MathML is not an option there) and, in
 its JavaScript twin ``web/src/js/formula.js``, for chat replies. Both give the same HTML for the same text
 (``tests/formula_cases.json``). The output is escaped HTML with ``<sub>``, ``<sup>``, Unicode symbols and small
 spans for fractions, roots and overlines (styles: ``.math``, ``.frac``, ``.sqrt``, ``.ov``)."""

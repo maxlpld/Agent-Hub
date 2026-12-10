@@ -101,7 +101,7 @@ async function boot() {
   api.addEventListener('status', (e) => onStatus(e.detail));
   api.addEventListener('unauthorized', () => { forgetSignIn(b); pairScreen(''); });
   api.connect();
-  startPrintAgent();                 // the app window prints the Daily Paper when the engine asks (Settings › Daily Paper)
+  startPrintAgent();                 // the app window prints Purrview when the engine asks (Settings › Purrview)
   window.addEventListener('hashchange', route);
   route();
   registerServiceWorker();
@@ -275,10 +275,10 @@ function toggleSidebar() {
 function renderNav() {
   const counts = state.badges || {};
   const tips = { calendar: 'event(s) left today', todo: 'task(s) due today or overdue', mail: 'unread message(s) and draft(s) waiting' };
-  // the Daily Paper shows a dot (not a number) while an edition is unread
+  // Purrview shows a dot (not a number) while an edition is unread
   const paper = h('button', { class: 'nav-item' + (state.view === 'paper' ? ' active' : ''), type: 'button', 'data-view': 'paper',
-    title: 'Daily Paper (Ctrl+5)' + (counts.paper ? ' — a new edition' : ''), onclick: () => { location.hash = '#/paper'; } },
-  navIcon('newspaper'), h('span', {}, 'Daily Paper'), counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' }) : null);
+    title: 'Purrview (Ctrl+5)' + (counts.paper ? ' — a new edition' : ''), onclick: () => { location.hash = '#/paper'; } },
+  navIcon('newspaper'), h('span', {}, 'Purrview'), counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' }) : null);
   const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (state.view === view ? ' active' : ''),
     type: 'button', title: `${label} (${key})`, onclick: () => { location.hash = '#/' + view; } },
     navIcon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);

@@ -1,6 +1,6 @@
 """0.14 — every switch and every choice of the app, turned on and off again, never leaves the app blank.
 
-Turning on "Suggest from chats" (Settings › Daily Paper) scrolled the whole window to the switch's hidden checkbox:
+Turning on "Suggest from chats" (Settings › Purrview) scrolled the whole window to the switch's hidden checkbox:
 the app moved out of sight and stayed blank until a restart. This test goes through every settings page and the
 other pages, flips every switch on and back off, changes every choice and back, and after each one checks that the
 window has not moved, that the page is still drawn and that nothing failed."""

@@ -1,4 +1,4 @@
-"""The Daily Paper in the native window: a sidebar entry (with a dot while an edition is unread) opens this window —
+"""Purrview in the native window: a sidebar entry (with a dot while an edition is unread) opens this window —
 the editions, newest first, and one edition rendered by ``newspaper.render`` (the same layout as the web page and
 the print version). Per article: Open PDF, Discuss in chat, Get full text, Star, the two ratings, quick tags and a
 comment. "Prepare an edition now" and "Print this edition" are on the toolbar.
@@ -51,7 +51,7 @@ class NativeHooks:
         usage = {k: row.get(k) for k in ('input_tokens', 'output_tokens', 'cached_tokens', 'cost_usd', 'source')
                  if row.get(k) is not None}
         self.core.ledger.record(chat='', project='', backend=row.get('backend', ''), group=row.get('group', ''),
-                                account='Daily Paper', model=row.get('model', ''), usage=usage, mode='daily-paper')
+                                account='Purrview', model=row.get('model', ''), usage=usage, mode='daily-paper')
         self.relay.event.emit('usage.changed', {})
 
     def notify(self, kind, title, text, **data):
@@ -71,7 +71,7 @@ class NativeHooks:
         store = self.core.store
         project = 'research' if store.project('research') else ''
         chat = store.new_chat(project=project, title=title)
-        store.add_message(chat['id'], 'assistant', 'From the Daily Paper (stored presentation, not a new summary):\n\n'
+        store.add_message(chat['id'], 'assistant', 'From Purrview (stored presentation, not a new summary):\n\n'
                           + summary + '\n\nExtracted text of the paper:\n\n' + context[:60000], kind='daily-paper')
         self.relay.event.emit('chat.created', {'chat': chat['id']})
         return {'chat': chat['id'], 'title': title, 'files': []}
@@ -192,7 +192,7 @@ class NewspaperWindow(QMainWindow):
         super().__init__(parent)
         self.core = core
         self.svc = service(core)
-        self.setWindowTitle('Daily Paper')
+        self.setWindowTitle('Purrview')
         self.setObjectName('hubNewspaper')
         self.resize(1100, 820)
         central = QWidget()
@@ -231,13 +231,13 @@ class NewspaperWindow(QMainWindow):
             editions = self.svc.paper.editions()
             st = self.svc.paper.status()
         except Exception as exc:
-            self.status.setText(f'The Daily Paper could not be read: {exc}')
+            self.status.setText(f'Purrview could not be read: {exc}')
             return
         self.run_button.setEnabled(not st['running'])
         prog = st.get('progress') or {}
         self.status.setText(f"Preparing: {prog.get('stage', '')}…" if st['running'] else
                             (f"Next edition: {st['next'].replace('T', ' at ')}" if st.get('next') else
-                             'Turn it on in Settings › Daily Paper.' if not st.get('enabled') else ''))
+                             'Turn it on in Settings › Purrview.' if not st.get('enabled') else ''))
         keep = self.current
         self.list.blockSignals(True)
         self.list.clear()
@@ -258,7 +258,7 @@ class NewspaperWindow(QMainWindow):
         if ids:
             self.list.setCurrentRow(ids.index(keep) if keep in ids else 0)
         else:
-            self.view.setHtml('<h2>No edition yet</h2><p>Set your interests in Settings › Daily Paper, then prepare '
+            self.view.setHtml('<h2>No edition yet</h2><p>Set your interests in Settings › Purrview, then prepare '
                               'an edition.</p>')
 
     def _chosen(self, row):
@@ -310,7 +310,7 @@ class NewspaperWindow(QMainWindow):
                 return
             if action == 'fulltext':
                 res = paper.get_full_text(eid, key)
-                QMessageBox.information(self, 'Daily Paper', 'Rewritten from the full text.' if res.get('rewritten')
+                QMessageBox.information(self, 'Purrview', 'Rewritten from the full text.' if res.get('rewritten')
                                         else res.get('reason') or 'Done.')
             elif action == 'star':
                 a = paper.article(eid, key)
@@ -328,14 +328,14 @@ class NewspaperWindow(QMainWindow):
                 if ok and text.strip():
                     paper.rate(eid, key, comment=text.strip())
         except Exception as exc:
-            QMessageBox.warning(self, 'Daily Paper', str(exc))
+            QMessageBox.warning(self, 'Purrview', str(exc))
         self.show_edition(eid)
 
     def run(self):
         try:
             self.svc.paper.start(scheduled=False)
         except RuntimeError as exc:
-            QMessageBox.information(self, 'Daily Paper', str(exc))
+            QMessageBox.information(self, 'Purrview', str(exc))
         self.refresh()
 
     def print_edition(self):
@@ -344,9 +344,9 @@ class NewspaperWindow(QMainWindow):
         try:
             res = self.svc.paper.print_edition(self.current, 'engine')
         except Exception as exc:
-            QMessageBox.warning(self, 'Daily Paper', str(exc))
+            QMessageBox.warning(self, 'Purrview', str(exc))
             return
-        QMessageBox.information(self, 'Daily Paper', 'Printing.' if res.get('ok') else
+        QMessageBox.information(self, 'Purrview', 'Printing.' if res.get('ok') else
                                 'Not printed: ' + (res.get('output') or res.get('reason') or ''))
 
 

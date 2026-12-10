@@ -783,10 +783,10 @@ class SettingsDialog(SectionsMixin, QDialog):
 
     # ---------------------------------------------------------------- voice
     def _sec_newspaper(self):
-        """Settings › Daily Paper (saved with the dialog, into the data folder's newspaper settings)."""
+        """Settings › Purrview (saved with the dialog, into the data folder's newspaper settings)."""
         from .newspaper_settings import NewspaperSettings
         page = NewspaperSettings(self.core.root, list(getattr(self.core, 'backends', []) or []))
-        self.extra_pages.append(('Daily Paper', page, page.save))
+        self.extra_pages.append(('Purrview', page, page.save))
         return page
 
     def _voice(self):

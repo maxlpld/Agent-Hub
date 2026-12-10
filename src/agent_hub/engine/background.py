@@ -41,7 +41,7 @@ class Ticker(Owner):
         self.summary = {}
         self._arrived = []                  # watched e-mails waiting for their chat to be free
         from .paper import Ticking
-        self._paper = Ticking(engine)       # the Daily Paper: schedule, catch-up, printing, retention
+        self._paper = Ticking(engine)       # Purrview: schedule, catch-up, printing, retention
 
     def start(self):
         from ..organizer import reminders

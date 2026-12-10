@@ -1,12 +1,12 @@
 """Export and import Mona's settings (0.14), to share them with someone or bring them to another installation.
 
-The file holds the settings and the Daily Paper's settings, never:
+The file holds the settings and Purrview's settings, never:
 * personal data: names, addresses, server names, folders, accounts, the e-mail for paper sources, the library login
   and proxy, Zotero library ids, the printer and devices of this computer;
 * secrets: they are in the vault and the keyring, never in the settings;
 * permissions: what agents may do without asking (full access, the always-allow rules, the Code page from paired
   devices, listening on the network). An imported file never grants an agent more than it had.
-The Daily Paper's interests (keywords, authors, journals, feeds) say what you research: only with ``interests``.
+Purrview's interests (keywords, authors, journals, feeds) say what you research: only with ``interests``.
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Files of the Daily Paper in the data folder (``newspaper/``, owner only).
+"""Files of Purrview in the data folder (``newspaper/``, owner only).
 
 ::
 

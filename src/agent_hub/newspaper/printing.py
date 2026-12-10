@@ -133,7 +133,7 @@ def explain(error, printer: str = '', platform: str = sys.platform) -> str:
 
 
 def check(conf: dict, run=subprocess.run, platform: str = sys.platform) -> dict:
-    """Everything Settings › Daily Paper › Printing shows: PDF renderer, CUPS client and server, the printers,
+    """Everything Settings › Purrview › Printing shows: PDF renderer, CUPS client and server, the printers,
     the chosen one, and what to do when something is missing."""
     from . import render
     info = render.renderer_info()
@@ -175,7 +175,7 @@ def lp_command(path: Path, printer: str, copies: int = 1, duplex: bool = True, p
             '-o', 'media=' + ('A4' if paper == 'A4' else 'Letter')]
     # 0.14: colour or black and white (the IPP option, and the older driver option printers like Epson's read)
     cmd += ['-o', 'print-color-mode=color'] if color else ['-o', 'print-color-mode=monochrome', '-o', 'ColorModel=Gray']
-    cmd += ['-t', 'The Daily Paper', str(path)]
+    cmd += ['-t', 'Purrview', str(path)]
     return cmd
 
 
@@ -216,7 +216,7 @@ def _service_down(run, platform: str) -> str:
     return ''
 
 
-TEST_PAGE = ('The Daily Paper — test page\n\nIf you can read this, Mona can print the Daily Paper on this '
+TEST_PAGE = ('Purrview — test page\n\nIf you can read this, Mona can print Purrview on this '
              'printer.\nPrinter: {printer}\nPaper: {paper}, duplex: {duplex}, copies: {copies}, colour: {color}\n')
 
 

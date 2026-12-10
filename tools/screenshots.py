@@ -4,7 +4,7 @@
     python tools/screenshots.py [--out docs/screenshots] [--only daily-paper,chat]
 
 Desktop (1400×900) and iPhone (390×844) viewports, light and dark: chats, an approval card, calendar, to-do,
-settings (server guide with the diagrams, devices with the pairing QR), and the Daily Paper (an edition of made-up
+settings (server guide with the diagrams, devices with the pairing QR), and Purrview (an edition of made-up
 papers such as "Coherent control of Topic A in System B", from the recorded test responses: no network). Needs
 ``playwright`` and its Chromium.
 """
@@ -96,7 +96,7 @@ def main(argv=None) -> int:
 
 
 def seed_paper(handle, api) -> str:
-    """A Daily Paper edition from the recorded, generic test responses (made-up papers; nothing is downloaded)."""
+    """A Purrview edition from the recorded, generic test responses (made-up papers; nothing is downloaded)."""
     from agent_hub.engine import paper as paper_mod
     from agent_hub.newspaper import fulltext, net
     from newspaper_helpers import API_BACKEND, SETTINGS, FakeNet, fake_pages

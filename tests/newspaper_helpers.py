@@ -1,4 +1,4 @@
-"""Daily Paper test helpers: recorded provider responses (generic sample data in tests/fixtures/newspaper), a fake
+"""Purrview test helpers: recorded provider responses (generic sample data in tests/fixtures/newspaper), a fake
 transport for ``newspaper.net.Client`` (no test touches the network), fake PDFs and a fake writing model."""
 from __future__ import annotations
 

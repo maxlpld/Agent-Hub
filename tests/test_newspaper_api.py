@@ -1,4 +1,4 @@
-"""The Daily Paper through the engine API (/api/v1/newspaper/…) and the Magic Mirror feed, offline."""
+"""Purrview through the engine API (/api/v1/newspaper/…) and the Magic Mirror feed, offline."""
 from __future__ import annotations
 
 import json
@@ -71,7 +71,7 @@ def test_edition_actions_through_the_api(served):
     assert pdf.startswith(b'%PDF')                                              # the cached legal copy
     assert api.get(base + '/pdf?url=1').get('file') or True
     html = api.get(f"/api/v1/newspaper/editions/{e['id']}/html")
-    assert b'The Daily Paper' in html and b'Sources' in html
+    assert b'Purrview' in html and b'Sources' in html
     before = len(fake.requests)
     chat = api.post(base + '/discuss')
     assert len(fake.requests) == before                                         # nothing downloaded or written
@@ -100,7 +100,7 @@ def test_status_events_notes_and_suggestions(served):
         'Shorter approach sections.'
     assert api.get('/api/v1/newspaper/notes')['notes'].strip() == 'Shorter approach sections.'
     assert api.get('/api/v1/newspaper/suggestions') == {'suggestions': []}
-    usage = [e for e in handle.engine.ledger.entries() if e.get('account') == 'Daily Paper']
+    usage = [e for e in handle.engine.ledger.entries() if e.get('account') == 'Purrview']
     assert usage and usage[0]['mode'] == 'daily-paper'
     api.call('POST', '/api/v1/newspaper/run', expect=200)
     api.call('POST', '/api/v1/newspaper/run', expect=409)                        # one at a time

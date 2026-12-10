@@ -6,7 +6,7 @@
 #   docker compose exec agent-hub claude          # sign in to Claude Code (then: codex login --device-auth, pi)
 #   docker compose exec agent-hub agent-hub pair --qr
 #
-# Printing (Daily Paper): the container uses the server's own printing service (CUPS) through its socket, read-only:
+# Printing (Purrview): the container uses the server's own printing service (CUPS) through its socket, read-only:
 # no privileged container, no extra capability, no printing port opened. Without CUPS on the server, printing just
 # says so (the PDF still works). Install it with: sudo apt install cups (most network printers are then found).
 services:
@@ -44,7 +44,7 @@ services:
       - "127.0.0.1:8765:8765"            # this machine only
     volumes:
       - agent-hub-home:/home/agenthub    # chats, settings, skills, agent sign-ins, ~/github
-      - /run/cups:/run/cups:ro           # the server's CUPS socket (printing the Daily Paper)
+      - /run/cups:/run/cups:ro           # the server's CUPS socket (printing Purrview)
 
 volumes:
   agent-hub-home:

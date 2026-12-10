@@ -74,7 +74,7 @@ the app (Settings › Mode & server), with a *Test connection* button.
 | Calendar | Day / week / month / schedule, several calendars, recurrence, reminders (also as iPhone notifications), .ics, subscriptions, Google / Microsoft / iCloud sync |
 | To-do | Lists, tags, priority, deadlines, subtasks, smart views, quick add in plain language; dated tasks in the calendar |
 | E-mail | IMAP / SMTP or OAuth; the assistant reads and drafts; **every message waits in the outbox for your Send click** — [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
-| Daily Paper | Every morning a short newspaper of new papers chosen for your interests: ranked on your own computer, presented clearly without changing what they say (numbers checked against the paper), open access first; ratings and comments teach it; optional printing and a Magic Mirror feed — [docs/NEWSPAPER.md](docs/NEWSPAPER.md) |
+| Purrview | Every morning a short newspaper of new papers chosen for your interests: ranked on your own computer, presented clearly without changing what they say (numbers checked against the paper), open access first; ratings and comments teach it; optional printing and a Magic Mirror feed — [docs/NEWSPAPER.md](docs/NEWSPAPER.md) |
 | Keyboard | Everything (F1 lists the shortcuts) |
 
 ## Install
@@ -108,7 +108,7 @@ Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, devices, events, security, storage, the web stack
 * [docs/API.md](docs/API.md) — the engine API (`/api/v1`, WebSocket events)
 * [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
-* [docs/NEWSPAPER.md](docs/NEWSPAPER.md) — the Daily Paper: setup on a server, model and budget, library access,
+* [docs/NEWSPAPER.md](docs/NEWSPAPER.md) — Purrview: setup on a server, model and budget, library access,
   printing, the Magic Mirror feed, privacy
 * [docs/COMMANDS.md](docs/COMMANDS.md) — the chat commands (`/research`, `/claude`, `/note` …)
 * [docs/RESEARCH.md](docs/RESEARCH.md) — Zotero and Consensus for the research agents, on a desktop or a server

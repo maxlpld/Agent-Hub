@@ -1,4 +1,4 @@
-"""The one HTTP client of the Daily Paper. Every call the newspaper makes to another computer goes through it.
+"""The one HTTP client of Purrview. Every call the newspaper makes to another computer goes through it.
 
 * a timeout on every request, retries with exponential backoff on network errors, 429 and 5xx (``Retry-After`` is
   honoured, capped);

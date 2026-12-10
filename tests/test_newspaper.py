@@ -1,4 +1,4 @@
-"""The Daily Paper engine package (agent_hub.newspaper): sources, ranking, slots, writing, budget, faithfulness
+"""Purrview engine package (agent_hub.newspaper): sources, ranking, slots, writing, budget, faithfulness
 checks, full text, printing, schedule, retention and feed. Offline: recorded generic responses only."""
 from __future__ import annotations
 

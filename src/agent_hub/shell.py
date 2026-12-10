@@ -421,7 +421,7 @@ class Bridge(QObject):
         QTimer.singleShot(300, QApplication.instance().quit)
         return True
 
-    # ---- the Daily Paper (0.9): this desktop opens and prints PDFs, and signs in to the library
+    # ---- Purrview (0.9): this desktop opens and prints PDFs, and signs in to the library
     @Slot(str, str, result=bool)
     def openFile(self, data: str, name: str) -> bool:
         """A PDF from the engine (base64), opened with this computer's PDF viewer (from a private temp folder)."""
@@ -444,7 +444,7 @@ class Bridge(QObject):
     @Slot(str, str, result=bool)
     def printFile(self, data: str, options: str) -> bool:
         """Prints the edition the engine sent (``newspaper.print``) on this computer's printer. The user set this
-        up once in Settings › Daily Paper › Printing; nothing is sent anywhere else."""
+        up once in Settings › Purrview › Printing; nothing is sent anywhere else."""
         import base64
         import tempfile
         from .newspaper.printing import print_file

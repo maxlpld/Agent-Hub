@@ -150,7 +150,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Picture tools: rotate, flip, resize, crop, black and white, compress, convert, pictures to PDF | ✓ | ✓ | web view | |
 | A PDF of a Markdown or text note | ✓ | ✓ | web view | WeasyPrint or Chromium when there, otherwise Mona's own writer |
 | Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex, Pi |
-| Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and the Daily Paper | ✓ | ✓ | web view | print PDF too |
+| Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and Purrview | ✓ | ✓ | web view | print PDF too |
 
 ## E-mail
 
@@ -161,7 +161,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Outbox card: full message, Edit, Send (click), Discard | ✓ | ✓ | ✓ | |
 | Administrative e-mails → to-do + form card (fill the PDF, draft the reply) | ✓ | ◐ | ✓ | web: the to-do and a card; the form is native |
 
-## The Daily Paper (0.9)
+## Purrview (0.9)
 
 A personalised newspaper of new scientific papers, prepared by the engine every day — [NEWSPAPER.md](NEWSPAPER.md).
 
@@ -175,7 +175,7 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Slots: New, Background (an older paper today's papers cite), Exploration (close in method; commentary marked) | ✓ | ✓ | ✓ | |
 | Legal full text: open access first (arXiv, Unpaywall, OpenAlex); library proxy for chosen papers only, capped per day | ✓ | ✓ | ◐ | sign-in window in the app window (web interface); native: proxy and password settings, no sign-in button |
 | Writing: one strict-JSON request per paper with long and short versions, cached by DOI, batch API and prompt caching | ✓ | n/a | n/a | |
-| Daily token budget, cost cap, fallback order, subscription usage guard; tokens in the usage figures as "Daily Paper" | ✓ | ✓ | ✓ | |
+| Daily token budget, cost cap, fallback order, subscription usage guard; tokens in the usage figures as "Purrview" | ✓ | ✓ | ✓ | |
 | Faithfulness checks: numbers, source references, read next, retractions, figure licences | ✓ | ✓ | ✓ | removed or flagged statements listed under each article (web) |
 | Edition view: masthead, front page, articles, sources, tokens and cost | ✓ | ✓ | ✓ | |
 | Per article: Open PDF, Discuss in chat, Get full text / use my PDF, two ratings, quick tags, comment, star | ✓ | ✓ | ◐ | native: no PDF upload (use the web page) |
@@ -186,7 +186,7 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Magic Mirror RSS feed with its own token | ✓ | ✓ | — | settings on the web page |
 | Retention (old editions and their PDFs deleted, starred articles kept) | ✓ | ✓ | ✓ | |
 | Sidebar entry with a dot while an edition is unread | n/a | ✓ | ✓ | |
-| Settings › Daily Paper, every option in the settings search | ✓ | ✓ | ✓ | secrets write-only |
+| Settings › Purrview, every option in the settings search | ✓ | ✓ | ✓ | secrets write-only |
 
 ## Interface and host
 

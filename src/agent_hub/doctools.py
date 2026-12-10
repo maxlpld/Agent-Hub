@@ -47,7 +47,7 @@ def _pypdf():
         import pypdf
         return pypdf
     except ImportError as exc:
-        raise ToolError('The PDF tools need pypdf. Open Settings › Daily Paper › Printing and press Repair, '
+        raise ToolError('The PDF tools need pypdf. Open Settings › Purrview › Printing and press Repair, '
                         'or install it with: pip install pypdf') from exc
 
 
@@ -413,7 +413,7 @@ def pdf_to_images(data: bytes, fmt: str = 'png', dpi: int = 110, pages=None) -> 
 # ---------------------------------------------------------------- text → PDF (no other program needed)
 def text_to_pdf(text: str, title: str = '', markdown: bool = True) -> bytes:
     """A clean A4 PDF of the text (Markdown headings, lists and emphasis kept simple). Uses WeasyPrint when it is
-    installed (the Daily Paper's renderer: real typography); otherwise a small writer of its own."""
+    installed (Purrview's renderer: real typography); otherwise a small writer of its own."""
     if markdown:
         try:
             from .newspaper.render import render_pdf

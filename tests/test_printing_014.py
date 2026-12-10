@@ -1,4 +1,4 @@
-"""0.14 — the Daily Paper prints out of the box, and says clearly what is missing when it cannot.
+"""0.14 — Purrview prints out of the box, and says clearly what is missing when it cannot.
 
 On a Docker server the edition could not be printed: ``[Errno 2] No such file or directory: 'lp'``, "CUPS is not
 installed", "No PDF renderer found". Now the image has the printing client, WeasyPrint's libraries and fonts and the

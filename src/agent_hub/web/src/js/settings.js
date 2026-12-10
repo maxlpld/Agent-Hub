@@ -14,7 +14,7 @@ const FALLBACK_PAGES = [
   ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'ai'],
   ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
   ['research', 'Research sources', 'book'], ['commands', 'Commands', 'prompt'], ['code', 'Code', 'code'], ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
-  ['voice', 'Voice', 'mic'], ['newspaper', 'Daily Paper', 'newspaper'],
+  ['voice', 'Voice', 'mic'], ['newspaper', 'Purrview', 'newspaper'],
   ['personalization', 'Personalisation', 'palette'], ['devices', 'Devices', 'devices'],
   ['updates', 'Updates', 'download'], ['about', 'About', 'info'],
 ].map(([key, title, ic]) => ({ key, title, icon: ic, intro: '' }));
@@ -187,7 +187,7 @@ export class SettingsView {
       try {
         const preview = await api.post('/api/v1/settings/import', { data });
         const label = (k) => (preview.labels || {})[k] || k.replace(/_/g, ' ');
-        const names = [...preview.settings.map(label), ...preview.newspaper.map((k) => 'Daily Paper › ' + label(k))];
+        const names = [...preview.settings.map(label), ...preview.newspaper.map((k) => 'Purrview › ' + label(k))];
         if (!names.length) { toast('These settings are the same as yours: nothing to change.'); return; }
         const ok = await confirmDialog(`Import ${names.length} setting${names.length > 1 ? 's' : ''}?`,
           'They replace yours: ' + names.slice(0, 18).join(', ') + (names.length > 18 ? ` and ${names.length - 18} more` : '') +
@@ -203,7 +203,7 @@ export class SettingsView {
     p.append(h('div', { class: 'section' },
       h('p', { class: 'small-text muted' }, 'A file with your settings, to give to someone or to use on another installation. It never ' +
         'contains your names, addresses, accounts, folders, server, printer or secrets, nor what agents may do without asking.'),
-      h('label', { class: 'check-row small-text' }, interests, ' Include my Daily Paper interests (keywords, authors, journals, feeds)'),
+      h('label', { class: 'check-row small-text' }, interests, ' Include my Purrview interests (keywords, authors, journals, feeds)'),
       h('div', { class: 'row' },
         button('Export settings', { icon: 'download', onclick: async () => {
           try {
@@ -985,7 +985,7 @@ export class SettingsView {
         h('p', { class: 'muted small-text' }, 'Encrypted for your device; the push service cannot read it.')));
   }
 
-  // ------------------------------------------------------------ the Daily Paper (0.9): its own settings, stored by the
+  // ------------------------------------------------------------ Purrview (0.9): its own settings, stored by the
   // engine in newspaper/settings.json (secrets in the keyring or vault, write-only)
   async npConf(fresh = false) {
     if (!this._np || fresh) this._np = await api.get('/api/v1/newspaper/settings');
@@ -1206,7 +1206,7 @@ export class SettingsView {
             target ? `${target}${k.selected_state ? ' (' + k.selected_state + ')' : ''}${!c.printer ? ', the system\'s default' : ''}` : 'none chosen'),
           k.last_ok ? line(true, 'Last printed', `${when(k.last_ok.ts)}${k.last_ok.where === 'device' ? ' on a paired desktop' : ''}`) : null,
           k.last_error ? line(false, 'Last error', `${when(k.last_error.ts)}: ${k.last_error.error || 'not printed'}`) : null,
-          (k.problems || []).length ? h('ul', { class: 'check-problems small-text' }, (k.problems || []).map((x) => h('li', {}, x))) : h('p', { class: 'small-text muted' }, 'Everything needed to make and print the Daily Paper is there.'),
+          (k.problems || []).length ? h('ul', { class: 'check-problems small-text' }, (k.problems || []).map((x) => h('li', {}, x))) : h('p', { class: 'small-text muted' }, 'Everything needed to make and print Purrview is there.'),
           k.system_fix ? h('div', { class: 'small-text' }, 'Needs an administrator, once:', h('pre', { class: 'code-line' }, k.system_fix)) : null,
           actions),
         h('div', { class: 'section' },
@@ -1270,7 +1270,7 @@ export class SettingsView {
       toggle('Weekly reflection', c.crew_reflection !== false, (v) => this.npSave({ crew_reflection: v }),
         'One small request a week writes practice notes from the corrections, ratings and comments.'),
       this.npNumber('Reflect every (days)', 'crew_reflect_days', c, 1, 60),
-      toggle('Use in the Daily Paper', c.crew_in_writing !== false, (v) => this.npSave({ crew_in_writing: v }),
+      toggle('Use in Purrview', c.crew_in_writing !== false, (v) => this.npSave({ crew_in_writing: v }),
         "The paper's own writing follows what the crew learned.")));
     if (!cr) return;
     p.append(h('p', { class: 'muted small-text' }, `Practice so far: ${cr.papers} paper(s) in ${cr.editions} edition(s); ` +
@@ -1289,7 +1289,7 @@ export class SettingsView {
           : h('p', { class: 'muted small-text' }, 'Nothing learned yet.')));
     }
     const area = h('textarea', { rows: 6, placeholder: 'Written by the weekly reflection; you can edit them.' }, cr.practice_notes || '');
-    p.append(h('div', { class: 'section' }, field('Practice notes', area, 'For the Reader and the Explainer; they also go into the Daily Paper\'s writing.'),
+    p.append(h('div', { class: 'section' }, field('Practice notes', area, 'For the Reader and the Explainer; they also go into Purrview\'s writing.'),
       h('div', { class: 'row' }, button('Save notes', { kind: 'small', onclick: async () => {
         await api.put('/api/v1/newspaper/crew/notes', { notes: area.value }); toast('Saved'); } }))));
   }

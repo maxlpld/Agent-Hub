@@ -1,7 +1,7 @@
-"""Settings of the Daily Paper, stored per data folder in ``newspaper/settings.json`` (owner only).
+"""Settings of Purrview, stored per data folder in ``newspaper/settings.json`` (owner only).
 
 Every default is empty or generic: the user's focus, sources, contact e-mail, library proxy and printer are filled
-in through Settings › Daily Paper and never live in the repository. Secrets (the library password and the library
+in through Settings › Purrview and never live in the repository. Secrets (the library password and the library
 session) are not settings: they go to the keyring or the engine's vault (``secrets_store``). ``public()`` is what a
 client may see: the same values, with the secret ones replaced by ``has_…`` flags.
 """
@@ -83,7 +83,7 @@ DEFAULTS = {
     'crew_enabled': True,                 # learn from each edition and keep the crew's skills current
     'crew_reflection': True,              # one small weekly call writes practice notes (inside the budget)
     'crew_reflect_days': 7,
-    'crew_in_writing': True,              # the Daily Paper's own writing follows what the crew learned
+    'crew_in_writing': True,              # Purrview's own writing follows what the crew learned
 }
 SECRET_KEYS = ('library_password', 'library_session', 'feed_token')
 LIBRARY_HARD_MAX = 10
@@ -196,7 +196,7 @@ def secret_get(name: str) -> str:
 def secret_set(name: str, value: str) -> str:
     from ..agents.security import CredentialStore
     if name not in SECRET_KEYS:
-        raise ValueError('not a secret of the Daily Paper')
+        raise ValueError('not a secret of Purrview')
     store = CredentialStore()
     if not value:
         store.clear(f'{SERVICE}:{name}')

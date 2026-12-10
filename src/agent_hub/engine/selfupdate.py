@@ -60,7 +60,7 @@ def has_desktop_parts() -> bool:
 
 
 SERVER_DEPS = ['cryptography>=41', 'segno>=1.5', 'keyring>=24', 'pypdf>=4', 'pillow>=10']   # 0.15: Notes' PDF tools
-# 0.14: the Daily Paper's PDF and its source PDFs, kept by every update (they were missing after an in-app update)
+# 0.14: Purrview's PDF and its source PDFs, kept by every update (they were missing after an in-app update)
 NEWSPAPER_DEPS = ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4', 'pillow>=10']
 
 

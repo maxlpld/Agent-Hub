@@ -1,4 +1,4 @@
-"""Optional Python parts that Mona can add by itself (0.14), for example what the Daily Paper needs for its PDF.
+"""Optional Python parts that Mona can add by itself (0.14), for example what Purrview needs for its PDF.
 
 They are installed with pip into a folder of Mona's own (``~/.local/share/agent-hub-extras/py3.X``), which Python
 then finds. That works where the running installation cannot be written to (the Docker image belongs to root; the
