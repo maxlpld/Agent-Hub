@@ -72,7 +72,8 @@ class CodeService:
     def known(self, path: str) -> bool:
         target = str(Path(path).expanduser().resolve())
         return any(f['path'] == target for f in self.state()['folders']) or \
-            any(f['path'] == target for f in self.project_folders())
+            any(f['path'] == target for f in self.project_folders()) or \
+            any(f['path'] == target for f in self.host_folders()['folders'])
 
     def folder(self, path) -> str:
         """An opened folder (or a Mona project's folder), resolved; anything else is refused."""
@@ -120,8 +121,15 @@ class CodeService:
 
     def overview(self, device) -> dict:
         data = self.state()
+        host = self.host_folders()
         return {'allowed': self.allowed(device), 'folders': [f for f in data['folders'] if Path(f['path']).is_dir()],
-                'projects': self.project_folders(), 'home': str(Path.home()) if self.allowed(device) else ''}
+                'projects': self.project_folders(), 'home': str(Path.home()) if self.allowed(device) else '',
+                'host': host['host'], 'host_folders': host['folders'] if self.allowed(device) else []}
+
+    def host_folders(self) -> dict:
+        """0.16: the folders of the application Mona runs in (SPM Studio: scripts, personalisation, documents …)."""
+        from ..host import code_folders_of
+        return code_folders_of(self.engine.root)
 
     def remember_tabs(self, folder: str, tabs: dict):
         with self._lock:

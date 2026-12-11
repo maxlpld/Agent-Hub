@@ -1174,3 +1174,9 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .sig-thumb.big { height: 44px; max-width: 160px; margin-left: 0; }
 .sig-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .sig-manage { min-width: min(380px, 80vw); max-height: 50vh; overflow: auto; }
+
+/* 0.16: the host application's folders on the Code page (SPM Studio) */
+.host-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.host-folder { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; text-align: left; color: var(--text); }
+.host-folder:hover { background: var(--surface-alt); border-color: var(--accent); }
+.host-folder .icon { color: var(--accent); }

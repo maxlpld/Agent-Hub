@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0 — Purrview explains the papers, PDFs can be signed, SPM Studio's folders on the Code page
+
+- **Purrview explains each paper** instead of showing its abstract. The articles were often not written at all: with
+  no API key, the writing fell back to "abstract only", because the agents (Claude Code, Codex) were used only when
+  picked and only with a reported usage. Now the agents write when nothing else can (within the usage guard), and
+  each article has **The paper, explained** — a clear, step-by-step recap of the whole paper that keeps to the
+  source (every number checked) — then the **key equations** and up to three **figures** that illustrate it, with
+  their pictures cut from the PDF. Older summaries are written again in this form.
+- An article that stays "abstract only" says why (no model, no full text, an error), and **Write it now** writes it.
+  New settings in Settings › Purrview › Writing model: *Let the agents write*, *Unknown usage is fine*, *Recap,
+  equations and figures* (all on).
+- **Sign PDFs in Notes**: *Sign* in the PDF reader lists your signatures, as in Apple's Preview. Draw one (mouse,
+  trackpad, pen or finger) or import a photo or scan of it (the paper becomes transparent); keep several; choose
+  one, drag it into place, size it, *Sign here*. Undo gives back the unsigned file, and your signatures are on every
+  device. The agents can sign too (`signatures_list`, `pdf.sign`) when you ask them.
+- **SPM Studio's folders on the Code page**: inside SPM Studio 0.0.34, Mona's Code page lists its folders — your
+  scripts, the personalisation, the app's scripts and guides, documents, data, settings — one click to open
+  (host contract 1.5, `code_folders()`).
+
 ## 0.15.1 — Purrview
 
 - The Daily Paper is now called **Purrview**, everywhere: the sidebar, the settings, the page, the printed PDF, the
