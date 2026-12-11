@@ -65,5 +65,10 @@ if guard.acquire():
   web interface (`calendar`, `todo`, `notes`, `mail`, `paper`, `settings`, `chat`): a host's own menu entries for the
   calendar, to-do list or notes open the same pages as the phone, from the same engine. A server pairing is kept in
   the keyring (`shell.server_token(url)`), so the app and the host's panel connect with one pairing.
+* **1.5 additions** (Mona 0.16, optional, nothing changes for a 1.3 or 1.4 host): `code_folders()` returns
+  `[{'name', 'path', 'hint'}]`, the host's folders shown on the Code page under the host's label, one click to open
+  (SPM Studio: its scripts, personalisation, guides, documents, data and settings). The default names the folders of
+  `app_folders()`. `set_host` writes them to `<data>/engine/host-folders.json`, so an engine running in another
+  process shows them too.
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.

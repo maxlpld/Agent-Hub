@@ -64,6 +64,7 @@ export class PdfReader {
       h('span', { class: 'pdf-zoom-tools' }, button('Zoom out', { kind: 'ghost small', icon: 'minus', iconOnly: true, onclick: () => this.zoom(1 / 1.2) }),
         this.zoomEl, button('Zoom in', { kind: 'ghost small', icon: 'plus', iconOnly: true, onclick: () => this.zoom(1.2) }),
         button('Fit width', { kind: 'ghost small', onclick: () => this.fitWidth() })),
+      this.o.onSignMenu ? (this.signBtn = button('Sign', { kind: 'ghost small', icon: 'signature', onclick: () => this.o.onSignMenu(this.signBtn) })) : null,
       h('span', { class: 'pdf-find-box' }, this.findIn, this.findInfo),
       h('button', { type: 'button', class: 'btn ghost small pdf-hl-btn', title: 'Highlights', onclick: () => this.toggleSide() },
         icon('highlight'), h('span', { class: 'sr-only' }, 'Highlights'), this.hlCount));
@@ -385,6 +386,61 @@ export class PdfReader {
       : [h('p', { class: 'muted small-text' }, 'Select text to highlight it.')]));
   }
 
+  // ------------------------------------------------------------------ signing (0.16)
+  // Shows the signature on the page you are reading; drag it into place, drag the corner to size it, then
+  // "Sign here". Resolves to [{page, rect: [x1, y1, x2, y2] in PDF points}] or null.
+  placeSignature(sig) {
+    this.cancelPlacement();
+    const p = this.pages[this.current() - 1];
+    if (!p || !p.viewport) return Promise.resolve(null);
+    const pw = p.el.offsetWidth, ph = p.el.offsetHeight;
+    const ratio = (sig.height || 1) / (sig.width || 3);
+    let w = Math.min(pw * 0.35, 260 * this.scale), hgt = w * ratio;
+    const visibleTop = Math.max(0, this.scroller.scrollTop - p.el.offsetTop);
+    let x = pw - w - pw * 0.12, y = Math.min(ph - hgt - 10, visibleTop + Math.min(this.scroller.clientHeight, ph) * 0.55);
+    const img = h('img', { src: sig.url, alt: sig.name || 'Signature', draggable: 'false' });
+    const handle = h('span', { class: 'sig-handle', title: 'Drag to resize', 'aria-hidden': 'true' });
+    const ghost = h('div', { class: 'sig-ghost', role: 'img', 'aria-label': 'Signature to place' }, img, handle);
+    const place = () => { ghost.style.left = x + 'px'; ghost.style.top = y + 'px'; ghost.style.width = w + 'px'; ghost.style.height = hgt + 'px'; };
+    place();
+    p.el.append(ghost);
+    let mode = null, sx = 0, sy = 0, ox = 0, oy = 0, ow = 0;
+    const down = (e, m) => { e.preventDefault(); e.stopPropagation(); mode = m; sx = e.clientX; sy = e.clientY; ox = x; oy = y; ow = w; ghost.setPointerCapture(e.pointerId); };
+    ghost.addEventListener('pointerdown', (e) => down(e, e.target === handle ? 'size' : 'move'));
+    ghost.addEventListener('pointermove', (e) => {
+      if (!mode) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (mode === 'move') { x = Math.max(0, Math.min(pw - w, ox + dx)); y = Math.max(0, Math.min(ph - hgt, oy + dy)); }
+      else { w = Math.max(30, Math.min(pw - x, ow + dx)); hgt = w * ratio; if (y + hgt > ph) { hgt = ph - y; w = hgt / ratio; } }
+      place();
+    });
+    ghost.addEventListener('pointerup', () => { mode = null; });
+    return new Promise((resolve) => {
+      const finish = (ok) => {
+        let out = null;
+        if (ok) {
+          const [ax, ay] = p.viewport.convertToPdfPoint(x, y);
+          const [bx, by] = p.viewport.convertToPdfPoint(x + w, y + hgt);
+          out = [{ page: p.n, rect: [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)].map((v) => Math.round(v * 100) / 100) }];
+        }
+        this.cancelPlacement();
+        resolve(out);
+      };
+      this.placing = { ghost, bar: h('div', { class: 'pdf-sel-menu sig-bar docked', role: 'toolbar', 'aria-label': 'Place the signature' },
+        h('span', { class: 'small-text' }, `Page ${p.n}: drag the signature into place, drag its corner to size it.`),
+        button('Cancel', { kind: 'small', onclick: () => finish(false) }),
+        button('Sign here', { kind: 'small primary', icon: 'signature', onclick: () => finish(true) })), finish };
+      document.body.append(this.placing.bar);
+    });
+  }
+
+  cancelPlacement() {
+    if (!this.placing) return;
+    const pl = this.placing;
+    this.placing = null;
+    pl.ghost.remove(); pl.bar.remove();
+  }
+
   // ------------------------------------------------------------------ find
   async pageText(n) {
     if (!this.texts.has(n)) {
@@ -442,6 +498,7 @@ export class PdfReader {
 
   destroy() {
     this.hideMenu();
+    if (this.placing) this.placing.finish(false);
     document.removeEventListener('selectionchange', this.onSel);
     if (this.observer) this.observer.disconnect();
     if (this.resizeObs) this.resizeObs.disconnect();

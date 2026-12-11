@@ -8,7 +8,7 @@
 import { api } from './api.js';
 import { h, icon, button, clear, toast, put, confirmDialog } from './ui.js';
 import { bridge, call } from './bridge.js';
-import { toHtml } from './formula.js';
+import { toHtml, renderLatex } from './formula.js';
 
 const fx = (text) => h('span', { class: 'fx', html: toHtml(text || '') });
 
@@ -134,13 +134,32 @@ export class NewspaperView {
     h('div', { class: 'byline muted' }, (a.authors || []).slice(0, 8).join(', ') + ((a.authors || []).length > 8 ? ' et al.' : ''),
       ' · ', a.venue || '', ' · ', a.date || '', links.length ? [' · ', links.flatMap((l, i) => (i ? [' · ', l] : [l]))] : null));
     if (a.slot === 'background' && a.helps) box.append(h('p', { class: 'muted' }, 'Background: helps to understand ', h('em', {}, fx(a.helps))));
-    if (!t) box.append(h('h3', {}, 'Abstract'), h('p', {}, a.abstract ? fx(a.abstract) : 'No abstract available.'));
-    else {
-      for (const [k, title] of SECTIONS) if (t[k] && v(t[k])) box.append(h('h3', {}, title), h('p', {}, fx(v(t[k]))));
+    const url = `/api/v1/newspaper/editions/${encodeURIComponent(this.edition.id)}/articles/${encodeURIComponent(a.key)}`;
+    if (!t) {
+      if (a.why_plain) box.append(h('p', { class: 'paper-why-plain small-text' }, icon('info'), ' ', a.why_plain));
+      box.append(h('h3', {}, 'Abstract'), h('p', {}, a.abstract ? fx(a.abstract) : 'No abstract available.'));
+    } else {
+      for (const [k, title] of SECTIONS) {
+        if (t[k] && v(t[k])) box.append(h('h3', {}, title), h('p', {}, fx(v(t[k]))));
+        // 0.16: the paper explained step by step, right after the TL;DR, and its key equations after the method
+        if (k === 'tldr' && t.recap && v(t.recap)) {
+          box.append(h('h3', {}, 'The paper, explained'), h('div', { class: 'paper-recap' },
+            v(t.recap).split(/\n\s*\n/).filter((x) => x.trim()).map((p) => h('p', {}, fx(p.trim())))));
+        }
+        if (k === 'approach' && (t.key_equations || []).length) {
+          box.append(h('h3', {}, 'Key equations'), ...t.key_equations.map((e) => h('div', { class: 'paper-equation' },
+            h('div', { class: 'math display', html: renderLatex(e.latex || '') }),
+            h('p', {}, fx(v(e)), e.source_ref ? h('span', { class: 'muted small-text' }, ` (${e.source_ref})`) : null))));
+        }
+      }
       if ((t.results || []).length) box.append(h('h3', {}, 'Main results'), h('ul', {}, t.results.map((r) => h('li', {}, fx(v(r)), ' ',
         h('span', { class: 'muted small-text' }, `(${r.source_ref || 'no place given'})`), r.flag ? h('span', { class: 'flag small-text' }, ' ' + r.flag) : null))));
-      if (t.key_figure || a.figure) box.append(h('h3', {}, 'Key figure'), t.key_figure ? h('p', {}, fx(v(t.key_figure))) : null,
-        a.figure ? h('figure', {}, h('figcaption', { class: 'muted' }, `Figure ${a.figure.index} (original caption): `, fx(a.figure.caption))) : null);
+      if ((a.figures || []).length > 1) {
+        box.append(h('h3', {}, 'Figures'), ...a.figures.map((f) => h('div', { class: 'paper-figure' },
+          f.explain && v(f.explain) ? h('p', {}, fx(v(f.explain))) : null, this.figure(url, a, f))));
+      } else if (t.key_figure || a.figure) {
+        box.append(h('h3', {}, 'Key figure'), t.key_figure ? h('p', {}, fx(v(t.key_figure))) : null, a.figure ? this.figure(url, a, a.figure) : null);
+      }
       if (t.why_it_matters) box.append(h('div', { class: 'commentary' }, h('h3', {}, a.slot === 'exploration' ? 'Why this could matter to you' : 'Why it matters to you'),
         h('div', { class: 'small-text commentary-label' }, "Commentary: the assistant's own reasoning, not a claim of the paper"), h('p', {}, fx(v(t.why_it_matters)))));
       if ((t.limitations || []).length) box.append(h('h3', {}, 'Limits (as stated by the authors)'), h('ul', {}, t.limitations.map((x) => h('li', {}, fx(v(x))))));
@@ -151,7 +170,6 @@ export class NewspaperView {
         h('ul', {}, a.checks.map((c) => h('li', {}, `${c.check}: ${c.removed || c.flagged || ''}`)))));
     }
     // actions and feedback
-    const url = `/api/v1/newspaper/editions/${encodeURIComponent(this.edition.id)}/articles/${encodeURIComponent(a.key)}`;
     const star = button(a.star ? 'Starred' : 'Star', { icon: 'star', kind: 'small' + (a.star ? ' on' : ''), onclick: async () => {
       try { const r = await api.post(url + '/star', { star: !a.star }); a.star = r.star; star.classList.toggle('on', a.star); star.querySelector('span:last-child').textContent = a.star ? 'Starred' : 'Star'; }
       catch (err) { toast(err.message, 'error'); } } });
@@ -159,6 +177,7 @@ export class NewspaperView {
       button('Open PDF', { icon: 'file-pdf', kind: 'small', onclick: () => this.openPdf(url) }),
       button('Discuss in chat', { icon: 'chat-new', kind: 'small', onclick: () => this.discuss(url) }),
       a.abstract_only ? button('Get full text', { icon: 'download', kind: 'small', onclick: () => this.fullText(url) }) : null,
+      button(t ? 'Write it again' : 'Write it now', { icon: 'ai', kind: 'small' + (t ? '' : ' primary'), onclick: () => this.writeNow(url) }),
       a.abstract_only ? button('Use my PDF…', { icon: 'upload', kind: 'small', onclick: () => this.upload(url) }) : null, star));
     box.append(h('div', { class: 'paper-feedback' },
       rating('Quality of the presentation', fb.quality, (n) => api.post(url + '/rate', { quality: n })),
@@ -195,6 +214,48 @@ export class NewspaperView {
       const r = await api.post(url + '/discuss');
       this.state.pendingAttach = { chat: r.chat, files: r.files || [] };
       location.hash = '#/chat/' + r.chat;
+    } catch (err) { toast(err.message, 'error'); }
+  }
+
+  // 0.16: a figure of the paper — its picture cut from the PDF on the engine, else the page drawn here with PDF.js
+  figure(url, a, f) {
+    const box = h('figure', { class: 'paper-fig' });
+    const cap = h('figcaption', { class: 'muted' }, `Figure ${f.index} (original caption): `, fx(f.caption));
+    box.append(cap);
+    if (!a.pdf_file) return box;
+    api.request('GET', `${url}/figure/${f.index}`, undefined, { raw: true }).then((r) => r.blob()).then((blob) => {
+      const src = URL.createObjectURL(blob);
+      box.insertBefore(h('img', { src, alt: `Figure ${f.index}`, loading: 'lazy' }), cap);
+    }).catch(() => this.pageImage(url, f.page).then((canvas) => { if (canvas) box.insertBefore(canvas, cap); }).catch(() => {}));
+    return box;
+  }
+
+  async pageImage(url, page) {
+    if (!this.pdfCache) this.pdfCache = new Map();
+    if (!this.pdfCache.has(url)) {
+      this.pdfCache.set(url, (async () => {
+        const r = await api.request('GET', url + '/pdf', undefined, { raw: true });
+        if (!(r.headers.get('content-type') || '').includes('pdf')) return null;
+        const { openPdf } = await import('./pdfreader.js');
+        return openPdf(new Uint8Array(await r.arrayBuffer()));
+      })());
+    }
+    const doc = await this.pdfCache.get(url);
+    if (!doc) return null;
+    const pg = await doc.getPage(Math.max(1, Math.min(doc.numPages, page || 1)));
+    const vp = pg.getViewport({ scale: 1.4 });
+    const canvas = h('canvas', { class: 'paper-page', 'aria-label': `Page ${page} of the paper` });
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    await pg.render({ canvas, canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    return canvas;
+  }
+
+  async writeNow(url) {
+    toast('Writing the article (the full text when it can be found, else the abstract)…');
+    try {
+      const r = await api.post(url + '/write');
+      toast(r.rewritten ? 'Written' : (r.reason || 'Could not be written'), r.rewritten ? '' : 'error');
+      this.open(this.current);
     } catch (err) { toast(err.message, 'error'); }
   }
 

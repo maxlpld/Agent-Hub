@@ -369,6 +369,68 @@ def annotate(data: bytes, highlights: list[dict]) -> bytes:
     return _write(writer, compress=False)
 
 
+def stamp(data: bytes, placements: list[dict], password: str = '') -> bytes:
+    """0.16: pictures (signatures, stamps) drawn onto pages: ``placements`` = [{page, rect: [x1, y1, x2, y2] in PDF
+    points (as the reader gives them), png: bytes}]. The picture stays upright on a turned page."""
+    pypdf = _pypdf()
+    Image = _pil()
+    reader = _reader(data, password)
+    writer = _writer_from(reader)
+    count = len(writer.pages)
+    if not placements:
+        raise ToolError('place the signature on a page first')
+    for pl in placements:
+        page_no = int(pl.get('page') or 1)
+        if not 1 <= page_no <= count:
+            raise ToolError(f'page {page_no} does not exist')
+        try:
+            x1, y1, x2, y2 = [float(v) for v in pl['rect']]
+        except (KeyError, TypeError, ValueError):
+            raise ToolError('a placement needs its rectangle') from None
+        x1, x2, y1, y2 = min(x1, x2), max(x1, x2), min(y1, y2), max(y1, y2)
+        if x2 - x1 < 2 or y2 - y1 < 2:
+            raise ToolError('the signature is too small')
+        page = writer.pages[page_no - 1]
+        im = Image.open(io.BytesIO(pl['png'])).convert('RGBA')
+        overlay = _overlay_pdf(im, page.mediabox, (x1, y1, x2, y2), int(page.get('/Rotate', 0) or 0) % 360)
+        page.merge_page(pypdf.PdfReader(io.BytesIO(overlay)).pages[0])
+    return _write(writer, compress=False)
+
+
+def _overlay_pdf(im, mediabox, rect, rotate: int) -> bytes:
+    rgb = zlib.compress(im.convert('RGB').tobytes())
+    alpha = zlib.compress(im.getchannel('A').tobytes())
+    w, h = im.size
+    x1, y1, x2, y2 = rect
+    W, H = x2 - x1, y2 - y1
+    matrix = {0: (W, 0, 0, H, x1, y1), 90: (0, H, -W, 0, x2, y1), 180: (-W, 0, 0, -H, x2, y2),
+              270: (0, -H, W, 0, x1, y2)}[rotate if rotate in (0, 90, 180, 270) else 0]
+    content = ('q ' + ' '.join(f'{v:.3f}' for v in matrix) + ' cm /Sig Do Q').encode()
+    box = ' '.join(f'{float(v):.3f}' for v in (mediabox.left, mediabox.bottom, mediabox.right, mediabox.top))
+    objects = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        f'<< /Type /Page /Parent 2 0 R /MediaBox [{box}] /Contents 4 0 R /Resources << /XObject << /Sig 5 0 R >> >> >>'.encode(),
+        (f'<< /Length {len(content)} >>\nstream\n').encode() + content + b'\nendstream',
+        (f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 '
+         f'/Filter /FlateDecode /SMask 6 0 R /Length {len(rgb)} >>\nstream\n').encode() + rgb + b'\nendstream',
+        (f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8 '
+         f'/Filter /FlateDecode /Length {len(alpha)} >>\nstream\n').encode() + alpha + b'\nendstream',
+    ]
+    out = io.BytesIO()
+    out.write(b'%PDF-1.4\n')
+    offsets = []
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(f'{i} 0 obj\n'.encode() + obj + b'\nendobj\n')
+    xref = out.tell()
+    out.write(f'xref\n0 {len(objects) + 1}\n0000000000 65535 f \n'.encode())
+    for off in offsets:
+        out.write(f'{off:010d} 00000 n \n'.encode())
+    out.write(f'trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
+    return out.getvalue()
+
+
 def images_to_pdf(images: list[bytes], page: str = 'fit') -> bytes:
     """One page per picture (``fit``: each page has the picture's size; ``a4``: centred on A4 pages)."""
     Image = _pil()
@@ -669,7 +731,7 @@ OPERATIONS = {
     'pdf.reverse': ('pdf', 'Reverse the page order', True), 'pdf.extract': ('pdf', 'Extract pages to a new note', False),
     'pdf.split': ('pdf', 'Split into several notes', False), 'pdf.merge': ('pdf', 'Merge with other PDFs', False),
     'pdf.protect': ('pdf', 'Protect with a password', True), 'pdf.unlock': ('pdf', 'Remove the password', True),
-    'pdf.metadata': ('pdf', 'Title and author', True), 'pdf.annotate': ('pdf', 'Write the highlights into the PDF', False),
+    'pdf.metadata': ('pdf', 'Title and author', True), 'pdf.sign': ('pdf', 'Sign (place a signature)', True), 'pdf.annotate': ('pdf', 'Write the highlights into the PDF', False),
     'pdf.text': ('pdf', 'Text of the PDF as a note', False), 'pdf.images': ('pdf', 'Pages to pictures', False),
     'image.edit': ('image', 'Rotate, flip, resize, crop or grey', True), 'image.compress': ('image', 'Compress', True),
     'image.convert': ('image', 'Convert to another format', False), 'image.pdf': ('image', 'Pictures to one PDF', False),
@@ -754,6 +816,8 @@ def run(op: str, data: bytes, name: str, args: dict | None = None, others: list[
     if op == 'pdf.metadata':
         return {'files': [(name, set_metadata(data, args.get('title'), args.get('author'), args.get('subject')))],
                 'in_place': in_place}
+    if op == 'pdf.sign':
+        return {'files': [(name, stamp(data, args.get('placements') or [], pw))], 'in_place': in_place}
     if op == 'pdf.annotate':
         return {'files': [(f'{stem} (highlighted).pdf', annotate(data, args.get('highlights') or []))],
                 'in_place': False}

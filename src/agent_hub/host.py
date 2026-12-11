@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CONTRACT = (1, 4)
+CONTRACT = (1, 5)
 # 1.1 (Agent Hub 0.3): optional organizer_dir, legacy_todo_files, handle_reply, extra_instructions,
 #     settings_pages, project_actions, notify; all with safe defaults below.
 # 1.2 (Agent Hub 0.5): optional update_action, shared_data_dirs; settings_pages entries may carry a placement
@@ -19,6 +19,8 @@ CONTRACT = (1, 4)
 # 1.3 (Agent Hub 0.6): settings_pages entries may carry an icon and an intro (fifth and sixth elements); each host
 #     page is its own page named by its content. Optional agent_hub_versions(): which Agent Hub copy the host
 #     loaded (bundled, user-installed or standalone), so Agent Hub can be updated on its own inside the host.
+# 1.5 (Agent Hub 0.16): optional code_folders(): the host's folders (scripts, personalisation, documents …) listed
+#     on the Code page, one click to open; default: app_folders() named after their folder.
 
 GENERAL_PROJECTS = [
     {'id': 'everyday', 'name': 'Everyday & admin', 'folder': 'general',
@@ -76,6 +78,16 @@ class Host:
     def app_folders(self) -> list[Path]:
         """Folders the agent may always change (the host's own customization folders)."""
         return []
+
+    def code_folders(self) -> list[dict]:
+        """1.5: ``[{'name', 'path', 'hint'}]`` shown on the Code page under the host's name, to open in one click
+        (its scripts, personalisation, documents …). Default: :meth:`app_folders`, named after each folder."""
+        out = []
+        for p in self.app_folders():
+            p = Path(p)
+            out.append({'name': p.name.replace('_', ' ').replace('-', ' ').strip().capitalize() or str(p),
+                        'path': str(p), 'hint': ''})
+        return out
 
     def workspace(self, folder_key: str) -> Path | None:
         """Working folder for a project folder key, or None for the hub's own folder."""
@@ -200,7 +212,53 @@ def set_host(host: Host) -> Host:
     if problem:
         raise IncompatibleHost(problem)
     _current = host
+    remember_code_folders(host)
     return host
+
+
+def remember_code_folders(host: Host):
+    """1.5: the host's Code folders written next to the data (``engine/host-folders.json``), so an engine running
+    in another process (the background service) shows them too. Never raises."""
+    if getattr(host, 'name', 'standalone') == 'standalone':
+        return
+    try:
+        import json
+        folders = [f for f in host.code_folders() if f.get('path')]
+        target = Path(host.data_dir()) / 'engine' / 'host-folders.json'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({'host': getattr(host, 'label', host.name), 'folders': folders}, indent=1),
+                          encoding='utf8')
+    except Exception:
+        pass
+
+
+def code_folders_of(data_root: Path) -> dict:
+    """{'host': label, 'folders': [...]} for the Code page: from the host of this process, else from the file the
+    host wrote; only folders that exist."""
+    import json
+    host = current()
+    data = {'host': '', 'folders': []}
+    if getattr(host, 'name', 'standalone') != 'standalone':
+        try:
+            data = {'host': getattr(host, 'label', host.name), 'folders': list(host.code_folders())}
+        except Exception:
+            pass
+    if not data['folders']:
+        try:
+            data = json.loads((Path(data_root) / 'engine' / 'host-folders.json').read_text(encoding='utf8'))
+        except (OSError, ValueError):
+            pass
+    seen, folders = set(), []
+    for f in data.get('folders') or []:
+        try:
+            path = str(Path(str(f.get('path', ''))).expanduser().resolve())
+        except (OSError, ValueError):
+            continue
+        if path in seen or not Path(path).is_dir():
+            continue
+        seen.add(path)
+        folders.append({'name': str(f.get('name') or Path(path).name), 'path': path, 'hint': str(f.get('hint') or '')})
+    return {'host': str(data.get('host') or ''), 'folders': folders}
 
 
 def current() -> Host:

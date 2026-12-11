@@ -44,6 +44,23 @@ tries your library now, or lets you drop a PDF you have; the article is then rew
 ratings (quality of the presentation, relevance to you), quick tags (Too long, Too technical, Unclear figure
 explanation, Great pick, Not my field), a comment box and a **Star** (keeps the article after the retention period).
 
+## What an article explains (0.16)
+
+Each article explains the paper, not only its abstract: after the TL;DR comes **The paper, explained**, a recap built
+step by step (the context and the gap, what was done and why, what was found with its numbers, how the results
+support the conclusion, what it changes), in plain words with every notion defined, and never going beyond the
+source. Then the **key equations** (as in the paper, with what each symbol means) and the **figures** that illustrate
+the recap (up to three, each with what to look at), with their pictures cut from the PDF (the region above the
+caption; with PyMuPDF the best cut, otherwise the largest picture on the page, and in the app the page itself when
+there is no picture). Every number in the recap and the explanations is checked against the source; a sentence
+whose number is not there is removed.
+
+**Who writes**: an API key, then a local model, then **the agents** (Claude Code or Codex, with their own sign-in)
+when nothing else can, within the subscription guard; an agent whose usage is not reported yet may write (Settings ›
+Purrview › Writing model: *Let the agents write*, *Unknown usage is fine*, *Recap, equations and figures*). An
+article that stays "abstract only" says why, and **Write it now** writes it (from the kept PDF, a full text found
+now, or the abstract).
+
 ## Formulas (0.15)
 
 Titles and abstracts keep their formulas: subscripts and superscripts (`CO<sub>2</sub>`), MathML and TeX from the

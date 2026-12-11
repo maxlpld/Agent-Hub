@@ -229,9 +229,14 @@ you / review}`, `code.python {folder, python}`, `code.packages {folder}`. `POST 
 | POST | `/api/v1/notes/{id}/highlights` | `{add: {page, rects: [[x1, y1, x2, y2] in PDF points], text, note, color}}`, `{change: {id, color, note}}` or `{remove: id}`; answers `{highlights}`. Merged on the engine: never a conflict |
 | PUT | `/api/v1/notes/{id}/position` | `{page, zoom, top}`: where reading stopped, for the next device (event `notes.position`) |
 | GET | `/api/v1/notes/tools` | the operations (`op`, what they work on, `in_place`) and which of pypdf, Pillow and PyMuPDF are installed |
-| POST | `/api/v1/notes/{id}/tool` | `{op, args, others, as_new}`: run one operation (`pdf.compress`, `pdf.rotate`, `pdf.keep`, `pdf.delete`, `pdf.reverse`, `pdf.extract`, `pdf.split`, `pdf.merge`, `pdf.protect`, `pdf.unlock`, `pdf.metadata`, `pdf.annotate`, `pdf.text`, `pdf.images`, `image.edit`, `image.compress`, `image.convert`, `image.pdf`, `text.pdf`); answers `{note}` (changed in place, Undo keeps the old file) or `{created: [notes]}`, and `text` |
+| POST | `/api/v1/notes/{id}/tool` | `{op, args, others, as_new}`: run one operation (`pdf.compress`, `pdf.rotate`, `pdf.keep`, `pdf.delete`, `pdf.reverse`, `pdf.extract`, `pdf.split`, `pdf.merge`, `pdf.protect`, `pdf.unlock`, `pdf.metadata`, `pdf.sign` (`{placements: [{page, rect, signature}]}`), `pdf.annotate`, `pdf.text`, `pdf.images`, `image.edit`, `image.compress`, `image.convert`, `image.pdf`, `text.pdf`); answers `{note}` (changed in place, Undo keeps the old file) or `{created: [notes]}`, and `text` |
 | POST | `/api/v1/notes/tools/merge` | `{ids}`: PDFs merged, or pictures put into one PDF, as a new note |
 | POST | `/api/v1/notes/{id}/ask` | `{question, selection, page}`: a message in the note's own chat (made the first time) with the note's text and the passage; answers `{chat, run}` |
+| GET | `/api/v1/signatures` | 0.16: the saved signatures `{signatures: [{id, name, width, height, created}]}` |
+| POST | `/api/v1/signatures` | 0.16: the body is a picture (a drawn PNG, or a photo or scan of a signature; a light background becomes transparent, the border is cut); `?name=` |
+| GET | `/api/v1/signatures/{sid}/image` | 0.16: the signature as a transparent PNG |
+| PUT | `/api/v1/signatures/{sid}` | 0.16: `{name}` |
+| DELETE | `/api/v1/signatures/{sid}` | 0.16: delete a signature (PDFs already signed keep it) |
 | GET | `/api/v1/todo/notes` | the notes page: `{notes, version, updated}` |
 | PUT | `/api/v1/todo/notes` | `{notes, base}`: save; with `base` (the version the editor started from) a change saved meanwhile elsewhere answers 409 with the current notes |
 | GET | `/api/v1/mail/presets` | the mail providers (servers and hints) and whether passwords are kept safely |
@@ -283,6 +288,8 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 | POST | `/api/v1/newspaper/editions/{id}/articles/{article}/fulltext` | "Get full text": open access, then the library now (counts toward the daily maximum); the article is written again → `{ok, rewritten?, reason?, signin?}` |
 | POST | `/api/v1/newspaper/editions/{id}/articles/{article}/upload` | body: a PDF the user has → the article is written again from it |
 | GET | `/api/v1/newspaper/editions/{id}/articles/{article}/pdf` | the cached legal copy (`application/pdf`), else `{url}`: the open-access link, else the DOI link (through the library prefix when set); `?url=1` never sends the file |
+| POST | `/api/v1/newspaper/editions/{id}/articles/{article}/write` | 0.16: "Write it now" — written (again) from the kept PDF, a full text found now, or the abstract → `{ok, rewritten, reason?}` |
+| GET | `/api/v1/newspaper/editions/{id}/articles/{article}/figure/{n}` | 0.16: figure `n` of the article as PNG, cut from its PDF (404 when there is no picture of it) |
 | POST | `/api/v1/newspaper/editions/{id}/articles/{article}/discuss` | a new chat in "Research & literature" with the stored presentation and extracted text → `{chat, title, files}` (no download, no new summary) |
 | GET | `/api/v1/newspaper/printers` | `{printers, default, system: cups\|windows, error, renderer, devices}` (devices: paired desktops online that can print) |
 | POST | `/api/v1/newspaper/printers/test` | print a test page on the chosen printer |

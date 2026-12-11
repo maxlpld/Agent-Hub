@@ -30,6 +30,21 @@ switches a note between Markdown and plain text; *More › Download as a file* s
 
 On the phone the selection menu sits at the bottom of the screen, above the keyboard area.
 
+## Signing a PDF
+
+*Sign* in the reader's bar (or *Tools › Sign…*) lists your signatures, with their pictures, as in Apple's Preview:
+
+- **New signature…**: sign in the box with the mouse, the trackpad, a pen (pressure counts) or your finger, in black
+  or blue, or **import a picture** — a photo or scan of your signature on white paper; the paper becomes transparent
+  and the border is cut off. Give it a name (for example *Full signature* and *Initials*): keep as many as you like.
+- Choose one: it appears on the page you are reading. Drag it into place, drag its corner to size it, then *Sign
+  here*. The signature is written into the PDF (upright, even on a turned page); *Undo the last change* gives back
+  the unsigned file.
+- Your signatures are kept by the engine: drawn on the phone, they sign on the PC. *Manage signatures…* deletes
+  them; PDFs already signed keep theirs.
+
+This is a picture of your signature on the page (like Preview), not a certified digital signature.
+
 ## Tools
 
 *Tools* in the note's toolbar. A change made to the note itself keeps the earlier file: *Tools › Undo the last
@@ -44,7 +59,7 @@ change* (five steps back). Tools that make something new add new notes next to i
 | Merge with other PDFs (in the order you tick) | Compress |
 | Pages to pictures (PNG or JPEG) | Convert (PNG, JPEG, WebP, GIF, TIFF, BMP, PDF) |
 | Text of the PDF as a note | Put pictures into one PDF |
-| Title and author; protect with a password; remove the password | |
+| Sign (your saved signatures); title and author; protect with a password; remove the password | |
 | Copy with the highlights written in (real PDF highlight annotations) | |
 | Download; download with the highlights; replace with another file | Download; replace with another file |
 
@@ -62,7 +77,8 @@ installed on the engine's computer.
 Agents can read, search and change your notes and their files:
 
 - **Claude Code** and **Codex** get the `mona-notes` MCP server with every turn: `notes_list`, `note_read`,
-  `note_create`, `note_update`, `note_operations`, `note_tool`, `note_merge`, `note_import`, `note_export`.
+  `note_create`, `note_update`, `note_operations`, `note_tool`, `note_merge`, `note_import`, `note_export`,
+  `signatures_list` (to sign a PDF when you ask them to).
 - **Pi** and any agent with a shell use the same as a command (JSON on stdout):
 
   ```

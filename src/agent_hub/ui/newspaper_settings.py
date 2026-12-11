@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout
                                QLineEdit, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 CHOICES = {
-    'fallback': [('chain', 'Another API key, then a local model, then abstracts only'), ('abstract', 'Abstracts only')],
+    'fallback': [('chain', 'Another API key, then a local model, then the agents, then abstracts only'), ('abstract', 'Abstracts only')],
     'library_signin': [('session', 'Session: sign in once in a window'), ('password', 'Username and password')],
     'paper': [('A4', 'A4'), ('Letter', 'Letter')],
     'print_where': [('engine', 'On this computer or server'), ('device', 'On a paired desktop at home')],

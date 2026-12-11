@@ -59,12 +59,12 @@ def numbers_ok(statement: str, source_numbers: set[str]) -> list[str]:
 
 def _texts(art: dict):
     """(path, dict holding long/short) for every text of an article."""
-    for name in ('tldr', 'question', 'approach', 'why_it_matters'):
+    for name in ('tldr', 'recap', 'question', 'approach', 'why_it_matters'):
         if art.get(name):
             yield name, art[name]
     if art.get('key_figure'):
         yield 'key_figure', art['key_figure']
-    for name in ('results', 'limitations', 'glossary', 'read_next'):
+    for name in ('results', 'limitations', 'glossary', 'read_next', 'key_equations', 'figures'):
         for i, item in enumerate(art.get(name) or []):
             yield f'{name}[{i}]', item
 
@@ -85,13 +85,13 @@ def check(art: dict, source_text: str, valid_refs: set[str], references: list[di
                 continue
             kept.append(item)
         out[name] = kept
-    for name in ('tldr', 'question', 'approach', 'why_it_matters', 'key_figure'):
+    for name in ('tldr', 'recap', 'question', 'approach', 'why_it_matters', 'key_figure'):
         item = out.get(name)
         if not item:
             continue
         fixed = dict(item)
         for version in ('long', 'short'):
-            sentences = re.split(r'(?<=[.!?])\s+', item[version])
+            sentences = re.split(r'(?<=[.!?])[ \t]+|(?<=\n)', item[version])
             good = []
             for s in sentences:
                 bad = numbers_ok(s, src_numbers)
@@ -99,9 +99,9 @@ def check(art: dict, source_text: str, valid_refs: set[str], references: list[di
                     log.append({'check': 'number', 'field': f'{name}.{version}', 'removed': s[:300], 'numbers': bad})
                 else:
                     good.append(s)
-            fixed[version] = ' '.join(good).strip()
+            fixed[version] = re.sub(r' *\n *', '\n', ' '.join(good)).strip()
         if not fixed['long'] and not fixed['short']:
-            out[name] = None if name in ('key_figure', 'why_it_matters') else {'long': '', 'short': ''}
+            out[name] = None if name in ('key_figure', 'why_it_matters', 'recap') else {'long': '', 'short': ''}
         else:
             fixed['long'] = fixed['long'] or fixed['short']
             fixed['short'] = fixed['short'] or fixed['long']
@@ -130,6 +130,22 @@ def check(art: dict, source_text: str, valid_refs: set[str], references: list[di
         else:
             log.append({'check': 'read_next', 'field': f'read_next[{i}]', 'removed': item.get('title', '')[:200]})
     out['read_next'] = kept
+    # 0.16: equations and figures — their explanations keep only the sentences whose numbers are in the source
+    for name in ('key_equations', 'figures'):
+        kept = []
+        for i, item in enumerate(out.get(name) or []):
+            item = dict(item)
+            for version in ('long', 'short'):
+                good = [x for x in re.split(r'(?<=[.!?])\s+', item.get(version) or '')
+                        if not numbers_ok(x, src_numbers)]
+                if len(good) < len(re.split(r'(?<=[.!?])\s+', item.get(version) or '')):
+                    log.append({'check': 'number', 'field': f'{name}[{i}].{version}', 'removed': item.get(version, '')[:300]})
+                item[version] = ' '.join(good).strip()
+            if name == 'figures' and figures is not None and not any(f['index'] == item.get('figure_index') for f in figures):
+                log.append({'check': 'figure', 'field': f'figures[{i}]', 'removed': f"figure {item.get('figure_index')}"})
+                continue
+            kept.append(item)
+        out[name] = kept
     # key figure must exist among the extracted captions
     kf = out.get('key_figure')
     if kf and figures is not None and not any(f['index'] == kf.get('figure_index') for f in figures):

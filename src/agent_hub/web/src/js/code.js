@@ -79,7 +79,8 @@ export class CodeView {
       return;
     }
     const wanted = this.folder || load(LAST);
-    if (wanted && (overview.folders.some((f) => f.path === wanted) || overview.projects.some((p) => p.path === wanted))) {
+    if (wanted && (overview.folders.some((f) => f.path === wanted) || overview.projects.some((p) => p.path === wanted) ||
+        (overview.host_folders || []).some((f) => f.path === wanted))) {
       await this.openFolder(wanted, true);
     } else this.welcome();
   }
@@ -107,6 +108,11 @@ export class CodeView {
         h('p', { class: 'muted' }, 'Its files appear on the left. Run Python in the folder\'s .venv (found by itself), install packages, and ask Mona to write, fix or improve the code: you see every change and accept or reject it.'),
         h('div', { class: 'row' }, button('Browse…', { kind: 'primary', icon: 'folder-open', onclick: () => this.browse() }),
           pathInput, button('Open', { onclick: openTyped })),
+        // 0.16: the folders of the application Mona runs in (SPM Studio: scripts, personalisation, documents …)
+        (ov.host_folders || []).length ? h('h3', {}, ov.host || 'This application') : null,
+        (ov.host_folders || []).length ? h('div', { class: 'host-folders' }, ov.host_folders.map((f) =>
+          h('button', { type: 'button', class: 'host-folder', title: f.path, onclick: () => this.openFolder(f.path) },
+            icon('folder'), h('span', { class: 'recent-name' }, f.name), f.hint ? h('span', { class: 'muted small-text' }, f.hint) : null))) : null,
         ov.folders.length ? h('h3', {}, 'Recent') : null,
         ...ov.folders.map((f) => row(f)),
         ov.projects.length ? h('h3', {}, 'Mona projects') : null,

@@ -50,6 +50,8 @@ class NoteStore:
         self._legacy = legacy_text          # callable → the to-do list's single Notes page (migrated once)
         from .notefiles import NoteFiles
         self.files = NoteFiles(root)
+        from .signatures import SignatureStore
+        self.signatures = SignatureStore(root)            # 0.16: signatures for PDFs, shared by every device
 
     def _load(self) -> dict:
         data = read_json(self.path, {})
