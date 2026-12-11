@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { h, icon, button, toast, dialog, menu, markdown, confirmDialog } from './ui.js';
 import { renderPreview, previewKind } from './preview.js';
 import { PdfReader } from './pdfreader.js';
+import { chooseSignature, newSignature, manageSignatures } from './signatures.js';
 
 const QUESTIONS = {
   explain: (t) => `Explain this passage in plain words:\n\n"${t}"`,
@@ -124,7 +125,8 @@ export class FileNoteView {
         position: this.note.position || {},
         onHighlight: async (change) => (await api.post(`/api/v1/notes/${encodeURIComponent(this.note.id)}/highlights`, change)).highlights,
         onPosition: (pos) => { api.put(`/api/v1/notes/${encodeURIComponent(this.note.id)}/position`, pos).catch(() => {}); this.note.position = pos; },
-        onAsk: (kind, text, page) => this.ask(kind, text, page) });
+        onAsk: (kind, text, page) => this.ask(kind, text, page),
+        onSignMenu: (anchor) => chooseSignature(anchor, (sig) => this.sign(sig)) });
       await this.reader.mount(box);
     } else if (this.kind === 'image') {
       const url = URL.createObjectURL(blob);
@@ -164,6 +166,14 @@ export class FileNoteView {
       return;
     }
     panel.ask(QUESTIONS[kind](text), text, page);
+  }
+
+  // 0.16: place a signature on the page being read, then write it into the PDF (Undo keeps the unsigned file)
+  async sign(sig) {
+    if (!this.reader) return;
+    const placements = await this.reader.placeSignature(sig);
+    if (!placements) return;
+    await this.tool('pdf.sign', { placements: placements.map((p) => ({ ...p, signature: sig.id })) });
   }
 
   // ---------------------------------------------------------------- tools
@@ -247,6 +257,9 @@ export class FileNoteView {
         { label: 'Pages to pictures…', icon: 'file-image', onclick: () => this.toImages() },
         { label: 'Text of the PDF as a note', icon: 'file-doc', onclick: () => this.tool('pdf.text') },
         { label: 'Title and author…', icon: 'rename', onclick: async () => { const a = await this.askFor('Title and author', [{ key: 'title', label: 'Title', value: this.note.title }, { key: 'author', label: 'Author' }], 'Save'); if (a) this.tool('pdf.metadata', a); } },
+        { label: 'Sign…', icon: 'signature', onclick: () => chooseSignature(anchor, (sig) => this.sign(sig)) },
+        { label: 'New signature…', icon: 'plus', onclick: () => newSignature() },
+        { label: 'Manage signatures…', icon: 'gear', onclick: () => manageSignatures() },
         { label: 'Protect with a password…', icon: 'key', onclick: async () => { const a = await this.askFor('Protect with a password', [{ key: 'password', label: 'Password', type: 'password', hint: 'Needed to open the file in any reader. Mona does not keep it.' }], 'Protect'); if (a && a.password) this.tool('pdf.protect', a); } },
         { label: 'Remove the password…', icon: 'shield', onclick: async () => { const a = await this.askFor('Remove the password', [{ key: 'password', label: 'Current password', type: 'password' }], 'Remove'); if (a) this.tool('pdf.unlock', a); } },
         { label: 'Copy with the highlights written in', icon: 'highlight', onclick: () => this.tool('pdf.annotate') },

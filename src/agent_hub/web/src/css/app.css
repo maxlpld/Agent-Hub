@@ -1158,3 +1158,19 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .paper-fig { margin: .6em 0 1.2em; }
 .paper-fig img, .paper-fig canvas { display: block; max-width: 100%; height: auto; margin: 0 auto .4em; border-radius: 6px; background: #fff; }
 .paper-why-plain { padding: 8px 10px; border-radius: 8px; background: var(--surface-alt); display: flex; gap: 6px; align-items: flex-start; }
+
+/* 0.16: signatures */
+.sig-ghost { position: absolute; z-index: 4; outline: 2px dashed var(--accent); outline-offset: 2px; cursor: move; touch-action: none; background: rgba(255,255,255,.05); }
+.sig-ghost img { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.sig-handle { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; cursor: nwse-resize; }
+.sig-bar { gap: 8px; }
+.sig-dialog { display: flex; flex-direction: column; gap: 10px; }
+.sig-dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sig-dialog input[type=text] { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; background: var(--surface); font: inherit; }
+.sig-pad { border: 1px dashed var(--border); border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; display: block; }
+.sig-pad.hidden, .sig-imported.hidden { display: none; }
+.sig-imported { max-width: 100%; max-height: 200px; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid var(--border); }
+.sig-thumb { height: 22px; max-width: 90px; object-fit: contain; margin-left: auto; background: #fff; border-radius: 4px; padding: 1px 3px; }
+.sig-thumb.big { height: 44px; max-width: 160px; margin-left: 0; }
+.sig-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.sig-manage { min-width: min(380px, 80vw); max-height: 50vh; overflow: auto; }

@@ -23,6 +23,12 @@ class NotesFileRoutes:
         r('PUT', b + '/{id}/position', self.notes_position)
         r('POST', b + '/{id}/tool', self.notes_tool)
         r('POST', b + '/{id}/ask', self.notes_ask)
+        # 0.16: signatures (drawn or imported once, used on every device)
+        r('GET', '/api/v1/signatures', lambda q: {'signatures': self._notes().signatures.list()})
+        r('POST', '/api/v1/signatures', self.signature_add)
+        r('GET', '/api/v1/signatures/{sid}/image', lambda q: (200, self._notes().signatures.image(q.params['sid']), 'image/png'))
+        r('PUT', '/api/v1/signatures/{sid}', lambda q: self._notes().signatures.rename(q.params['sid'], str(q.get('name') or '')))
+        r('DELETE', '/api/v1/signatures/{sid}', self.signature_delete)
 
     # ---- helpers
     def _notes(self):
@@ -37,6 +43,20 @@ class NotesFileRoutes:
         if not raw:
             raise ValueError('send the file as the request body')
         return raw, str(q.body.get('_type') or '')
+
+    # ---- signatures
+    def signature_add(self, q):
+        """The body is the picture (a drawn signature as PNG, or a photo or scan of one); ``?name=``."""
+        data, _ = self._raw_body(q)
+        item = self._notes().signatures.add(data, urllib.parse.unquote(q.q('name', '')))
+        self.engine.events.publish('organizer.changed', kind='signatures')
+        return item
+
+    def signature_delete(self, q):
+        if not self._notes().signatures.delete(q.params['sid']):
+            raise KeyError('no such signature')
+        self.engine.events.publish('organizer.changed', kind='signatures')
+        return {'deleted': True}
 
     # ---- import, read, replace
     def notes_import(self, q):
@@ -146,6 +166,15 @@ class NotesFileRoutes:
             name = (note.get('title') or 'Note') + ('.txt' if note.get('kind') == 'txt' else '.md')
         if op == 'pdf.annotate' and 'highlights' not in args:
             args['highlights'] = note.get('highlights') or []
+        if op == 'pdf.sign':                         # 0.16: the signatures by id → their pictures
+            placed = []
+            for pl in args.get('placements') or []:
+                try:
+                    png = self._notes().signatures.image(str(pl.get('signature') or ''))
+                except KeyError:
+                    raise ApiError(400, 'choose one of your signatures')
+                placed.append(dict(pl, png=png))
+            args['placements'] = placed
         others = [self._notes().files.read(str(i)) for i in body.get('others') or []]
         try:
             result = doctools.run(op, data, name, args, others)

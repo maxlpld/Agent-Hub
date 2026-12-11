@@ -199,6 +199,8 @@ TOOLS = [
      '"strong"}, pdf.rotate {"angle": 90, "pages": "1-3"}, pdf.delete {"pages": "4"}, pdf.keep {"pages": "3,1,2"}, '
      'pdf.extract {"pages": "2-5"}, pdf.split {"every": 1} or {"ranges": "1-3, 4-"}, pdf.protect {"password"}, '
      'pdf.unlock {"password"}, pdf.metadata {"title", "author"}, pdf.annotate (writes the highlights into a copy), '
+     'pdf.sign {"placements": [{"page": 1, "rect": [x1, y1, x2, y2] in PDF points, "signature": "<id from '
+     'signatures_list>"}]} (only when the user asked to sign), '
      'pdf.text, image.edit {"rotate", "flip", "width", "height", "percent", "crop", "grey"}, image.compress '
      '{"level"}, image.convert {"format": "png|jpeg|webp|pdf"}, text.pdf (a PDF of a text note), doc.pdf (Word, Excel, '
      'PowerPoint or OpenDocument to PDF, with LibreOffice). Changes in place '
@@ -207,6 +209,8 @@ TOOLS = [
          'id': _ID, 'op': {'type': 'string'}, 'args': {'type': 'object'},
          'others': {'type': 'array', 'items': {'type': 'string'}, 'description': 'more note ids (merge)'},
          'as_new': {'type': 'boolean', 'default': False}}}},
+    {'name': 'signatures_list', 'description': "The user's saved signatures (id, name, size) for pdf.sign. Sign "
+     'only when the user asked for it.', 'inputSchema': {'type': 'object', 'properties': {}}},
     {'name': 'note_merge', 'description': 'Merge PDFs (or put pictures into one PDF) as a new note, in this order.',
      'inputSchema': {'type': 'object', 'required': ['ids'], 'properties': {'ids': {'type': 'array', 'items': {'type': 'string'}}}}},
     {'name': 'note_import', 'description': 'Put a file from this computer into Notes (Markdown and text become '
@@ -234,6 +238,8 @@ def call_tool(name: str, a: dict):
     if name == 'note_tool':
         return note_tool(str(a.get('id', '')), str(a.get('op', '')), a.get('args') or {}, a.get('others') or [],
                          bool(a.get('as_new')))
+    if name == 'signatures_list':
+        return call('GET', '/api/v1/signatures').get('signatures', [])
     if name == 'note_merge':
         return note_merge([str(i) for i in a.get('ids') or []])
     if name == 'note_import':
