@@ -1150,3 +1150,11 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .pdf-reader .pdf-bar .pdf-find { width: 170px; flex: none; min-width: 0; padding: 4px 10px; }
 .pdf-reader .pdf-bar > span { flex: none; white-space: nowrap; }
 @media (max-width: 760px) { .pdf-reader .pdf-bar .pdf-find { width: 100px; } .pdf-reader .pdf-bar { gap: 4px; } .pdf-zoom-tools .btn:last-child { display: none; } }
+
+/* 0.16: Purrview — the recap, key equations and figures */
+.paper-recap p { margin: .55em 0; line-height: 1.6; }
+.paper-equation { margin: .4em 0 .8em; padding: .4em .8em; border-left: 3px solid var(--border); }
+.paper-equation .math.display { font-size: 1.12em; margin: .2em 0 .4em; }
+.paper-fig { margin: .6em 0 1.2em; }
+.paper-fig img, .paper-fig canvas { display: block; max-width: 100%; height: auto; margin: 0 auto .4em; border-radius: 6px; background: #fff; }
+.paper-why-plain { padding: 8px 10px; border-radius: 8px; background: var(--surface-alt); display: flex; gap: 6px; align-items: flex-start; }

@@ -22,10 +22,11 @@ import re
 import subprocess
 import time
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2          # 0.16: a pedagogical recap, the key equations and up to three key figures
 SYSTEM_PROMPT = """You write one article of a personal research newspaper about one scientific paper.
 
-Reader: a researcher in a neighbouring field. Explain, do not paraphrase sentence by sentence.
+Reader: a researcher in a neighbouring field. Explain, do not paraphrase sentence by sentence: the reader should
+understand the paper from your article without opening it, and be able to trust every word of it.
 
 Rules, without exception:
 - Keep the authors' claims and numbers exactly as written in the source, with their units.
@@ -34,6 +35,16 @@ Rules, without exception:
 - "limitations": only limitations the authors state themselves; an empty list if they state none.
 - "results": every item cites where it is in the source ("source_ref": a section name or "p. N" exactly as marked in
   the source text, such as "Results" or "p. 4").
+- "recap": the heart of the article, a clear and pedagogical synthesis of the whole paper (not the abstract
+  reworded): the context and the gap, what was done and why it was done that way, what was found (with the numbers),
+  how the results support the conclusion, and what it changes. Build it up step by step, from the simple to the
+  precise, define every notion on first use, use the paper's own equations and figures to explain. Never deform:
+  nothing in it may go beyond, soften or exaggerate what the source says.
+- "key_equations": the one to three central equations of the paper, in LaTeX, copied from the source as exactly as
+  the text allows (same symbols); for each, what it expresses and what every symbol means; an empty list if the
+  paper has no central equation or the text does not show it clearly.
+- "figures": the one to three figures (or tables) that best illustrate the recap, by their number in the captions
+  given, each with what it shows and what to look at in it. "key_figure" is the most important one of them.
 - "key_figure": the number of one figure from the captions given, and what to look at in it.
 - "read_next": only works from the paper's own reference list or from the list of today's candidates given below,
   copied exactly (title and DOI); an empty list otherwise.
@@ -42,6 +53,9 @@ Rules, without exception:
 
 Answer with one JSON object only, no other text, with exactly these fields:
 {"tldr": {"long": "two sentences", "short": "one sentence"},
+ "recap": {"long": "four to eight paragraphs, separated by blank lines", "short": "one paragraph"},
+ "key_equations": [{"latex": "E = mc^2", "source_ref": "p. 3", "long": "what it says, each symbol", "short": ""}],
+ "figures": [{"figure_index": 2, "long": "what it shows, what to look at", "short": ""}],
  "question": {"long": "", "short": ""},
  "approach": {"long": "system or sample, method, instrument and conditions as stated", "short": ""},
  "results": [{"long": "", "short": "", "source_ref": ""}],
@@ -59,6 +73,7 @@ STYLE_RULES = """Style:
   SO4^2-) or in \\ce{...}, and mathematics in LaTeX between $...$ (e.g. $T_c = 90$ K, $\\Delta G$). The paper shows
   them with proper subscripts; never spell "CO 2" or drop the indices."""
 TEXT_FIELDS = ('tldr', 'question', 'approach', 'why_it_matters')
+OPTIONAL_TEXT = ('recap',)            # 0.16: kept when given (an older answer without it is still valid)
 LIST_FIELDS = ('results', 'limitations', 'glossary', 'read_next')
 PRICES = {   # USD per million tokens (input, output) — rough public list prices, used only for estimates
     'claude-haiku': (1.0, 5.0), 'claude-sonnet': (3.0, 15.0), 'claude-opus': (15.0, 75.0),
@@ -66,7 +81,7 @@ PRICES = {   # USD per million tokens (input, output) — rough public list pric
     'gpt-4.1': (2.0, 8.0), 'gpt-5-mini': (0.25, 2.0), 'gemini-2.5-flash': (0.3, 2.5), 'mistral-small': (0.2, 0.6),
     'deepseek': (0.3, 1.2),
 }
-OUTPUT_ESTIMATE = 1800          # tokens per paper (long + short versions)
+OUTPUT_ESTIMATE = 3400          # tokens per paper (long + short versions, recap included)
 
 
 class SchemaError(ValueError):
@@ -78,9 +93,11 @@ class OverBudget(RuntimeError):
 
 
 # ---------------------------------------------------------------- prompt (cached prefix first)
-def prefix(notes: str = '', language: str = 'English') -> str:
+def prefix(notes: str = '', language: str = 'English', recap: bool = True) -> str:
     """The cached part: identical for every paper of an edition and across days (changes only with the notes)."""
     out = SYSTEM_PROMPT + '\n\n' + STYLE_RULES + f'\n- Write in {language}.'
+    if not recap:
+        out += '\n- Leave "recap" out and give empty "key_equations" and "figures" lists.'
     if notes.strip():
         out += '\n\nWriting notes from the reader (follow them):\n' + notes.strip()
     return out
@@ -163,6 +180,28 @@ def validate(obj) -> dict:
         out['key_figure'] = dict(_pair(kf, 'key_figure'), figure_index=idx) if idx else None
     else:
         out['key_figure'] = None
+    for name in OPTIONAL_TEXT:
+        out[name] = _pair(obj[name], name) if obj.get(name) else None
+    out['key_equations'] = []
+    for x in (obj.get('key_equations') or [])[:3]:
+        if isinstance(x, dict) and str(x.get('latex', '')).strip():
+            try:
+                pair = _pair(x, 'key_equations')
+            except SchemaError:
+                pair = {'long': '', 'short': ''}
+            out['key_equations'].append(dict(pair, latex=str(x['latex']).strip().strip('$').strip(),
+                                             source_ref=str(x.get('source_ref', '')).strip()))
+    out['figures'] = []
+    for x in (obj.get('figures') or [])[:3]:
+        try:
+            idx = int((x or {}).get('figure_index'))
+            out['figures'].append(dict(_pair(x, 'figures'), figure_index=idx))
+        except (TypeError, ValueError, SchemaError):
+            continue
+    if out.get('key_figure') and not any(f['figure_index'] == out['key_figure']['figure_index'] for f in out['figures']):
+        out['figures'].insert(0, dict(out['key_figure']))
+    elif not out.get('key_figure') and out['figures']:
+        out['key_figure'] = dict(out['figures'][0])
     out['limitations'] = [_pair(x, 'limitations') for x in obj.get('limitations') or [] if isinstance(x, dict)]
     out['glossary'] = [dict(_pair(x, 'glossary'), term=str(x.get('term', '')).strip())
                        for x in obj.get('glossary') or [] if isinstance(x, dict) and x.get('term')]
@@ -208,7 +247,7 @@ class ApiWriter(Writer):
 
     # anthropic
     def _anthropic_params(self, job, pre):
-        return {'model': self.model, 'max_tokens': 4096,
+        return {'model': self.model, 'max_tokens': 8192,
                 'system': [{'type': 'text', 'text': pre, 'cache_control': {'type': 'ephemeral'}}],
                 'messages': [{'role': 'user', 'content': job['user']}]}
 
@@ -327,8 +366,8 @@ class LocalWriter(Writer):
 class CliWriter(Writer):
     """A subscription agent (Claude Code or Codex) in print mode — only when the user chose it explicitly."""
 
-    def __init__(self, backend: dict, model: str = '', run=subprocess.run):
-        self.backend, self.run = backend, run
+    def __init__(self, backend: dict, model: str = '', run=None):
+        self.backend, self.run = backend, run or subprocess.run
         self.key = backend.get('key', '')
         self.group = backend.get('group', '')
         self.model = model
@@ -376,6 +415,8 @@ def usage_guard(backend: dict, limits_get, conf: dict, now: float | None = None)
     info = limits_get(backend.get('group', '')) if limits_get else None
     windows = [w for w in ((info or {}).get('windows') or {}).values() if w.get('used') is not None]
     if not windows:
+        if conf.get('guard_allow_unknown', True):           # 0.16: unknown usage no longer blocks the agents
+            return True, ''
         return False, 'its usage is not reported, so the usage guard keeps it free'
     pct = float(conf.get('guard_percent', 50)) / 100
     hours = float(conf.get('guard_hours', 4))
@@ -411,6 +452,15 @@ def chain(conf: dict, backends: list[dict], limits_get=None, now: float | None =
     if conf.get('fallback', 'chain') == 'chain' or chosen is None:
         order += [b for b in api if b not in order]
         order += [b for b in local if b not in order]
+    # 0.16: the agents (Claude Code, Codex) write when nothing else can, before "abstract only" — within the guard
+    if conf.get('agents_write', True) and conf.get('fallback', 'chain') == 'chain':
+        for b in backends:
+            if b.get('kind') in ('claude-code', 'codex') and b not in order and b is not chosen:
+                ok, why = usage_guard(b, limits_get, conf, now)
+                if ok:
+                    order.append(b)
+                else:
+                    notes.append(f"{b.get('label', b['key'])} skipped: {why}")
     return order, notes
 
 

@@ -1105,8 +1105,14 @@ export class SettingsView {
       toggle('Batch requests', c.batch_api !== false, (v) => this.npSave({ batch_api: v }), 'Cheaper, slower requests when the account offers them.'),
       this.npNumber('Subscription guard (%)', 'guard_percent', c, 0, 100, 'A subscription is used only below this share of its window …'),
       this.npNumber('Guard reset (hours)', 'guard_hours', c, 0, 168, '… and only when its window resets within this many hours.'),
-      field('When the model is unavailable', select([['chain', 'Another API key, then a local model, then abstracts only'], ['abstract', 'Abstracts only']],
-        c.fallback, (v) => this.npSave({ fallback: v })))));
+      field('When the model is unavailable', select([['chain', 'Another API key, then a local model, then the agents, then abstracts only'], ['abstract', 'Abstracts only']],
+        c.fallback, (v) => this.npSave({ fallback: v }))),
+      toggle('Let the agents write', c.agents_write !== false, (v) => this.npSave({ agents_write: v }),
+        'Claude Code or Codex write the articles when no API key or local model can, within the subscription guard.'),
+      toggle('Unknown usage is fine', c.guard_allow_unknown !== false, (v) => this.npSave({ guard_allow_unknown: v }),
+        'An agent whose usage is not reported yet may still write.'),
+      toggle('Recap, equations and figures', c.recap !== false, (v) => this.npSave({ recap: v }),
+        'Each article explains the whole paper step by step, with its key equations and the figures that illustrate it.')));
   }
 
   async np_library(p) {

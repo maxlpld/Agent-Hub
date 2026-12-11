@@ -56,6 +56,9 @@ DEFAULTS = {
     'guard_percent': 50,                  # a subscription is skipped above this share of its window …
     'guard_hours': 4,                     # … or when its window resets later than this
     'fallback': 'chain',                  # chain (another key → local → abstract only) · abstract
+    'agents_write': True,                 # 0.16: Claude Code / Codex write when no key or local model can
+    'guard_allow_unknown': True,          # 0.16: a subscription whose usage is not reported may write
+    'recap': True,                        # 0.16: the pedagogical recap, key equations and figures in each article
     'token_cap': 8000,                    # extracted text sent per paper
     'notes_every_days': 7,                # writing notes condensed weekly …
     'notes_after_comments': 10,           # … or after this many new comments

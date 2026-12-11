@@ -262,6 +262,74 @@ def figure_image(pdf: bytes, page: int) -> bytes | None:
         return None
 
 
+def figure_crop(pdf: bytes, page: int, index: int | None = None, zoom: float = 2.0) -> bytes | None:
+    """0.16: a picture of one figure (graph, plot, scan, table) as PNG: with PyMuPDF, the region above its caption
+    ("Figure N" / "Fig. N") that holds the drawings and images, else the whole page; without PyMuPDF, the largest
+    picture embedded on the page (pypdf + Pillow). None when there is nothing to show."""
+    try:
+        import fitz
+    except ImportError:
+        fitz = None
+    if fitz is not None:
+        try:
+            with fitz.open(stream=pdf, filetype='pdf') as doc:
+                pg = doc[page - 1]
+                area = pg.rect
+                caption = None
+                if index:
+                    for label in (f'Figure {index}', f'Fig. {index}', f'FIG. {index}', f'Fig {index}', f'Table {index}'):
+                        hits = pg.search_for(label)
+                        if hits:
+                            caption = hits[0]
+                            break
+                boxes = [pg.get_image_bbox(im) for im in pg.get_images(full=True)]
+                try:
+                    boxes += [d['rect'] for d in pg.get_drawings() if d['rect'].width > 4 or d['rect'].height > 4]
+                except Exception:
+                    pass
+                boxes = [b for b in boxes if b.is_valid and not b.is_empty and b.width < area.width * 1.01]
+                clip = None
+                if caption is not None:
+                    above = [b for b in boxes if b.y1 <= caption.y0 + 4 and b.y0 >= caption.y0 - area.height * 0.75]
+                    if above:
+                        clip = fitz.Rect(above[0])
+                        for b in above[1:]:
+                            clip |= b
+                        clip |= fitz.Rect(area.x0 + 20, caption.y0, area.x1 - 20, min(area.y1, caption.y1 + 40))
+                if clip is None and boxes:
+                    biggest = max(boxes, key=lambda b: b.width * b.height)
+                    if biggest.width * biggest.height > area.width * area.height * 0.05:
+                        clip = biggest
+                if clip is not None:
+                    clip = (clip + (-6, -6, 6, 6)) & area
+                pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip)
+                return pix.tobytes('png')
+        except Exception:
+            pass
+    try:
+        from pypdf import PdfReader
+        from PIL import Image
+        reader = PdfReader(io.BytesIO(pdf))
+        imgs = list(reader.pages[page - 1].images)
+        best = None
+        for im in imgs:
+            try:
+                pil = im.image
+            except Exception:
+                continue
+            if pil is not None and (best is None or pil.width * pil.height > best.width * best.height):
+                best = pil
+        if best is None or best.width * best.height < 20_000:
+            return None
+        if best.mode not in ('RGB', 'RGBA', 'L'):
+            best = best.convert('RGB')
+        out = io.BytesIO()
+        best.save(out, 'PNG')
+        return out.getvalue()
+    except Exception:
+        return None
+
+
 def condense(info: dict, abstract: str, token_cap: int = 8000) -> str:
     """Abstract + end of the introduction + results / discussion + conclusion + every caption, with page and
     section markers (``[p. 3, Results]``) the writer cites, cut to about ``token_cap`` tokens (4 characters each)."""

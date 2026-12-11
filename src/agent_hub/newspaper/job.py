@@ -317,7 +317,7 @@ class Newspaper:
             learned = self.crew.writer_notes()                # what the crew learned from the fact checker
             if learned:
                 notes = (notes.rstrip() + '\n' if notes.strip() else '') + learned
-        pre = write.prefix(notes, conf['language'])
+        pre = write.prefix(notes, conf['language'], conf.get('recap', True))
         jobs = []
         for a in prepared:
             cached = self.store.cached(a['id']) or {}
@@ -334,7 +334,14 @@ class Newspaper:
         skip_notes: list[str] = []
         writers = self._writers(conf, client, skip_notes)
         edition['notes'] += skip_notes
-        results, rows = write.write_all(jobs, writers, pre, conf, self._deadline(conf, now), log) if jobs else ({}, [])
+        errors: list[str] = []
+
+        def wlog(*x):
+            if x and x[0] in ('writer-error', 'schema', 'budget'):
+                errors.append(f'{x[1]}: {x[0].replace("-", " ")}' + (f' ({str(x[2])[:160]})' if len(x) > 2 and x[0] != 'budget' else ''))
+            log(*x)
+        results, rows = write.write_all(jobs, writers, pre, conf, self._deadline(conf, now), wlog) if jobs else ({}, [])
+        job_ids = {j['id'] for j in jobs}
         # 7. verify
         self._progress(edition, 'verify', 0, len(prepared))
         for a in prepared:
@@ -350,6 +357,7 @@ class Newspaper:
             elif not a.get('text'):
                 a['text'] = None                                  # abstract only: metadata and abstract, no text
                 a['writer'] = ''
+                a['why_plain'] = self._why_plain(a, a['id'] in job_ids, writers, skip_notes, errors)
                 self.store.cache(a['id'], source_text=a['_source'], figures=a.get('_figures') or [],
                                  references=a.get('_refs') or [], title=a.get('title', ''))
         # 8. publish
@@ -461,10 +469,21 @@ class Newspaper:
         return a
 
     @staticmethod
+    def _why_plain(a: dict, was_job: bool, writers: list, skipped: list[str], errors: list[str]) -> str:
+        """0.16: why an article shows only its abstract, in one sentence the page shows above it."""
+        if not was_job:
+            return 'Only a very short abstract is available, too little to write from. Get the full text to have it explained.'
+        if not writers:
+            why = '; '.join(skipped) if skipped else 'there is no API key, no local model and no agent (Claude Code, Codex) to write with'
+            return f'Not written: no model could write it ({why}). Settings › Purrview › Writing model.'
+        return ('Not written: ' + ('; '.join(dict.fromkeys(errors))[:400] if errors else 'the writing model gave no usable answer')
+                + '. Press "Write it now" to try again.')
+
+    @staticmethod
     def _public_article(a: dict) -> dict:
         keep = ('id', 'title', 'authors', 'venue', 'date', 'doi', 'arxiv', 'links', 'abstract', 'slot', 'slot_label',
                 'reason', 'helps', 'access', 'abstract_only', 'license', 'text', 'checks', 'writer', 'concepts',
-                'sources', 'fulltext_url', 'pdf_file', 'oa_url')
+                'sources', 'fulltext_url', 'pdf_file', 'oa_url', 'why_plain')
         out = {k: a.get(k) for k in keep if k in a}
         out['key'] = st.cache_key(a['id'])             # URL-safe id of the article
         out['star'] = False
@@ -475,20 +494,48 @@ class Newspaper:
         if fig:
             fig['image_allowed'] = verify.image_allowed(a.get('license', ''), private=False)
             out['figure'] = fig
+        # 0.16: the figures that illustrate the recap (their captions, pages and the writer's explanation)
+        figs = []
+        for item in t.get('figures') or []:
+            f = next((dict(x) for x in a.get('_figures') or [] if x['index'] == item.get('figure_index')), None)
+            if f:
+                f['image_allowed'] = verify.image_allowed(a.get('license', ''), private=False)
+                f['explain'] = {'long': item.get('long', ''), 'short': item.get('short', '')}
+                figs.append(f)
+        if figs:
+            out['figures'] = figs
         return out
 
     def _images(self, edition: dict) -> dict:
-        """Figure images for the private copy (from the cached full texts)."""
+        """Figure images for the private copy (from the cached full texts): {article id: {figure index: PNG}}."""
         out = {}
         for a in edition.get('articles') or []:
-            fig, name = a.get('figure'), a.get('pdf_file')
-            if fig and name:
-                path = self.store.edition_dir(edition['id']) / 'files' / name
-                if path.is_file():
-                    img = fulltext.figure_image(path.read_bytes(), fig['page'])
-                    if img:
-                        out[a['id']] = img
+            figs = list(a.get('figures') or ([a['figure']] if a.get('figure') else []))
+            for fig in figs:
+                img = self.figure_png(edition['id'], a, fig['index'])
+                if img:
+                    out.setdefault(a['id'], {})[fig['index']] = img
         return out
+
+    def figure_png(self, eid: str, a: dict, index: int) -> bytes | None:
+        """0.16: one figure of an article as PNG, cut from its PDF once and kept next to it."""
+        name = a.get('pdf_file')
+        figs = list(a.get('figures') or []) + ([a['figure']] if a.get('figure') else [])
+        fig = next((f for f in figs if f.get('index') == index), None)
+        if not name or not fig:
+            return None
+        folder = self.store.edition_dir(eid) / 'files'
+        cached = folder / f"{name.rsplit('.', 1)[0]}-fig{int(index)}.png"
+        if cached.is_file():
+            return cached.read_bytes()
+        path = folder / name
+        if not path.is_file():
+            return None
+        img = fulltext.figure_crop(path.read_bytes(), int(fig['page']), int(index)) or \
+            fulltext.figure_image(path.read_bytes(), int(fig['page']))
+        if img:
+            cached.write_bytes(img)
+        return img
 
     # ---------------------------------------------------------------- reading the editions
     def editions(self) -> list[dict]:
@@ -591,37 +638,63 @@ class Newspaper:
         a = self.article(eid, aid)
         return self._rewrite(eid, a, {'pdf': data, 'via': 'upload', 'source': 'upload', 'url': '', 'license': ''})
 
-    def _rewrite(self, eid: str, a: dict, got: dict) -> dict:
-        """The article written again from the full text (one writing call, within the budget)."""
+    def write_now(self, eid: str, aid: str) -> dict:
+        """0.16: "Write it now" — the article written (again) by the writing chain: from the PDF already kept, else
+        from a full text found now, else from the abstract."""
+        a = self.article(eid, aid)
+        if a.get('pdf_file'):
+            path = self.store.edition_dir(eid) / 'files' / a['pdf_file']
+            if path.is_file():
+                return self._rewrite(eid, a, {'pdf': path.read_bytes(), 'via': a.get('access') or 'open-access',
+                                              'source': 'kept', 'url': a.get('fulltext_url', ''),
+                                              'license': a.get('license', '')})
+        found = self.get_full_text(eid, aid)
+        if found.get('ok') and found.get('rewritten'):
+            return found
+        return self._rewrite(eid, a, None)
+
+    def _rewrite(self, eid: str, a: dict, got: dict | None) -> dict:
+        """The article written again from the full text (one writing call, within the budget); ``got`` None: from
+        the abstract."""
         conf = self.conf
         client = self.hooks.client(conf.get('contact_email', ''))
         prepared = self._from_pdf(dict(a), eid, conf, got)
         profile = prof.Profile(conf, prof.load_state(self.root))
-        pre = write.prefix(self.feedback.notes(), conf['language'])
+        pre = write.prefix(self.feedback.notes(), conf['language'], conf.get('recap', True))
         job = {'id': a['id'], 'user': write.user_message(prepared, prepared['_source'], self._profile_text(profile),
-                                                         [], False)}
-        writers = self._writers(conf, client, [])
-        results, rows = write.write_all([job], writers, pre, conf, None, lambda *x: self._log(*x))
+                                                         [], prepared['abstract_only'])}
+        skipped: list[str] = []
+        writers = self._writers(conf, client, skipped)
+        errors: list[str] = []
+
+        def wlog(*x):
+            if x and x[0] in ('writer-error', 'schema', 'budget'):
+                errors.append(f'{x[1]}: {x[0].replace("-", " ")}' + (f' ({str(x[2])[:160]})' if len(x) > 2 and x[0] != 'budget' else ''))
+            self._log(*x)
+        results, rows = write.write_all([job], writers, pre, conf, None, wlog)
         for row in rows:
             self.hooks.record_usage(dict(row, edition=eid))
         res = results.get(a['id'])
         changes = {'access': prepared['access'], 'abstract_only': prepared['abstract_only'],
                    'pdf_file': prepared.get('pdf_file'), 'fulltext_url': prepared.get('fulltext_url', '')}
         if res is None:
-            self.store.update_article(eid, a['id'], **changes)
-            return {'ok': True, 'rewritten': False, 'reason': 'The full text is kept, but no model could write the '
-                                                                'article again (budget or no model).'}
+            why = self._why_plain(prepared, True, writers, skipped, errors)
+            self.store.update_article(eid, a['id'], why_plain=why, **changes)
+            self.hooks.publish('newspaper.ready', edition=eid)
+            return {'ok': True, 'rewritten': False, 'reason': why}
         checked, checks = verify.check(res['article'], prepared['_source'], prepared['_valid_refs'],
                                        prepared.get('_refs') or [], [], prepared.get('_figures'))
         self.store.cache(a['id'], article=checked, checks=checks, writer=res['writer'], schema=write.SCHEMA_VERSION,
-                         basis='fulltext', source_text=prepared['_source'], figures=prepared.get('_figures') or [],
+                         basis='abstract' if prepared['abstract_only'] else 'fulltext', source_text=prepared['_source'],
+                         figures=prepared.get('_figures') or [],
                          references=prepared.get('_refs') or [], title=a.get('title', ''))
         fig = next((dict(f) for f in prepared.get('_figures') or [] if checked.get('key_figure') and
                     f['index'] == checked['key_figure']['figure_index']), None)
         if fig:
             fig['image_allowed'] = verify.image_allowed(prepared.get('license', ''), private=False)
+        public = self._public_article(dict(prepared, text=checked))
         self.store.update_article(eid, a['id'], text=checked, checks=checks, writer=res['writer'], figure=fig,
-                                  **changes)
+                                  figures=public.get('figures') or [], why_plain='', **changes)
         self.hooks.publish('newspaper.ready', edition=eid)
         return {'ok': True, 'rewritten': True}
 

@@ -159,6 +159,8 @@ class NewspaperRoutes:
         r('POST', art + '/fulltext', lambda q: self.paper.get_full_text(q.params['id'], q.params['article']))
         r('POST', art + '/upload', self.np_upload)
         r('GET', art + '/pdf', self.np_article_pdf)
+        r('POST', art + '/write', lambda q: self.paper.write_now(q.params['id'], q.params['article']))   # 0.16
+        r('GET', art + '/figure/{n}', self.np_figure)
         r('POST', art + '/discuss', lambda q: self.paper.discuss(q.params['id'], q.params['article']))
         r('GET', base + '/printers', lambda q: self._np_printers())
         r('POST', base + '/printers/test', self.np_test_page)
@@ -257,6 +259,18 @@ class NewspaperRoutes:
         if found.get('path') and q.q('url') != '1':
             return 200, Path(found['path']).read_bytes(), 'application/pdf'
         return found if found.get('url') else {'file': True}
+
+    def np_figure(self, q):
+        """0.16: one figure of an article (cut from its PDF), PNG; 404 when there is no picture of it."""
+        a = self.paper.article(q.params['id'], q.params['article'])
+        try:
+            index = int(q.params['n'])
+        except ValueError:
+            raise KeyError('no such figure')
+        png = self.paper.figure_png(q.params['id'], a, index)
+        if not png:
+            raise KeyError('no picture of this figure')
+        return 200, png, 'image/png'
 
     # ---- printing
     def _np_printers(self):

@@ -26,6 +26,11 @@ def esc(text) -> str:
     return html.escape(str(text or ''), quote=True)
 
 
+def to_latex_html(src) -> str:
+    from ..formula import render_latex
+    return render_latex(str(src or ''))
+
+
 def fx(text) -> str:
     """Prose with its formulas (0.15): LaTeX, \\ce{} and plain chemistry such as CO2 as sub/superscripts."""
     from ..formula import to_html
@@ -73,8 +78,11 @@ def _text(item, version) -> str:
 
 
 def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, glossary: bool = True,
-                 image_data: bytes | None = None) -> str:
+                 image_data=None) -> str:
+    """``image_data``: the PNG of the key figure, or (0.16) {figure index: PNG} for every figure shown."""
     t = a.get('text') or {}
+    images = image_data if isinstance(image_data, dict) else ({(a.get('figure') or {}).get('index'): image_data}
+                                                              if image_data else {})
     badges = [f'<span class="badge">{esc(a.get("slot_label") or "New")}</span>']
     if a.get('access') == 'open-access':
         badges.append('<span class="badge">Open access</span>')
@@ -94,17 +102,40 @@ def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, 
     if a.get('slot') == 'background' and a.get('helps'):
         parts.append(f'<p class="why">Background: helps to understand <em>{fx(a["helps"])}</em></p>')
     if not t:
+        if a.get('why_plain'):
+            parts.append(f'<p class="why">{esc(a["why_plain"])}</p>')
         parts.append(f'<h3>Abstract</h3><p>{fx(a.get("abstract") or "No abstract available.")}</p>')
     for key, title in SECTION_TITLES:
         if t.get(key) and (t[key].get(version) or t[key].get('long')):
             parts.append(f'<h3>{title}</h3><p>{_text(t[key], version)}</p>')
+        if key == 'tldr' and t.get('recap') and (t['recap'].get(version) or t['recap'].get('long')):
+            paras = [p for p in re.split(r'\n\s*\n', t['recap'].get(version) or t['recap']['long']) if p.strip()]
+            parts.append('<h3>The paper, explained</h3>' + ''.join(f'<p>{fx(p.strip())}</p>' for p in paras))
+        if key == 'approach' and t.get('key_equations'):
+            items = ''.join(f'<div class="equation"><div class="math display">{to_latex_html(e.get("latex", ""))}</div>'
+                            f'<p>{_text(e, version)}'
+                            + (f' <span class="ref">({esc(e.get("source_ref"))})</span>' if e.get('source_ref') else '')
+                            + '</p></div>' for e in t['key_equations'])
+            parts.append(f'<h3>Key equations</h3>{items}')
     if t.get('results'):
         items = ''.join(f'<li>{_text(r, version)} <span class="ref">({esc(r.get("source_ref"))})</span>'
                         + (f' <span class="flag">{esc(r["flag"])}</span>' if r.get('flag') else '') + '</li>'
                         for r in t['results'])
         parts.append(f'<h3>Main results</h3><ul>{items}</ul>')
+    figs = a.get('figures') or []
+    if len(figs) > 1:                                               # 0.16: the figures that illustrate the recap
+        blocks = []
+        for f in figs:
+            png = images.get(f.get('index'))
+            img = (f'<img alt="Figure {esc(f.get("index"))}" src="data:image/png;base64,{base64.b64encode(png).decode()}">'
+                   if png and (private or f.get('image_allowed')) else '')
+            explain = f'<p>{_text(f.get("explain"), version)}</p>' if (f.get('explain') or {}).get('long') else ''
+            blocks.append(f'{explain}<figure style="--fig:{figure_scale}">{img}<figcaption>Figure {esc(f.get("index"))} '
+                          f'(original caption): {fx(f.get("caption"))} — {fx(a.get("title"))}</figcaption></figure>')
+        parts.append('<h3>Figures</h3>' + ''.join(blocks))
     fig = a.get('figure')
-    if t.get('key_figure') or fig:
+    image_data = images.get((fig or {}).get('index')) if fig else None
+    if len(figs) <= 1 and (t.get('key_figure') or fig):
         img = ''
         if image_data and fig and (private or fig.get('image_allowed')):
             img = f'<img alt="Figure {esc(fig.get("index"))}" src="data:image/png;base64,{base64.b64encode(image_data).decode()}">'

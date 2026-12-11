@@ -322,16 +322,28 @@ def test_usage_guard_blocks_a_busy_or_unknown_subscription():
     soon = {'windows': {'five_hour': {'used': 0.2, 'resets_at': now + 3600}}}
     far = {'windows': {'weekly': {'used': 0.2, 'resets_at': now + 5 * 86400}}}
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: busy, conf, now)[0] is False
-    assert write.usage_guard(CLAUDE_BACKEND, lambda g: None, conf, now)[0] is False      # unknown: blocked
+    # 0.16: unknown usage lets the agent write by default; "Unknown usage is fine" off blocks it as before
+    assert write.usage_guard(CLAUDE_BACKEND, lambda g: None, conf, now) == (True, '')
+    assert write.usage_guard(CLAUDE_BACKEND, lambda g: None, dict(conf, guard_allow_unknown=False), now)[0] is False
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: far, conf, now)[0] is False
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: soon, conf, now) == (True, '')
     order, notes = write.chain(conf, [CLAUDE_BACKEND, API_BACKEND, LOCAL_BACKEND], lambda g: busy, now)
     assert [b['key'] for b in order] == ['api:c1', 'ollama:small'] and 'skipped' in notes[0]
     order, _ = write.chain(conf, [CLAUDE_BACKEND, API_BACKEND, LOCAL_BACKEND], lambda g: soon, now)
     assert order[0]['key'] == 'claude-code'
-    # a subscription is never used unless chosen explicitly
+    # 0.16: a subscription not chosen comes last, after every key and local model ("Let the agents write") …
     order, _ = write.chain({'fallback': 'chain'}, [CLAUDE_BACKEND, API_BACKEND_2, API_BACKEND, LOCAL_BACKEND])
+    assert [b['key'] for b in order] == ['api:c2', 'api:c1', 'ollama:small', 'claude-code']
+    # … and never with that setting off, or with "abstracts only"
+    order, _ = write.chain({'fallback': 'chain', 'agents_write': False}, [CLAUDE_BACKEND, API_BACKEND_2, API_BACKEND, LOCAL_BACKEND])
     assert [b['key'] for b in order] == ['api:c2', 'api:c1', 'ollama:small']
+    order, _ = write.chain({'fallback': 'abstract'}, [CLAUDE_BACKEND])
+    assert order == []
+    # alone, the agent writes (the case that showed only abstracts), unless its window is busy
+    order, notes = write.chain({'fallback': 'chain'}, [CLAUDE_BACKEND], lambda g: None, now)
+    assert [b['key'] for b in order] == ['claude-code']
+    order, notes = write.chain(dict(conf, writing_backend=''), [CLAUDE_BACKEND], lambda g: busy, now)
+    assert order == [] and 'skipped' in notes[0]
 
 
 # ------------------------------------------------------------------------------------------ verify
