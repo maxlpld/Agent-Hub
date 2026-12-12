@@ -40,6 +40,11 @@ DEFAULTS = {
     'journals': [],                       # ISSN or name (resolved through OpenAlex)
     'rss_feeds': [],
     'contact_email': '',                  # polite API use and Unpaywall; private, never exported
+    'published_only': True,               # 0.19: only work published in a journal; preprints are left out
+    'journal_quality': 'established',     # 0.19: established (h-index / citedness, or a journal you listed) · any
+    'journal_min_h_index': 100,
+    'journal_min_citedness': 6.0,
+    'use_consensus': True,                # 0.19: Consensus (when signed in) finds papers and gives each its context
     'use_openalex': True,
     'use_crossref': True,
     'use_semantic_scholar': True,
@@ -50,7 +55,7 @@ DEFAULTS = {
     'writing_model': '',                  # '' = the backend's own model
     'shortlist_model': '',                # '' = the local judge model, if any
     'embedding_model': '',                # '' = no local embeddings: TF-IDF
-    'daily_token_budget': 60000,          # input + output tokens of one edition
+    'daily_token_budget': 300000,         # input + output tokens of one edition (0.19: whole papers, two calls)
     'cost_cap_usd': 0.0,                  # 0 = no cost cap
     'batch_api': True,                    # use the provider's batch API when it has one
     'guard_percent': 50,                  # a subscription is skipped above this share of its window …
@@ -59,7 +64,11 @@ DEFAULTS = {
     'agents_write': True,                 # 0.16: Claude Code / Codex write when no key or local model can
     'guard_allow_unknown': True,          # 0.16: a subscription whose usage is not reported may write
     'recap': True,                        # 0.16: the pedagogical recap, key equations and figures in each article
-    'token_cap': 8000,                    # extracted text sent per paper
+    'token_cap': 24000,                   # extracted text sent per paper (0.19: the whole paper, not a selection)
+    'review_pass': True,                  # 0.19: a second call checks the article against the paper and corrects it
+    'read_figures': True,                 # 0.19: the writer looks at pictures of the paper's figures
+    'require_full_text': True,            # 0.19: a paper that cannot be read in full gives way to one that can
+    'settings_version': 2,                # 2 = 0.19 (older files get the new reading defaults once)
     'notes_every_days': 7,                # writing notes condensed weekly …
     'notes_after_comments': 10,           # … or after this many new comments
     # ---- Library access (institutional proxy)
@@ -123,6 +132,18 @@ def validate(found: dict) -> dict:
                 out[key] = float(value)
         elif isinstance(value, type(default)):
             out[key] = value
+    if int((found or {}).get('settings_version') or 1) < 2 and found:
+        # 0.19: a file of an earlier version: the old reading defaults (a selection of 8000 tokens, 60000 a day)
+        # could not hold a whole paper and its review; values the user changed stay
+        if out['token_cap'] == 8000:
+            out['token_cap'] = DEFAULTS['token_cap']
+        if out['daily_token_budget'] == 60000:
+            out['daily_token_budget'] = DEFAULTS['daily_token_budget']
+    out['settings_version'] = DEFAULTS['settings_version']
+    if out['journal_quality'] not in ('established', 'any'):
+        out['journal_quality'] = 'established'
+    out['journal_min_h_index'] = max(0, min(2000, out['journal_min_h_index']))
+    out['journal_min_citedness'] = max(0.0, min(200.0, out['journal_min_citedness']))
     out['time'] = out['time'] if TIME.match(out['time']) else DEFAULTS['time']
     out['print_time'] = out['print_time'] if TIME.match(out['print_time']) else DEFAULTS['print_time']
     out['days'] = sorted({int(d) for d in out['days'] if isinstance(d, int) and 0 <= d <= 6})

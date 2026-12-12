@@ -36,7 +36,7 @@
        "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
       },
       {
-       "code": "curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker"
+       "code": "curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker"
       },
       {
        "text": "Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server."
@@ -48,13 +48,13 @@
        "text": "Download the installer from the latest release, read it, then run it. It creates a user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1."
       },
       {
-       "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh\nless install.sh\nsudo bash install.sh"
+       "code": "curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/install.sh\nless install.sh\nsudo bash install.sh"
       },
       {
        "text": "Or with Docker Compose (the engine is published on 127.0.0.1 only):"
       },
       {
-       "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
+       "code": "curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
       },
       {
        "text": "To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing."
@@ -121,7 +121,7 @@
      "title": "7. Updating",
      "body": [
       {
-       "code": "sudo bash install.sh --update\n# or, with Docker (in the folder of docker-compose.yml):\ncurl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
+       "code": "sudo bash install.sh --update\n# or, with Docker (in the folder of docker-compose.yml):\ncurl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
       }
      ]
     },
@@ -164,7 +164,7 @@
        "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
       },
       {
-       "code": "curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker"
+       "code": "curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker"
       },
       {
        "text": "Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server."
@@ -176,13 +176,13 @@
        "text": "Same installer as on a home server (it creates the user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1):"
       },
       {
-       "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh\nless install.sh\nsudo bash install.sh"
+       "code": "curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/install.sh\nless install.sh\nsudo bash install.sh"
       },
       {
        "text": "Or Docker Compose:"
       },
       {
-       "code": "curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
+       "code": "curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml\ndocker compose up -d --build"
       },
       {
        "text": "To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing."

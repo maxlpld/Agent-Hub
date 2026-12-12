@@ -70,6 +70,8 @@ class FakeNet:
         self.writer = writer or (lambda body: article_json())
         self.library_ok = library_ok
         self.pdf = fake_pdf(PAPER_PAGES)
+        self.small_journals: set = set()
+        self.by_doi: dict = {'results': []}
 
     def __call__(self, method, url, headers, data, timeout):
         self.requests.append({'method': method, 'url': url, 'headers': dict(headers), 'data': data})
@@ -81,7 +83,16 @@ class FakeNet:
             return 200, {}, (fixture('arxiv.xml') if sq.startswith('cat:') else EMPTY_ATOM).encode()
         if host == 'api.openalex.org':
             if path == '/sources':
+                asked = (q.get('filter') or [''])[0]
+                if asked.startswith('issn:'):                 # 0.19: the journals' figures (established or not)
+                    rows = [{'display_name': 'Journal ' + i, 'issn_l': i, 'issn': [i], 'type': 'journal',
+                             'summary_stats': {'h_index': 12 if i in self.small_journals else 300,
+                                               '2yr_mean_citedness': 1.0}}
+                            for i in asked[5:].split('|')]
+                    return 200, {}, json.dumps({'results': rows}).encode()
                 return 200, {}, json.dumps({'results': [{'issn_l': '1234-5678'}]}).encode()
+            if (q.get('filter') or [''])[0].startswith('doi:'):
+                return 200, {}, json.dumps(self.by_doi).encode()
             return 200, {}, fixture('openalex.json').encode()
         if host == 'api.crossref.org':
             if path == '/works':

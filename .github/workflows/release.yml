@@ -1,25 +1,71 @@
 name: Release
-# Public repository: push a tag vX.Y.Z (after local CI passed on that commit) and this workflow tests, builds the
-# wheel with the web interface, install.sh, install-desktop.sh, docker-compose.yml, the pin file and SHA256SUMS.txt, and publishes.
+# A release needs nothing but a merge: when main gets a commit whose version (src/agent_hub/__init__.py) has no
+# release yet, this workflow tests it, builds the wheel with the web interface, install.sh, install-desktop.sh,
+# docker-compose.yml, the pin file and SHA256SUMS.txt, creates the tag vX.Y.Z on that commit and publishes.
+# So: bump the version, write the CHANGELOG section, merge — nothing to push by hand.
+# Pushing a tag vX.Y.Z still works, and so does Actions › Release › Run workflow (an existing tag, or a new one
+# with "create the tag" ticked). A failed run publishes nothing; re-running it replaces nothing that is published.
 on:
   push:
     tags: ['v*']
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag, e.g. v0.4.3'
+        description: 'Tag to (re)publish, e.g. v0.4.3'
         required: true
+      create_tag:
+        description: 'Create the tag on the selected branch commit if it does not exist yet'
+        type: boolean
+        default: false
 permissions:
   contents: write
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 jobs:
-  release:
+  decide:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      tag: ${{ steps.d.outputs.tag }}
+      ref: ${{ steps.d.outputs.ref }}
+      go: ${{ steps.d.outputs.go }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          CREATE: ${{ github.event.inputs.create_tag }}
+        run: |
+          version=$(sed -n "s/^__version__ = '\(.*\)'/\1/p" src/agent_hub/__init__.py)
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"; ref="$GITHUB_REF_NAME"; go=true
+          elif [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"; go=true
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then ref="$tag"
+            elif [ "$CREATE" = "true" ]; then ref="$GITHUB_SHA"
+            else echo "::error::Tag $tag does not exist (tick 'create the tag' to create it here)"; exit 1; fi
+          else
+            # a push to main: release only a version that has no release yet
+            tag="v$version"; ref="$GITHUB_SHA"
+            if gh release view "$tag" >/dev/null 2>&1; then go=false; echo "Release $tag exists: nothing to do."
+            elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then go=false; echo "Tag $tag exists (its own run releases it)."
+            else go=true; fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "ref=$ref" >> "$GITHUB_OUTPUT"; echo "go=$go" >> "$GITHUB_OUTPUT"
+  release:
+    needs: decide
+    if: needs.decide.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.decide.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.decide.outputs.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -58,9 +104,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          assets="dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/install-desktop.sh dist/docker-compose.yml dist/SHA256SUMS.txt"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/install-desktop.sh dist/docker-compose.yml dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" $assets --clobber
           else
-            gh release create "$TAG" dist/*.whl dist/agent_hub.pin.json dist/install.sh dist/install-desktop.sh dist/docker-compose.yml dist/SHA256SUMS.txt \
-              --verify-tag --title "Agent Hub $TAG" --notes-file notes.md
+            # creates the tag on the tested commit when it does not exist yet
+            gh release create "$TAG" $assets --target "$(git rev-parse HEAD)" --title "Mona $TAG" --notes-file notes.md
           fi

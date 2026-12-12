@@ -48,7 +48,15 @@ def status() -> dict:
         return {'installed': True, 'login': '', 'error': str(exc)[:200]}
     if r.returncode == 0 and r.stdout.strip():
         return {'installed': True, 'login': r.stdout.strip().splitlines()[0][:60], 'error': ''}
-    return {'installed': True, 'login': '', 'error': (r.stderr or r.stdout).strip()[:200]}
+    return {'installed': True, 'login': '', 'error': _short_error((r.stderr or r.stdout).strip())}
+
+
+def _short_error(text: str) -> str:
+    """gh's own message in one short line (its "run gh auth login" advice is on the page already)."""
+    low = text.lower()
+    if 'gh auth login' in low or 'not logged in' in low or 'authentication' in low:
+        return ''                                         # simply: not signed in
+    return ' '.join(text.split())[:100]
 
 
 def can_push(repo: str) -> bool | None:

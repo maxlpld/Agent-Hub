@@ -24,7 +24,8 @@ ARXIV_ID = re.compile(r'(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(v\d+)?', r
 def paper(**fields) -> dict:
     p = {'title': '', 'abstract': '', 'authors': [], 'venue': '', 'date': '', 'doi': '', 'arxiv': '',
          'links': {}, 'sources': [], 'oa_url': '', 'license': '', 'cited_by': 0, 'citations_by_year': {},
-         'references': [], 'concepts': [], 'issn': [], 'retracted': False, 'kind': 'article', 'openalex': ''}
+         'references': [], 'concepts': [], 'issn': [], 'retracted': False, 'kind': 'article', 'openalex': '',
+         'oa_urls': [], 'source_id': ''}
     p.update({k: v for k, v in fields.items() if v not in (None, '')})
     p['doi'] = norm_doi(p['doi'])
     p['arxiv'] = norm_arxiv(p['arxiv'])
@@ -36,6 +37,28 @@ def paper(**fields) -> dict:
         p['links'].setdefault('arxiv', 'https://arxiv.org/abs/' + p['arxiv'])
     p['id'] = key(p)
     return p
+
+
+# DOI prefixes of preprint servers and repositories (arXiv, bioRxiv / medRxiv, ChemRxiv, Research Square,
+# Preprints.org, SSRN, Zenodo, OSF, TechRxiv, Authorea): a work with only such a DOI is not published yet
+PREPRINT_DOI = ('10.48550/', '10.1101/', '10.26434/', '10.21203/', '10.20944/', '10.2139/', '10.5281/', '10.31219/',
+                '10.36227/', '10.22541/', '10.31234/', '10.31235/', '10.32942/')
+PREPRINT_VENUES = ('arxiv', 'biorxiv', 'medrxiv', 'chemrxiv', 'ssrn', 'research square', 'preprints.org', 'zenodo',
+                   'techrxiv', 'osf preprints', 'authorea', 'hal ', 'open science framework')
+
+
+def is_published(p: dict) -> bool:
+    """0.19: published in a journal (peer reviewed), not only a preprint: it has a journal DOI, and its venue is
+    not a preprint server. An arXiv entry with the DOI of its journal version counts as published."""
+    doi = p.get('doi') or ''
+    if not doi or doi.startswith(PREPRINT_DOI):
+        return False
+    if p.get('kind') == 'preprint' and 'arxiv' not in (p.get('sources') or []):
+        return False
+    venue = str(p.get('venue') or '').lower()
+    if 'arxiv' in (p.get('sources') or []) and (not venue or venue == 'arxiv'):
+        return True                                       # the journal's DOI is on the arXiv entry
+    return not any(v in venue for v in PREPRINT_VENUES)
 
 
 def norm_doi(doi: str) -> str:
@@ -126,7 +149,11 @@ def parse_openalex(data: dict) -> list[dict]:
             if 'arxiv' in str((l.get('source') or {}).get('display_name', '')).lower():
                 arxiv = norm_arxiv(l.get('landing_page_url') or l.get('pdf_url') or '')
         ids = w.get('ids') or {}
+        pdfs = [l.get('pdf_url') for l in [best] + list(w.get('locations') or []) if l.get('pdf_url')]
+        preprint = str(w.get('type') or '') == 'preprint' or str(src.get('type') or '') == 'repository'
         out.append(paper(
+            kind='preprint' if preprint else ('review' if str(w.get('type') or '') == 'review' else 'article'),
+            oa_urls=list(dict.fromkeys(pdfs)), source_id=src.get('id', ''),
             title=w.get('display_name') or w.get('title'), abstract=openalex_abstract(w.get('abstract_inverted_index')),
             authors=[(a.get('author') or {}).get('display_name', '') for a in w.get('authorships') or []],
             venue=src.get('display_name', ''), issn=list(src.get('issn') or []), date=w.get('publication_date', ''),
@@ -184,7 +211,8 @@ def parse_semantic_scholar(data: dict) -> dict:
         refs.append(paper(title=r.get('title', ''), doi=ext.get('DOI', ''), arxiv=ext.get('ArXiv', ''),
                           date=str(r.get('year') or ''), authors=[a.get('name', '') for a in r.get('authors') or []],
                           venue=r.get('venue', ''), sources=['semantic-scholar']))
-    return {'citation_count': int((data or {}).get('citationCount') or 0),
+    return {'pdf': ((data or {}).get('openAccessPdf') or {}).get('url') or '',
+            'citation_count': int((data or {}).get('citationCount') or 0),
             'influential': int((data or {}).get('influentialCitationCount') or 0), 'references': refs}
 
 
@@ -230,7 +258,7 @@ def merge(a: dict, b: dict) -> dict:
     for k, v in second.items():
         if k in ('links',):
             out['links'] = dict(v, **first.get('links', {}))
-        elif k in ('sources', 'concepts', 'issn'):
+        elif k in ('sources', 'concepts', 'issn', 'oa_urls'):
             out[k] = list(dict.fromkeys(list(first.get(k) or []) + list(v or [])))
         elif k == 'references':
             out[k] = list(dict.fromkeys(list(first.get(k) or []) + list(v or [])))
@@ -273,7 +301,7 @@ def deduplicate(papers: list[dict]) -> list[dict]:
 
 
 # ---------------------------------------------------------------- collection (through net.Client)
-def collect(conf: dict, profile, client, since: dt.date, log=None) -> list[dict]:
+def collect(conf: dict, profile, client, since: dt.date, log=None, extra=None) -> list[dict]:
     """New papers since ``since`` from every source set in ``conf``; a failing source is logged and skipped."""
     log = log or (lambda *a: None)
     found: list[dict] = []
@@ -297,11 +325,15 @@ def collect(conf: dict, profile, client, since: dt.date, log=None) -> list[dict]
     issns = resolve_journals(conf.get('journals') or [], client, mail, log)
     if conf.get('use_openalex', True) and (issns or queries):
         filters = [f'from_publication_date:{since.isoformat()}']
+        if conf.get('published_only', True):              # 0.19: journal articles and reviews, no preprints
+            filters += ['type:article|review', 'primary_location.source.type:journal']
         if issns:
             filters.append('primary_location.source.issn:' + '|'.join(issns[:40]))
         params = dict(mail, filter=','.join(filters), **{'per-page': 100, 'sort': 'publication_date:desc'})
         if queries and not issns:
-            params['search'] = ' '.join(queries[:6])
+            # 0.19: any of the interests (each as a phrase), not all of them at once: several keywords used to
+            # find almost nothing
+            params['search'] = ' OR '.join('"' + q.replace('"', ' ').strip() + '"' for q in queries[:8] if q.strip())
         guard('openalex', lambda: parse_openalex(client.get_json(OPENALEX + '/works', params=params)))
     if conf.get('use_crossref', True) and issns:
         for issn in issns[:20]:
@@ -310,7 +342,26 @@ def collect(conf: dict, profile, client, since: dt.date, log=None) -> list[dict]
             guard('crossref ' + issn, lambda p=params: parse_crossref(client.get_json(CROSSREF + '/works', params=p)))
     for url in conf.get('rss_feeds') or []:
         guard('rss', lambda u=url: [p for p in parse_rss(client.get(u).text(), feed='') if (p['date'] or '9') >= since.isoformat()])
-    return deduplicate(found)
+    if extra:
+        guard('consensus', extra)
+    found = deduplicate(found)
+    if conf.get('published_only', True):
+        kept = [p for p in found if is_published(p)]
+        if len(kept) != len(found):
+            log('preprints-left-out', len(found) - len(kept))
+        found = kept
+    return found
+
+
+def by_dois(dois: list[str], client, conf: dict) -> list[dict]:
+    """0.19: the works behind a list of DOIs (OpenAlex, 40 per request), e.g. the papers Consensus found."""
+    mail = {'mailto': conf.get('contact_email')} if conf.get('contact_email') else {}
+    out = []
+    dois = list(dict.fromkeys(d for d in (norm_doi(x) for x in dois) if d))
+    for i in range(0, len(dois), 40):
+        params = dict(mail, filter='doi:' + '|'.join(dois[i:i + 40]), **{'per-page': 50})
+        out += parse_openalex(client.get_json(OPENALEX + '/works', params=params))
+    return out
 
 
 def resolve_journals(journals: list[str], client, mail: dict, log=None) -> list[str]:
@@ -336,7 +387,7 @@ def enrich(papers: list[dict], client, conf: dict, log=None) -> None:
     """Semantic Scholar references and citation counts for the leading candidates (in place)."""
     if not conf.get('use_semantic_scholar', True):
         return
-    fields = 'citationCount,influentialCitationCount,references.title,references.externalIds,references.year,' \
+    fields = 'citationCount,influentialCitationCount,openAccessPdf,references.title,references.externalIds,references.year,' \
              'references.authors,references.venue'
     for p in papers:
         ident = ('DOI:' + p['doi']) if p.get('doi') else ('ARXIV:' + p['arxiv']) if p.get('arxiv') else ''
@@ -351,6 +402,8 @@ def enrich(papers: list[dict], client, conf: dict, log=None) -> None:
             continue
         p['cited_by'] = max(p.get('cited_by', 0), info['citation_count'])
         p['s2_references'] = info['references']
+        if info.get('pdf') and info['pdf'] not in (p.get('oa_urls') or []):
+            p['oa_urls'] = list(p.get('oa_urls') or []) + [info['pdf']]
 
 
 def unpaywall(doi: str, client, contact: str) -> dict:

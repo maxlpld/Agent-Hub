@@ -12,6 +12,34 @@ from pathlib import Path
 MOVE_TAG = re.compile(r'<spm-hub\s+move\s*=\s*"([^"]{1,80})"\s*/?>', re.I)
 
 
+# 0.19: how every agent and model works in Mona — the same method whichever one answers
+WORKING_METHOD_TOOLS = """
+## How to work
+1. Understand the request before acting. When it can be read in two ways and a wrong guess would cost the user
+   work, ask one short question; otherwise say the assumption you make in one line and go on.
+2. Look first: read the files, data, guides (README.md of a folder) and earlier messages the task depends on. Never
+   guess a file's content, an option, a function name, a number or a reference.
+3. For work of more than a couple of steps, write a short plan (three to six lines), then carry it out to the end.
+   A plan is not the result: do not stop after it unless you need the user's decision.
+4. Change only what was asked. Keep every existing feature, option, file and behaviour unless the user asks for its
+   removal; say so before you would have to break something.
+5. Check your work before you answer: run it, run its tests or compile it; read the result again against the
+   request. When something could not be checked, say exactly what and why.
+6. Answer with the result first, in a few lines: what you did, where it is, what the user should look at or decide.
+   No filler, no repetition of the request.
+7. Facts: give the source (file and line, paper with DOI, page) for what you state; say "I am not sure" rather than
+   fill a gap. Never invent a citation, a measurement or the outcome of a command you did not run."""
+WORKING_METHOD_CHAT = """
+## How to answer
+1. Answer the question that was asked, result first, then the reasoning in as few steps as it needs.
+2. When the request can be read in two ways and it matters, ask one short question; otherwise state your
+   assumption in one line and answer.
+3. Reason step by step for calculations, comparisons and decisions, and check the result (units, orders of
+   magnitude, a second way) before you give it.
+4. Say "I am not sure" rather than fill a gap: never invent a citation, a number, a quotation or a fact.
+5. Keep what the user gave you intact when you rewrite or correct: change only what was asked."""
+
+
 def app_folders() -> list[Path]:
     from .host import current
     try:
@@ -86,6 +114,7 @@ def hub_text(project: dict | None, projects: list[dict], conf: dict, roots: list
         parts.append('\n## No file or shell tools in this conversation\nThis model answers in chat only. Give '
                      'complete file contents the user can copy, or suggest switching this chat to an agent '
                      '(Pi, Claude Code, Codex) with the model picker at the top of the chat.')
+    parts.append(WORKING_METHOD_TOOLS if tools else WORKING_METHOD_CHAT)
     others = [p['name'] for p in projects if not project or p['id'] != project.get('id')]
     if others:
         parts.append('\n## Keeping chats sorted\nIf this conversation clearly belongs to another project, write '

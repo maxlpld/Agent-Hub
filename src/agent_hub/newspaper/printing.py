@@ -87,7 +87,7 @@ def deployment() -> str:
 
 
 DOCKER_FIX = ('On the server, get the new Docker setup (your data is kept): curl -fsSL '
-              'https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker')
+              'https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker')
 
 
 def fix_cups(platform: str = sys.platform) -> str:

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGroup
 from .. import setup_info
 
 
-GUIDE_URL = 'https://github.com/maxlpld/Agent-Hub/blob/main/docs/SERVER_MODE.md'
+GUIDE_URL = 'https://github.com/maxlpld/Mona/blob/main/docs/SERVER_MODE.md'
 GUIDE_SUMMARY = (
     'Your server runs the agents, so they keep working when your PC is off.',
     'Your phone and PC reach it through Tailscale, a private network.',
@@ -768,7 +768,7 @@ class SectionsMixin:
         v.setContentsMargins(0, 0, 0, 0)
         v.addWidget(QLabel(f'<b>Agent Hub {html.escape(__version__)}</b>'))
         v.addWidget(hint('One assistant for your AI accounts and agents. MIT licence. '
-                         '<a href="https://github.com/maxlpld/Agent-Hub">Project page</a>'))
+                         '<a href="https://github.com/maxlpld/Mona">Project page</a>'))
         v.addWidget(hint('Your chats and settings are stored in this folder. Keys stay in the system keyring.'))
         row = QHBoxLayout()
         path = QLineEdit(str(self.core.root))

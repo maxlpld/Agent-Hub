@@ -12,17 +12,19 @@ Token economy:
 * a daily budget (tokens, optional cost cap) checked on an estimate *before* writing: over budget, fewer papers,
   then the next model of the fallback order — another API key, the local model, then "abstract only" (no text);
 * a subscription (Claude Code / Codex) only when the user picked it, and only while its usage ring shows at most
-  ``guard_percent`` of the window used and a reset within ``guard_hours`` (the usage guard). Unknown usage counts
-  as over the guard.
+  ``guard_percent`` of each window used (above it: only when the window resets within ``guard_hours``);
+* 0.19: the writer gets the whole paper (not a selection) and pictures of its figures, and a second call — the
+  fact checker — reads the source again and corrects the article before the local checks.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import subprocess
 import time
 
-SCHEMA_VERSION = 2          # 0.16: a pedagogical recap, the key equations and up to three key figures
+SCHEMA_VERSION = 3          # 0.19: written from the whole paper and its figures, reviewed, with its context
 SYSTEM_PROMPT = """You write one article of a personal research newspaper about one scientific paper.
 
 Reader: a researcher in a neighbouring field. Explain, do not paraphrase sentence by sentence: the reader should
@@ -46,6 +48,12 @@ Rules, without exception:
 - "figures": the one to three figures (or tables) that best illustrate the recap, by their number in the captions
   given, each with what it shows and what to look at in it. "key_figure" is the most important one of them.
 - "key_figure": the number of one figure from the captions given, and what to look at in it.
+- "context": only when a block "Published literature on this question" is given below: in two to four sentences,
+  how this paper's finding stands next to that published work (agrees with, extends, refines or contradicts it),
+  and in "works" the one to three works of that block it is compared with, their titles and DOIs copied exactly.
+  Say nothing about works that are not in that block; without the block, leave "context" out.
+- When pictures of the figures are attached, look at them: describe what the axes, curves, maps and insets
+  actually show, and never state a value read from a picture that the text does not give.
 - "read_next": only works from the paper's own reference list or from the list of today's candidates given below,
   copied exactly (title and DOI); an empty list otherwise.
 - Use plain, precise language. No emoji. No marketing words.
@@ -62,6 +70,7 @@ Answer with one JSON object only, no other text, with exactly these fields:
  "key_figure": {"figure_index": 1, "long": "", "short": ""},
  "why_it_matters": {"long": "", "short": ""},
  "limitations": [{"long": "", "short": ""}],
+ "context": {"long": "", "short": "", "works": [{"title": "", "doi": ""}]},
  "glossary": [{"term": "", "long": "", "short": ""}],
  "read_next": [{"title": "", "doi": "", "long": "why read it", "short": ""}]}"""
 STYLE_RULES = """Style:
@@ -72,6 +81,24 @@ STYLE_RULES = """Style:
 - Keep every formula, unit and chemical species of the source exactly. Write chemistry as plain formulas (CO2, Fe2O3,
   SO4^2-) or in \\ce{...}, and mathematics in LaTeX between $...$ (e.g. $T_c = 90$ K, $\\Delta G$). The paper shows
   them with proper subscripts; never spell "CO 2" or drop the indices."""
+REVIEW_PROMPT = """You are the fact checker of a personal research newspaper. You receive the source text of one
+scientific paper and the article written about it (a JSON object). Read the whole source, then check the article
+sentence by sentence against it.
+
+- A statement, number, unit, equation, figure description or citation that the source does not support is
+  corrected to what the source says, or removed when the source says nothing about it.
+- A statement that goes beyond the authors' claim (stronger, more general, more certain) is brought back to the
+  authors' own wording; a result the article leaves out although the paper's conclusion rests on it is added to
+  "results" and to the recap, with its "source_ref".
+- The article must explain the paper: when the "recap" only rewords the abstract, rewrite it from the whole
+  source (context and gap, what was done and why, what was found with the numbers, how it supports the conclusion).
+- "why_it_matters" is the writer's commentary and "context" compares with other published work: keep them, only
+  remove what contradicts the source.
+- Change nothing that is correct. Keep the language, the style and every field of the article.
+
+Answer with one JSON object only, no other text: the corrected article with exactly the same fields, plus
+"review": a list of short strings, one for each thing you corrected, removed or added (an empty list when the
+article was faithful)."""
 TEXT_FIELDS = ('tldr', 'question', 'approach', 'why_it_matters')
 OPTIONAL_TEXT = ('recap',)            # 0.16: kept when given (an older answer without it is still valid)
 LIST_FIELDS = ('results', 'limitations', 'glossary', 'read_next')
@@ -81,7 +108,8 @@ PRICES = {   # USD per million tokens (input, output) — rough public list pric
     'gpt-4.1': (2.0, 8.0), 'gpt-5-mini': (0.25, 2.0), 'gemini-2.5-flash': (0.3, 2.5), 'mistral-small': (0.2, 0.6),
     'deepseek': (0.3, 1.2),
 }
-OUTPUT_ESTIMATE = 3400          # tokens per paper (long + short versions, recap included)
+OUTPUT_ESTIMATE = 3600          # tokens per paper (long + short versions, recap included)
+IMAGE_TOKENS = 1300             # one figure picture, as the providers count it (about)
 
 
 class SchemaError(ValueError):
@@ -103,7 +131,13 @@ def prefix(notes: str = '', language: str = 'English', recap: bool = True) -> st
     return out
 
 
-def user_message(p: dict, source_text: str, profile_text: str, candidates: list[dict], abstract_only: bool) -> str:
+def review_message(source_text: str, article: dict) -> str:
+    art = {k: v for k, v in article.items() if k != 'review'}
+    return f"Source text:\n{source_text}\n\nArticle to check:\n{json.dumps(art, ensure_ascii=False)}\n"
+
+
+def user_message(p: dict, source_text: str, profile_text: str, candidates: list[dict], abstract_only: bool,
+                 literature: str = '') -> str:
     cands = '\n'.join(f"- {c.get('title', '')} (DOI {c.get('doi') or '-'})" for c in candidates[:20])
     refs = '\n'.join(f"- {r.get('text', '')[:200]}" + (f" (DOI {r['doi']})" if r.get('doi') else '')
                      for r in (p.get('_refs') or [])[:60])
@@ -113,7 +147,9 @@ def user_message(p: dict, source_text: str, profile_text: str, candidates: list[
             + ('Only the abstract is available: write from it and say nothing the abstract does not say.\n'
                if abstract_only else '')
             + f"\nSource text:\n{source_text}\n\nReference list of the paper:\n{refs or '(not available)'}\n\n"
-            f"Today's other candidates:\n{cands or '(none)'}\n")
+            f"Today's other candidates:\n{cands or '(none)'}\n"
+            + (f"\nPublished literature on this question (found by Consensus; for \"context\" only):\n"
+               f"{literature.strip()[:6000]}\n" if literature.strip() else ''))
 
 
 def estimate_tokens(text: str) -> int:
@@ -129,10 +165,14 @@ def price(model: str) -> tuple[float, float] | None:
 
 
 def estimate(jobs: list[dict], pre: str, model: str, batch: bool) -> dict:
-    """Tokens and (when the model's price is known) cost of writing ``jobs``; cached prefix counted once in full."""
+    """Tokens and (when the model's price is known) cost of writing ``jobs``; cached prefix counted once in full.
+    A job with a ``source`` is also reviewed (a second call: the source and the article in, the article out)."""
     pre_t = estimate_tokens(pre)
-    inp = sum(estimate_tokens(j['user']) for j in jobs) + pre_t * len(jobs)
+    inp = sum(estimate_tokens(j['user']) + IMAGE_TOKENS * len(j.get('images') or []) for j in jobs) + pre_t * len(jobs)
     out = OUTPUT_ESTIMATE * len(jobs)
+    reviewed = [j for j in jobs if j.get('review') and j.get('source')]
+    inp += sum(estimate_tokens(j['source']) + OUTPUT_ESTIMATE + estimate_tokens(REVIEW_PROMPT) for j in reviewed)
+    out += OUTPUT_ESTIMATE * len(reviewed)
     pr = price(model)
     cost = None
     if pr:
@@ -202,6 +242,15 @@ def validate(obj) -> dict:
         out['figures'].insert(0, dict(out['key_figure']))
     elif not out.get('key_figure') and out['figures']:
         out['key_figure'] = dict(out['figures'][0])
+    ctx = obj.get('context')
+    out['context'] = None
+    if isinstance(ctx, dict) and str(ctx.get('long', '')).strip():
+        works = [{'title': str(w.get('title', '')).strip(), 'doi': str(w.get('doi', '')).strip().lower()}
+                 for w in ctx.get('works') or [] if isinstance(w, dict) and str(w.get('title', '')).strip()][:3]
+        out['context'] = {'long': str(ctx['long']).strip(), 'short': str(ctx.get('short') or ctx['long']).strip(),
+                          'works': works}
+    if isinstance(obj.get('review'), list):
+        out['review'] = [str(x).strip()[:300] for x in obj['review'] if str(x).strip()][:20]
     out['limitations'] = [_pair(x, 'limitations') for x in obj.get('limitations') or [] if isinstance(x, dict)]
     out['glossary'] = [dict(_pair(x, 'glossary'), term=str(x.get('term', '')).strip())
                        for x in obj.get('glossary') or [] if isinstance(x, dict) and x.get('term')]
@@ -247,9 +296,16 @@ class ApiWriter(Writer):
 
     # anthropic
     def _anthropic_params(self, job, pre):
+        content = job['user']
+        if job.get('images'):                              # 0.19: the paper's figures, for the model to look at
+            content = [{'type': 'text', 'text': job['user']}]
+            for index, png in job['images']:
+                content.append({'type': 'text', 'text': f'Figure {index}:'})
+                content.append({'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png',
+                                                            'data': base64.b64encode(png).decode('ascii')}})
         return {'model': self.model, 'max_tokens': 8192,
                 'system': [{'type': 'text', 'text': pre, 'cache_control': {'type': 'ephemeral'}}],
-                'messages': [{'role': 'user', 'content': job['user']}]}
+                'messages': [{'role': 'user', 'content': content}]}
 
     def _headers(self):
         if self.wire == 'anthropic':
@@ -267,7 +323,7 @@ class ApiWriter(Writer):
 
     def _anthropic_one(self, job, pre):
         data = self.client.post(self.base + '/messages', json_body=self._anthropic_params(job, pre),
-                                headers=self._headers(), timeout=180).json()
+                                headers=self._headers(), timeout=300).json()
         text = ''.join(b.get('text', '') for b in data.get('content') or [] if b.get('type') == 'text')
         return text, self._anthropic_usage(data.get('usage') or {}, False)
 
@@ -308,10 +364,25 @@ class ApiWriter(Writer):
 
     # openai-compatible
     def _openai_one(self, job, pre):
+        content = job['user']
+        if job.get('images'):
+            content = [{'type': 'text', 'text': job['user']}]
+            for index, png in job['images']:
+                content.append({'type': 'text', 'text': f'Figure {index}:'})
+                content.append({'type': 'image_url', 'image_url': {
+                    'url': 'data:image/png;base64,' + base64.b64encode(png).decode('ascii')}})
         body = {'model': self.model, 'response_format': {'type': 'json_object'},
-                'messages': [{'role': 'system', 'content': pre}, {'role': 'user', 'content': job['user']}]}
-        data = self.client.post(self.base + '/chat/completions', json_body=body, headers=self._headers(),
-                                timeout=180).json()
+                'messages': [{'role': 'system', 'content': pre}, {'role': 'user', 'content': content}]}
+        try:
+            data = self.client.post(self.base + '/chat/completions', json_body=body, headers=self._headers(),
+                                    timeout=300).json()
+        except Exception:
+            if not job.get('images'):
+                raise
+            # a model that cannot look at pictures: the same request with the text alone
+            body['messages'][1]['content'] = job['user']
+            data = self.client.post(self.base + '/chat/completions', json_body=body, headers=self._headers(),
+                                    timeout=300).json()
         text = ((data.get('choices') or [{}])[0].get('message') or {}).get('content', '')
         u = data.get('usage') or {}
         usage = {'input_tokens': int(u.get('prompt_tokens') or 0), 'output_tokens': int(u.get('completion_tokens') or 0),
@@ -378,11 +449,25 @@ class CliWriter(Writer):
         exe = self.backend.get('executable') or self.key
         for j in jobs:
             prompt = pre + '\n\n' + j['user']
+            files = [f for f in j.get('files') or [] if f]
+            kw = {}
             if self.backend.get('kind') == 'codex':
                 args = [exe, 'exec', '--skip-git-repo-check', '-']
             else:
                 args = [exe, '-p', '--output-format', 'json'] + (['--model', self.model] if self.model else [])
-            r = self.run(args, input=prompt, capture_output=True, text=True, timeout=900)
+                if files:                                  # 0.19: the agent opens the paper's PDF and its figures
+                    import os
+                    folder = os.path.dirname(files[0])
+                    names = ', '.join(os.path.basename(f) for f in files)
+                    prompt += ('\n\nThe paper itself is in the current folder: ' + names + '. Open the PDF and the '
+                               'figure pictures with your Read tool and look at the figures before you write; '
+                               'change no file. Then answer with the JSON object only.')
+                    args += ['--allowedTools', 'Read']
+                    kw['cwd'] = folder
+            r = self.run(args, input=prompt, capture_output=True, text=True, timeout=1500, **kw)
+            if r.returncode != 0 and kw:                   # an older agent without these options: the text alone
+                args = [a for a in args if a not in ('--allowedTools', 'Read')]
+                r = self.run(args, input=pre + '\n\n' + j['user'], capture_output=True, text=True, timeout=1500)
             if r.returncode != 0:
                 raise RuntimeError(f'{self.name} stopped: {(r.stderr or "")[-300:]}')
             text, usage = r.stdout, {}
@@ -423,10 +508,13 @@ def usage_guard(backend: dict, limits_get, conf: dict, now: float | None = None)
     for w in windows:
         if w.get('reset'):
             continue
-        if float(w['used']) > pct:
-            return False, f"{round(float(w['used']) * 100)}% of its window is used (guard: {round(pct * 100)}%)"
-        if w.get('resets_at') and float(w['resets_at']) - now > hours * 3600:
-            return False, f"its window resets in more than {hours:g} h"
+        if float(w['used']) <= pct:
+            continue
+        # 0.19: above the guard, it may still write when the window resets soon (what is left would be lost);
+        # a window that is far from its reset but hardly used (the weekly one) no longer blocks the agents
+        if w.get('resets_at') and 0 <= float(w['resets_at']) - now <= hours * 3600 and float(w['used']) < 0.95:
+            continue
+        return False, f"{round(float(w['used']) * 100)}% of its window is used (guard: {round(pct * 100)}%)"
     return True, ''
 
 
@@ -534,5 +622,29 @@ def write_all(jobs: list[dict], writers: list[Writer], pre: str, conf: dict, dea
             rows.append(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud))
             if w.cloud:
                 spent += int(usage.get('input_tokens') or 0) + int(usage.get('output_tokens') or 0)
+        # 0.19: the fact checker reads the source again and corrects each article (the same model, a second call)
+        review = [{'id': j['id'], 'user': review_message(j['source'], results[j['id']]['article'])}
+                  for j in allowed if j['id'] in results and j.get('review') and j.get('source')]
+        if review:
+            try:
+                checked = w.write(review, REVIEW_PROMPT, deadline)
+            except Exception as exc:
+                log('review-error', w.name, str(exc)[:300])
+                checked = {}
+            for r in review:
+                if r['id'] not in checked:
+                    continue
+                text, usage = checked[r['id']]
+                rows.append(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud, step='review'))
+                if w.cloud:
+                    spent += int(usage.get('input_tokens') or 0) + int(usage.get('output_tokens') or 0)
+                try:
+                    art = validate(text)
+                except SchemaError as exc:
+                    log('review-schema', w.name, str(exc))      # the first version stays
+                    continue
+                art.setdefault('review', [])
+                results[r['id']]['article'] = art
+                results[r['id']]['reviewed'] = True
         todo = [j for j in todo if j['id'] not in results]
     return results, rows

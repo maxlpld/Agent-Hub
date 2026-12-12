@@ -25,7 +25,7 @@ OLD_PAGES = {'general': 'general', 'appearance': 'general', 'ai providers': 'acc
              'local hardware': 'general', 'desktop': 'general', 'remote': 'mode', 'updates': 'updates',
              'diagnostics': 'about', 'calendar': 'calendar', 'to-do': 'todo', 'e-mail': 'email', 'mail': 'email',
              'assistant & organizer': 'calendar', 'organizer': 'calendar', 'calendar, to-do': 'calendar'}
-LEARN = 'https://github.com/maxlpld/Agent-Hub/blob/main/docs/'
+LEARN = 'https://github.com/maxlpld/Mona/blob/main/docs/'
 
 
 def _hint(text):

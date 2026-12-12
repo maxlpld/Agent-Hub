@@ -10,12 +10,12 @@ Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web in
 
 ```bash
 # PC (Linux, macOS)
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install-desktop.sh | bash
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install-desktop.sh | bash
 # with your server opened directly:  ... | bash -s -- --server https://<server>.<tailnet>.ts.net
 # Server (Linux with systemd)
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
 # Server in Docker (folder /srv/agent-hub, memory and CPU limits from the computer's size)
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker
 ```
 
 The desktop installer puts Mona in `~/.local/share/agent-hub-app` with its icon in the applications menu
@@ -32,7 +32,7 @@ with its icon.
 With [pipx](https://pipx.pypa.io) (one command, its own environment):
 
 ```bash
-pipx install "agent-hub[all] @ https://github.com/maxlpld/Agent-Hub/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
+pipx install "agent-hub[all] @ https://github.com/maxlpld/Mona/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
 agent-hub install-desktop          # Linux: applications-menu entry, app icon and a desktop shortcut
 agent-hub                          # first start: choose the mode, sign in, add models
 ```
@@ -42,7 +42,7 @@ Without pipx (Linux; Ubuntu also needs `sudo apt install python3-venv libxcb-cur
 ```bash
 python3 -m venv ~/.local/share/agent-hub-venv
 ~/.local/share/agent-hub-venv/bin/pip install \
-  "agent-hub[all] @ https://github.com/maxlpld/Agent-Hub/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
+  "agent-hub[all] @ https://github.com/maxlpld/Mona/releases/download/v0.9.1/agent_hub-0.9.1-py3-none-any.whl"
 mkdir -p ~/.local/bin && ln -sf ~/.local/share/agent-hub-venv/bin/agent-hub ~/.local/bin/agent-hub
 agent-hub install-desktop          # --no-desktop-shortcut: menu entry and icon only
 ```
@@ -74,7 +74,7 @@ See [SERVER_MODE.md](SERVER_MODE.md) for every step (Tailscale Serve, firewall, 
 pairing the PC and the iPhone, backups).
 
 ```bash
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/install.sh
 less install.sh
 sudo bash install.sh               # user "agenthub", /opt/agent-hub, systemd service on 127.0.0.1:8765
 ```

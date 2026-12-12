@@ -63,7 +63,7 @@ def test_an_older_answer_without_a_recap_is_still_valid():
     from agent_hub.newspaper import write
     art = write.validate(json.dumps(article_json(False)))
     assert art['recap'] is None and art['key_equations'] == [] and [f['figure_index'] for f in art['figures']] == [1]
-    assert write.SCHEMA_VERSION == 2                                                   # older summaries are rewritten
+    assert write.SCHEMA_VERSION >= 2                                                   # older summaries are rewritten
 
 
 def test_the_agents_write_when_nothing_else_can(root, monkeypatch):

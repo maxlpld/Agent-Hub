@@ -79,6 +79,8 @@ def test_export_and_import_in_the_browser(hub, tmp_path):
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(handle.url + '/#/settings/general')
+        page.wait_for_selector('.settings-page .fold-all', timeout=30000)                  # 0.19: sections fold
+        page.click('.settings-page .fold-all')
         page.wait_for_selector('button:has-text("Export settings")', timeout=30000)
         with page.expect_download() as dl:
             page.click('button:has-text("Export settings")')
@@ -109,6 +111,8 @@ def test_the_printing_page_shows_the_check_colour_and_buttons(hub):
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(handle.url + '/#/settings/newspaper')
+        page.wait_for_selector('.settings-page .fold-all', timeout=30000)
+        page.click('.settings-page .fold-all')
         page.wait_for_selector('.print-check h4:has-text("Printing check")', timeout=30000)
         text = page.inner_text('.print-check')
         for label in ('PDF', 'Printers found', 'Printer used', 'Refresh printers', 'Check again', 'Print a test page',

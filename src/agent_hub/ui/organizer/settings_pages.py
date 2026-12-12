@@ -41,7 +41,7 @@ class _Job:
 
 
 # ====================================================================== calendar
-GUIDE_URL = 'https://github.com/maxlpld/Agent-Hub/blob/main/docs/EMAIL_CALENDAR_OAUTH.md'
+GUIDE_URL = 'https://github.com/maxlpld/Mona/blob/main/docs/EMAIL_CALENDAR_OAUTH.md'
 
 
 def _section(lay, title: str) -> QLabel:

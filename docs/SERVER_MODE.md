@@ -35,9 +35,9 @@ A free Tailscale account, with Tailscale installed on the server, your PC and yo
 One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
 
 ```sh
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
 # or in Docker:
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker
 ```
 
 Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
@@ -47,7 +47,7 @@ Prefer to do it step by step? Read the installer first:
 Download the installer from the latest release, read it, then run it. It creates a user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1.
 
 ```sh
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/install.sh
 less install.sh
 sudo bash install.sh
 ```
@@ -55,7 +55,7 @@ sudo bash install.sh
 Or with Docker Compose (the engine is published on 127.0.0.1 only):
 
 ```sh
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml
 docker compose up -d --build
 ```
 
@@ -112,7 +112,7 @@ sudo -iu agenthub agent-hub code deny     # or: code allow, code status
 ```sh
 sudo bash install.sh --update
 # or, with Docker (in the folder of docker-compose.yml):
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml
 docker compose up -d --build
 ```
 
@@ -139,9 +139,9 @@ A small Linux VPS (2 GB of memory is enough; more for many parallel agents) with
 One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
 
 ```sh
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
 # or in Docker:
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker
 ```
 
 Later updates: Settings › Updates › Update the server, from your phone or your PC. Nothing to type on the server.
@@ -151,7 +151,7 @@ Prefer to do it step by step? Read the installer first:
 Same installer as on a home server (it creates the user `agenthub`, a virtual environment and a systemd service bound to 127.0.0.1):
 
 ```sh
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/install.sh
 less install.sh
 sudo bash install.sh
 ```
@@ -159,7 +159,7 @@ sudo bash install.sh
 Or Docker Compose:
 
 ```sh
-curl -fsSLO https://github.com/maxlpld/Agent-Hub/releases/latest/download/docker-compose.yml
+curl -fsSLO https://github.com/maxlpld/Mona/releases/latest/download/docker-compose.yml
 docker compose up -d --build
 ```
 

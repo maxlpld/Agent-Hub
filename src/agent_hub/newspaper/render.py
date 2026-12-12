@@ -143,6 +143,12 @@ def article_html(a: dict, version: str, private: bool, figure_scale: int = 100, 
         explain = f'<p>{_text(t.get("key_figure"), version)}</p>' if t.get('key_figure') else ''
         parts.append(f'<h3>Key figure</h3>{explain}<figure style="--fig:{figure_scale}">{img}'
                      f'<figcaption>{caption}{" — " + fx(a.get("title")) if caption else ""}</figcaption></figure>')
+    ctx = t.get('context')
+    if ctx and (ctx.get(version) or ctx.get('long')):
+        works = ''.join(f'<li>{_link("https://doi.org/" + w["doi"], w.get("title")) if w.get("doi") else esc(w.get("title"))}</li>'
+                        for w in ctx.get('works') or [])
+        parts.append(f'<h3>In context</h3><p>{_text(ctx, version)}</p>' + (f'<ul>{works}</ul>' if works else '')
+                     + '<div class="label">Compared with published work found by Consensus.</div>')
     if t.get('why_it_matters'):
         title = 'Why this could matter to you' if a.get('slot') == 'exploration' else 'Why it matters to you'
         parts.append(f'<div class="commentary"><h3>{title}</h3><div class="label">Commentary: the assistant\'s own '

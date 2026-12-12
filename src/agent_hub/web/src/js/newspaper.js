@@ -129,7 +129,8 @@ export class NewspaperView {
     const links = [a.doi ? link('https://doi.org/' + a.doi, 'DOI ' + a.doi) : null, a.arxiv ? link('https://arxiv.org/abs/' + a.arxiv, 'arXiv:' + a.arxiv) : null].filter(Boolean);
     const box = h('section', { class: 'paper-article', 'data-article': a.key });
     box.append(h('div', { class: 'badges' }, badge(a.slot_label || 'New'), a.access === 'open-access' ? badge('Open access') : null,
-      a.access === 'library' ? badge('Library') : null, a.abstract_only ? badge('Based on the abstract only', 'warn') : null),
+      a.access === 'library' ? badge('Library') : null, a.abstract_only ? badge('Based on the abstract only', 'warn') : null,
+      t && !a.abstract_only ? badge(a.reviewed ? 'Read in full · fact-checked' : 'Read in full') : null),
     h('h2', {}, fx(a.title)),
     h('div', { class: 'byline muted' }, (a.authors || []).slice(0, 8).join(', ') + ((a.authors || []).length > 8 ? ' et al.' : ''),
       ' · ', a.venue || '', ' · ', a.date || '', links.length ? [' · ', links.flatMap((l, i) => (i ? [' · ', l] : [l]))] : null));
@@ -139,35 +140,45 @@ export class NewspaperView {
       if (a.why_plain) box.append(h('p', { class: 'paper-why-plain small-text' }, icon('info'), ' ', a.why_plain));
       box.append(h('h3', {}, 'Abstract'), h('p', {}, a.abstract ? fx(a.abstract) : 'No abstract available.'));
     } else {
-      for (const [k, title] of SECTIONS) {
-        if (t[k] && v(t[k])) box.append(h('h3', {}, title), h('p', {}, fx(v(t[k]))));
-        // 0.16: the paper explained step by step, right after the TL;DR, and its key equations after the method
-        if (k === 'tldr' && t.recap && v(t.recap)) {
-          box.append(h('h3', {}, 'The paper, explained'), h('div', { class: 'paper-recap' },
-            v(t.recap).split(/\n\s*\n/).filter((x) => x.trim()).map((p) => h('p', {}, fx(p.trim())))));
-        }
-        if (k === 'approach' && (t.key_equations || []).length) {
-          box.append(h('h3', {}, 'Key equations'), ...t.key_equations.map((e) => h('div', { class: 'paper-equation' },
-            h('div', { class: 'math display', html: renderLatex(e.latex || '') }),
-            h('p', {}, fx(v(e)), e.source_ref ? h('span', { class: 'muted small-text' }, ` (${e.source_ref})`) : null))));
-        }
+      // 0.19: first what a reader needs to know what the paper is about — the finding, the paper explained, its
+      // figures, the results, its place in the literature; the rest one click away under "More about this paper"
+      if (t.tldr && v(t.tldr)) box.append(h('p', { class: 'paper-tldr' }, fx(v(t.tldr))));
+      if (t.recap && v(t.recap)) {
+        box.append(h('h3', {}, 'The paper, explained'), h('div', { class: 'paper-recap' },
+          v(t.recap).split(/\n\s*\n/).filter((x) => x.trim()).map((p) => h('p', {}, fx(p.trim())))));
       }
-      if ((t.results || []).length) box.append(h('h3', {}, 'Main results'), h('ul', {}, t.results.map((r) => h('li', {}, fx(v(r)), ' ',
-        h('span', { class: 'muted small-text' }, `(${r.source_ref || 'no place given'})`), r.flag ? h('span', { class: 'flag small-text' }, ' ' + r.flag) : null))));
       if ((a.figures || []).length > 1) {
         box.append(h('h3', {}, 'Figures'), ...a.figures.map((f) => h('div', { class: 'paper-figure' },
           f.explain && v(f.explain) ? h('p', {}, fx(v(f.explain))) : null, this.figure(url, a, f))));
       } else if (t.key_figure || a.figure) {
         box.append(h('h3', {}, 'Key figure'), t.key_figure ? h('p', {}, fx(v(t.key_figure))) : null, a.figure ? this.figure(url, a, a.figure) : null);
       }
+      if ((t.results || []).length) box.append(h('h3', {}, 'Main results'), h('ul', {}, t.results.map((r) => h('li', {}, fx(v(r)), ' ',
+        h('span', { class: 'muted small-text' }, `(${r.source_ref || 'no place given'})`), r.flag ? h('span', { class: 'flag small-text' }, ' ' + r.flag) : null))));
+      if (t.context && v(t.context)) {
+        box.append(h('h3', {}, 'In context'), h('p', {}, fx(v(t.context))),
+          h('ul', { class: 'small-text' }, (t.context.works || []).map((w) => h('li', {}, w.doi ? link('https://doi.org/' + w.doi, w.title) : fx(w.title)))),
+          h('div', { class: 'small-text muted' }, 'Compared with published work found by Consensus.'));
+      }
       if (t.why_it_matters) box.append(h('div', { class: 'commentary' }, h('h3', {}, a.slot === 'exploration' ? 'Why this could matter to you' : 'Why it matters to you'),
         h('div', { class: 'small-text commentary-label' }, "Commentary: the assistant's own reasoning, not a claim of the paper"), h('p', {}, fx(v(t.why_it_matters)))));
-      if ((t.limitations || []).length) box.append(h('h3', {}, 'Limits (as stated by the authors)'), h('ul', {}, t.limitations.map((x) => h('li', {}, fx(v(x))))));
-      if ((t.glossary || []).length) box.append(h('h3', {}, 'Glossary'), h('dl', {}, t.glossary.map((x) => [h('dt', {}, fx(x.term)), h('dd', {}, fx(v(x)))])));
-      if ((t.read_next || []).length) box.append(h('h3', {}, 'Read next'), h('ul', {}, t.read_next.map((x) => h('li', {},
+      const more = h('details', { class: 'paper-more' }, h('summary', {}, 'More about this paper'));
+      for (const [k, title] of SECTIONS) {
+        if (k !== 'tldr' && t[k] && v(t[k])) more.append(h('h3', {}, title), h('p', {}, fx(v(t[k]))));
+        if (k === 'approach' && (t.key_equations || []).length) {
+          more.append(h('h3', {}, 'Key equations'), ...t.key_equations.map((e) => h('div', { class: 'paper-equation' },
+            h('div', { class: 'math display', html: renderLatex(e.latex || '') }),
+            h('p', {}, fx(v(e)), e.source_ref ? h('span', { class: 'muted small-text' }, ` (${e.source_ref})`) : null))));
+        }
+      }
+      if ((t.limitations || []).length) more.append(h('h3', {}, 'Limits (as stated by the authors)'), h('ul', {}, t.limitations.map((x) => h('li', {}, fx(v(x))))));
+      if ((t.glossary || []).length) more.append(h('h3', {}, 'Glossary'), h('dl', {}, t.glossary.map((x) => [h('dt', {}, fx(x.term)), h('dd', {}, fx(v(x)))])));
+      if ((t.read_next || []).length) more.append(h('h3', {}, 'Read next'), h('ul', {}, t.read_next.map((x) => h('li', {},
         x.doi ? link('https://doi.org/' + x.doi, x.title) : fx(x.title), ' — ', fx(v(x))))));
-      if ((a.checks || []).length) box.append(h('details', { class: 'checks small-text muted' }, h('summary', {}, `${a.checks.length} statement(s) removed or flagged by the checks`),
-        h('ul', {}, a.checks.map((c) => h('li', {}, `${c.check}: ${c.removed || c.flagged || ''}`)))));
+      const notes = [...(t.review || []).map((x) => 'Fact check: ' + x), ...(a.checks || []).map((c) => `${c.check}: ${c.removed || c.flagged || ''}`)];
+      if (notes.length) more.append(h('details', { class: 'checks small-text muted' }, h('summary', {}, `${notes.length} correction(s) made by the checks`),
+        h('ul', {}, notes.map((x) => h('li', {}, x)))));
+      if (more.children.length > 1) box.append(more);
     }
     // actions and feedback
     const star = button(a.star ? 'Starred' : 'Star', { icon: 'star', kind: 'small' + (a.star ? ' on' : ''), onclick: async () => {
