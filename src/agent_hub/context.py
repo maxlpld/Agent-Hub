@@ -102,6 +102,12 @@ def hub_text(project: dict | None, projects: list[dict], conf: dict, roots: list
 def build(chat: dict, project: dict | None, projects: list[dict], conf: dict, hub_root: Path,
           workspace: Path, roots: list[Path], tools: bool, github_text: str = '', setup_text: str = '') -> Path:
     base = _public_context(workspace, tools) if tools else ''
+    if tools and not base:                          # 0.17: running on its own; a host's folders and guides still known
+        try:
+            from .host import host_folders_text
+            base = host_folders_text(hub_root)
+        except Exception:
+            base = ''
     text = (base + '\n\n' if base else '') + hub_text(project, projects, conf, roots, tools,
                                                       github_text=github_text, setup_text=setup_text)
     folder = Path(hub_root) / 'context'

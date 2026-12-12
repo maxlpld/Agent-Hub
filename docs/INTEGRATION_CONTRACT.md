@@ -70,5 +70,13 @@ if guard.acquire():
   (SPM Studio: its scripts, personalisation, guides, documents, data and settings). The default names the folders of
   `app_folders()`. `set_host` writes them to `<data>/engine/host-folders.json`, so an engine running in another
   process shows them too.
+* **1.6 additions** (Mona 0.17, optional, nothing changes for a 1.0–1.5 host): a `code_folders()` entry may add
+  `'guide'`, the file an agent must read before it changes anything in that folder or below it (SPM Studio: the
+  `README.md` of its scripts and of each personalisation folder). A Code page chat is told to read the nearest guide
+  first (`host.folder_guide`; a folder's own `AGENTS.md` counts too). When the engine runs without the host in its
+  process (the app, the background service), chats with tools get the host's folders and guides in their context
+  (`host.host_folders_text`), so asking Mona to build something for the host works without set-up. Mona's web view
+  imports `PySide6.QtQuick` first: with PySide6 6.12 a host whose application has a Python event filter otherwise
+  crashed when the view got the focus.
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.

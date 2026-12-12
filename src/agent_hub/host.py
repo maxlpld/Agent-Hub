@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CONTRACT = (1, 5)
+CONTRACT = (1, 6)
 # 1.1 (Agent Hub 0.3): optional organizer_dir, legacy_todo_files, handle_reply, extra_instructions,
 #     settings_pages, project_actions, notify; all with safe defaults below.
 # 1.2 (Agent Hub 0.5): optional update_action, shared_data_dirs; settings_pages entries may carry a placement
@@ -21,6 +21,8 @@ CONTRACT = (1, 5)
 #     loaded (bundled, user-installed or standalone), so Agent Hub can be updated on its own inside the host.
 # 1.5 (Agent Hub 0.16): optional code_folders(): the host's folders (scripts, personalisation, documents …) listed
 #     on the Code page, one click to open; default: app_folders() named after their folder.
+# 1.6 (Agent Hub 0.17): code_folders() entries may carry 'guide': a file (e.g. the folder's README.md) that every
+#     agent working in that folder reads first; Mona tells it so, also when it runs in its own app or service.
 
 GENERAL_PROJECTS = [
     {'id': 'everyday', 'name': 'Everyday & admin', 'folder': 'general',
@@ -81,7 +83,8 @@ class Host:
 
     def code_folders(self) -> list[dict]:
         """1.5: ``[{'name', 'path', 'hint'}]`` shown on the Code page under the host's name, to open in one click
-        (its scripts, personalisation, documents …). Default: :meth:`app_folders`, named after each folder."""
+        (its scripts, personalisation, documents …). Default: :meth:`app_folders`, named after each folder.
+        1.6: an entry may add ``'guide'``: the file an agent must read before changing anything in that folder."""
         out = []
         for p in self.app_folders():
             p = Path(p)
@@ -257,8 +260,52 @@ def code_folders_of(data_root: Path) -> dict:
         if path in seen or not Path(path).is_dir():
             continue
         seen.add(path)
-        folders.append({'name': str(f.get('name') or Path(path).name), 'path': path, 'hint': str(f.get('hint') or '')})
+        entry = {'name': str(f.get('name') or Path(path).name), 'path': path, 'hint': str(f.get('hint') or '')}
+        guide = str(f.get('guide') or '')
+        if guide and Path(guide).expanduser().is_file():
+            entry['guide'] = str(Path(guide).expanduser().resolve())
+        folders.append(entry)
     return {'host': str(data.get('host') or ''), 'folders': folders}
+
+
+GUIDE_NAMES = ('AGENTS.md',)
+
+
+def folder_guide(folder, data_root) -> str:
+    """0.17: the guide an agent reads before working in ``folder``: the guide the host gave for that folder or the
+    nearest folder above it, else an ``AGENTS.md`` in the folder. Empty when there is none."""
+    try:
+        target = Path(folder).expanduser().resolve()
+    except (OSError, ValueError):
+        return ''
+    best, depth = '', -1
+    for f in code_folders_of(data_root).get('folders', []):
+        root = Path(f['path'])
+        if f.get('guide') and (target == root or root in target.parents) and len(root.parts) > depth:
+            best, depth = f['guide'], len(root.parts)
+    if best:
+        return best
+    for name in GUIDE_NAMES:
+        if (target / name).is_file():
+            return str(target / name)
+    return ''
+
+
+def host_folders_text(data_root) -> str:
+    """0.17: for an engine that runs on its own (Mona app, background service) while a host such as SPM Studio
+    registered its folders: tell the agent they exist and that each guide is read first."""
+    data = code_folders_of(data_root)
+    folders = data.get('folders') or []
+    if not folders:
+        return ''
+    host = data.get('host') or 'the host application'
+    lines = [f'## {host} on this computer',
+             f'{host} keeps its files in these folders. Before creating or changing anything in one of them, read its '
+             'guide completely (it says exactly how files must be built there) and follow it:']
+    for f in folders:
+        lines.append(f"- {f['name']}: `{f['path']}`" + (f" — guide: `{f['guide']}`" if f.get('guide') else '')
+                     + (f" ({f['hint']})" if f.get('hint') else ''))
+    return '\n'.join(lines)
 
 
 def current() -> Host:
