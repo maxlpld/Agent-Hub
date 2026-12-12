@@ -180,6 +180,80 @@ Events: `code.output {job, folder, stream, text}`, `code.job {job}`, `code.chang
 you / review}`, `code.python {folder, python}`, `code.packages {folder}`. `POST /api/v1/chats/{id}/send` takes
 `context` (the Code page's open file, selection or output), sent to the model before the message.
 
+## Linked applications (0.18)
+
+Applications that work together with Mona (see INTEGRATION_CONTRACT.md, 1.7).
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/apps` | registered applications: `{id, name, version, live, state, folders}` |
+| GET | `/api/v1/apps/{app}` | one application |
+| PUT | `/api/v1/apps/{app}` | register: folders by category with their guides, instructions, request tags |
+| DELETE | `/api/v1/apps/{app}` | forget the registration (its synced copies stay) |
+| GET | `/api/v1/apps/{app}/sync/{key}` | manifest of a synced folder `{files: {path: {sha, size, mtime}}}` |
+| GET / PUT / DELETE | `/api/v1/apps/{app}/sync/{key}/file` | one file of a synced folder (`?path=`, raw bytes) |
+| PUT / DELETE | `/api/v1/apps/{app}/live` | what the open application shows `{state}` / it was closed |
+| GET | `/api/v1/apps/{app}/requests` | requests for the open application (`?wait=25`, long poll) |
+| POST | `/api/v1/apps/{app}/requests/{rid}` | its answer `{message, summary}` |
+| POST | `/api/v1/apps/{app}/ask` | a page asks the open application `{request}` (waits up to 60 s) |
+
+Events: `apps.changed {app}`, `apps.files {app, key, path}`.
+
+## LaTeX and Presentations (0.18)
+
+Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`<documents>` = `~/Documents/Mona`, or `<data>/documents` without a Documents folder). `path` is the project folder (LaTeX) or the `.spmdeck` file.
+
+| Method | Path | |
+|---|---|---|
+| GET / PATCH | `/api/v1/docs/settings` | the pages' preferences (the Overleaf token is never returned) |
+| PUT | `/api/v1/docs/open/{kind}` | what a page shows `{path, file, line, slide, selection}` (`latex` or `slides`, for the agents) |
+| POST | `/api/v1/docs/chat` | the Mona chat of a project `{kind, path}` → `{id}` |
+| POST | `/api/v1/docs/import/{kind}` | a project sent as a zip (`?name=`; a linked application's older projects) |
+| GET / POST | `/api/v1/docs/latex` | projects, templates, compilers / a new project `{name, template}` |
+| POST | `/api/v1/docs/latex/import` | a source zip (`?name=`, Overleaf "Download source") |
+| POST | `/api/v1/docs/latex/open` | a project folder elsewhere on the engine computer (engine computer only) |
+| GET / PATCH | `/api/v1/docs/latex/project` | files, main document, compiler, last compile (`?path=`) / `{path, main, engine}` |
+| GET / PUT / DELETE | `/api/v1/docs/latex/file` | a project file; `PUT {path, file, content, base_mtime}` answers `conflict` when it changed |
+| GET | `/api/v1/docs/latex/raw` | a file's bytes (pictures, PDFs) |
+| POST | `/api/v1/docs/latex/create` | a new file or folder `{path, file, folder}` |
+| POST | `/api/v1/docs/latex/rename` | rename `{path, file, to}` |
+| POST | `/api/v1/docs/latex/upload` | upload a file (`?path=&file=`, raw bytes) |
+| POST | `/api/v1/docs/latex/figure` | a figure into `figures/` (`?path=&name=`; SVG becomes PDF) → `{path}` |
+| POST | `/api/v1/docs/latex/figure-text` | the text with a figure inserted at the cursor |
+| POST | `/api/v1/docs/latex/packages` | the text with packages added to the preamble, and those not installed |
+| POST | `/api/v1/docs/latex/table` | a table snippet |
+| POST | `/api/v1/docs/latex/complete` | completions (commands, environments, labels, citations, files, packages) |
+| POST | `/api/v1/docs/latex/outline` | outline and word count of a text |
+| POST | `/api/v1/docs/latex/compile` | compile in the background `{path, clean, wait}` → `{compiling, result}` |
+| GET | `/api/v1/docs/latex/compile` | `?path=&wait=` the running compilation and the last result, without starting one |
+| POST | `/api/v1/docs/latex/stop` | stop the compilation |
+| DELETE | `/api/v1/docs/latex/build` | delete the build files |
+| GET | `/api/v1/docs/latex/pdf` | the PDF |
+| GET | `/api/v1/docs/latex/zip` | the source zip |
+| POST | `/api/v1/docs/latex/copy` | save as `{path, name}` |
+| POST | `/api/v1/docs/latex/template` | save as template `{path, name, include_figures}` |
+| GET | `/api/v1/docs/latex/words` | word count |
+| GET / POST | `/api/v1/docs/latex/install` | the package manager / install or update packages `{packages, update}` |
+| GET | `/api/v1/docs/latex/install/{id}` | progress of an installation |
+| GET | `/api/v1/docs/overleaf` | Overleaf settings (whether a token is saved, never the token) |
+| PUT | `/api/v1/docs/overleaf/token` | save or remove the Git token (keyring or vault) |
+| POST | `/api/v1/docs/overleaf/run` | `{path, action: link | push | pull, project}` |
+| POST | `/api/v1/docs/overleaf/import` | clone an Overleaf project as a new project |
+| POST | `/api/v1/docs/overleaf/upload` | upload a file to an Overleaf project (`?project=&folder=&name=`) |
+| GET / POST | `/api/v1/docs/slides` | presentations, layouts, templates / a new one `{name, template, size}` |
+| POST | `/api/v1/docs/slides/import` | a PowerPoint file or a zip (`?name=&kind=pptx|zip`) |
+| GET / PUT | `/api/v1/docs/slides/deck` | the presentation; `PUT {path, deck, base_mtime}` answers `conflict` when it changed |
+| GET / POST | `/api/v1/docs/slides/media` | a picture, GIF or video / add one (`?path=&name=`; a PDF becomes PNG) |
+| POST | `/api/v1/docs/slides/copy` | save as `{path, name}` |
+| GET / POST | `/api/v1/docs/slides/template` | a template's theme (`?name=&path=`) / save as template |
+| GET | `/api/v1/docs/slides/zip` | the presentation as a zip |
+| POST | `/api/v1/docs/slides/pptx` | PowerPoint export (LaTeX boxes and SVG pictures drawn by the page) |
+| POST | `/api/v1/docs/slides/pdf` | PDF export of the slides drawn by the page |
+| POST | `/api/v1/docs/slides/png` | PNG images of the slides drawn by the page, in a zip |
+| POST | `/api/v1/docs/formula` | a LaTeX box as SVG `{source, color, width_pt, align, preamble}` |
+
+Event: `docs.changed {kind, path, by: you | agent | compile | overleaf, …}`.
+
 ## Skills and tool servers
 
 | Method | Path | |

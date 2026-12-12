@@ -1,5 +1,6 @@
 // The chat view: messages, live streaming, every card the engine can show (approval, model choice, budget,
 // calendar / to-do changes, the outbox mail card, skills, worktree review, interrupted runs) and the composer.
+import { linkedApps } from './linked.js';
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, markdown, dialog, confirmDialog, promptDialog, put, statusMark } from './ui.js';
 import { ModelPicker, mentionMenu, setCommands, commandList, PROFILES } from './picker.js';
@@ -180,7 +181,7 @@ export class ChatView {
         m.kind === 'resume' ? h('div', { class: 'meta' }, 'sent again after the interruption') : null);
     }
     if (m.role === 'assistant') {
-      const body = h('div', { class: 'body', html: markdown(m.content) });
+      const body = h('div', { class: 'body', html: markdown(requestNotes(m.content)) });
       body.addEventListener('click', (e) => {
         const b = e.target.closest('.copy-code');
         if (b) { navigator.clipboard.writeText(b.closest('pre').querySelector('code').textContent); toast('Copied'); }
@@ -248,7 +249,7 @@ export class ChatView {
     clear(this.liveEl);
     if (run.state === 'running' || (run.state === 'approval' && run.partial)) {
       const body = h('div', { class: 'body streaming' });
-      body.innerHTML = markdown(run.partial || '') || '';
+      body.innerHTML = markdown(requestNotes(run.partial || '')) || '';
       body.append(h('span', { class: 'cursor' }));
       const act = (run.activity || []).slice(-1)[0];
       // 0.10: Mona thinks (the cat's loop), small, while the reply is prepared and written
@@ -894,4 +895,18 @@ export function keepRun(state, chatId, run, seen) {
     return;
   }
   state.runs[chatId] = run;
+}
+
+// 0.18: requests to Mona's documents and to linked applications (SPM Studio) show as a short note, not as JSON
+const REQUEST_BLOCK = /<(mona-doc|spm-doc|spm-app)>\s*(\{[\s\S]*?\})\s*<\/\1>/g;
+export function requestNotes(text) {
+  return String(text || '').replace(REQUEST_BLOCK, (all, tag, json) => {
+    let d = {};
+    try { d = JSON.parse(json); } catch { return all; }
+    const linked = linkedApps().find((a) => a.id === tag.replace(/-app$/, '') + '-studio') || linkedApps()[0];
+    const app = tag.endsWith('-app') ? ((linked && linked.name) || 'Linked application') : ({ latex: 'LaTeX', slides: 'Slides' }[d.app] || 'Documents');
+    const what = String(d.action || d.request || '').replace(/_/g, ' ');
+    const detail = d.path || d.title || d.name || d.script || '';
+    return `\n*${app}: ${what}${detail ? ' ' + String(detail).replace(/[*_`]/g, '') : ''}*\n`;
+  });
 }

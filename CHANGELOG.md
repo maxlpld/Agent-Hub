@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.18.0 — LaTeX and Presentations pages, and applications that work together with Mona
+
+- **LaTeX page.** The LaTeX editor that was in SPM Studio is now a page of Mona, with the same options, on every
+  device (the phone too): project files and outline, the source with highlighting, completion (commands,
+  environments, labels, citations, files, packages), the ribbon (sections, bold/italic/underline, math, equations,
+  symbols, lists, figures, tables, packages, references, comments, find and replace), auto-compile and Recompile with
+  the choice of compiler (latexmk, pdfLaTeX, XeLaTeX, LuaLaTeX, Tectonic), from scratch, stop, delete build files,
+  the PDF beside the source, logs with every error and warning (click → line, lines marked in the editor), one-click
+  install of missing packages, templates, import of a source zip, download of the source and the PDF, save as,
+  save as template, main document, word count, editor settings, and Overleaf (link, push, pull, import, upload).
+  It compiles on the computer where Mona runs (the Docker image and the server installer now include TeX Live).
+- **Presentations page.** The presentation editor of SPM Studio, also with the same options: slides with
+  thumbnails (drag to reorder, hide), eight layouts, text boxes (fonts, sizes, colours, bold, italic, underline,
+  alignment, bullets), LaTeX boxes compiled to vector graphics, pictures, animated GIFs, videos, shapes, snapping
+  guides, the Format, Slide and Design tabs (theme colours and fonts, title band, footer, slide numbers, background
+  pictures, slide size, LaTeX packages, templates), speaker notes, undo, a full-screen slide show with transitions
+  (keys, clicks and swipes), and exports to PDF, PowerPoint, PNG images and .zip; PowerPoint files can be imported.
+- **Mona writes them with you.** Each LaTeX project and presentation has its Mona chat beside it, working in the
+  project: it reads, writes and corrects, compiles and fixes errors, adds slides. Every model can do it, also
+  without file tools (`<mona-doc>` requests, SPM Studio's `<spm-doc>` still work); the page shows each change at once.
+- **Applications that work together with Mona** (host contract 1.7). SPM Studio is no longer something Mona runs
+  inside: both are separate programs that each work alone, and when both are installed they work together through
+  the engine you use — this computer or your server. SPM Studio registers its folders (scripts, built-in scripts,
+  every kind of personalisation, the results of the current work folder): the **Code page** lists them by
+  application and category, each with its guide. On a server, Mona keeps copies that SPM Studio syncs both ways, so
+  a script patched from the phone reaches SPM Studio, also after it was closed. While SPM Studio is open, the agents
+  know what is open (scan, channels, script, newest results) and can read it, reload or run a script, open a scan;
+  the LaTeX and Presentations pages can ask it to export the open scan into the document. `agent-hub link` tells an
+  application where Mona is.
+- Requests to documents and linked applications show as short notes in the chat, not as JSON.
+
 ## 0.17.0 — Mona reads SPM Studio's guides first, and the panel no longer closes SPM Studio
 
 - **SPM Studio no longer closes when Mona's panel opens.** With PySide6 6.12, a web page shown inside an application

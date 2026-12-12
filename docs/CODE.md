@@ -88,6 +88,13 @@ same Mona chat and the same changes waiting for review (Settings › Code › *U
 - **Mona on a server**: nothing else to do; it is always on. The folders are on the server (in Docker, inside
   `/home/agenthub`, which is kept across updates) — for example a git repository cloned there.
 
+**Linked applications (0.18).** An application that works together with Mona — SPM Studio — registers its folders
+with the engine you use: the welcome screen lists them by application and category (Scripts, Personalisation,
+Results …), each with the guide its agents read first. When the engine is on this computer, they are the
+application's own folders. On a server, they are copies the application keeps in step both ways: patch a script from
+the phone, and the application has it at its next start (or at once when it is open). Mona's own documents (LaTeX
+projects, presentations, templates) are listed too.
+
 Turning it off: Settings › Code on any device. Turning it on again is only possible on the engine computer: Settings ›
 Code there, or on a server `agent-hub code allow` (Docker: `docker compose exec agent-hub agent-hub code allow`;
 `agent-hub code deny` and `agent-hub code status` too).

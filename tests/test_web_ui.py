@@ -319,3 +319,49 @@ def test_reply_survives_a_refetch_during_the_reply(served):
         page.wait_for_selector('.composer [aria-label="Send"]', timeout=20000)
     finally:
         browser.close(); pw.stop()
+
+
+def test_latex_and_presentations_pages_in_the_browser(served):
+    """0.18: LaTeX (compiles once, shows the PDF and the logs, no compile loop) and Presentations (slides, LaTeX box,
+    shapes, exports) work in the browser."""
+    import shutil
+    handle, api = served
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1400, 'height': 900}, accept_downloads=True)
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(handle.url + '/#/latex')
+        _wait(page, api, '.welcome-card h2')
+        page.fill('input[aria-label="Project name"]', 'Paper')
+        page.click('.welcome-card button:has-text("Create")')
+        _wait(page, api, '.ed-ta')
+        if shutil.which('latexmk') or shutil.which('pdflatex'):
+            page.click('button:has-text("Recompile")')
+            _wait(page, api, 'canvas.pdf-page', timeout=120000)
+            starts = []
+            page.on('request', lambda r: starts.append(r.url) if r.method == 'POST' and r.url.endswith('/latex/compile') else None)
+            page.wait_for_timeout(3000)
+            assert starts == [], 'the page keeps starting compilations'
+            page.click('button:has-text("Logs")')
+            _wait(page, api, '.log-head')
+        page.goto(handle.url + '/#/slides')
+        _wait(page, api, '.welcome-card h2')
+        page.fill('input[aria-label="Presentation name"]', 'Talk')
+        page.click('.welcome-card button:has-text("Create")')
+        _wait(page, api, '.slide-stage .slide-page')
+        page.click('.doc-ribbon button:has-text("New slide")')
+        page.click('.doc-ribbon button:has-text("Shape")')
+        page.click('.menu-item:has-text("Arrow")')
+        with page.expect_download(timeout=60000) as d:
+            page.click('button:has-text("File")')
+            page.click('.menu-item:has-text("Export as PowerPoint")')
+        assert d.value.suggested_filename == 'Talk.pptx'
+        decks = api.get('/api/v1/docs/slides')['decks']
+        assert [d['title'] for d in decks] == ['Talk'], decks
+        assert not errors, errors
+    finally:
+        browser.close()
+        pw.stop()

@@ -12,6 +12,9 @@ def main(argv=None) -> int:
     if argv and argv[0] in ('serve', 'pair', 'service', 'code'):
         from .engine.cli import main as engine_main      # headless: no Qt needed
         return engine_main(argv)
+    if argv and argv[0] == 'link':                        # 0.18: SPM Studio and other linked applications
+        from .link import main as link_main
+        return link_main(argv[1:])
     if argv and argv[0] == 'install-desktop':
         return install_desktop(argv[1:])
     parser = argparse.ArgumentParser(prog='agent-hub', description='Mona (Agent Hub) — AI assistant')

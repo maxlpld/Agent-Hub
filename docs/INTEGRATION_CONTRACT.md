@@ -78,5 +78,31 @@ if guard.acquire():
   (`host.host_folders_text`), so asking Mona to build something for the host works without set-up. Mona's web view
   imports `PySide6.QtQuick` first: with PySide6 6.12 a host whose application has a Python event filter otherwise
   crashed when the view got the focus.
+* **1.7 additions — linked applications** (Mona 0.18, nothing changes for a 1.0–1.6 host). An application can now
+  work *with* Mona instead of running Mona inside itself: both programs stay separate (each works alone) and meet
+  at the engine the user has (the Mona app's own engine, the background service, or the user's server).
+  * `agent-hub link [--register FILE|-]` prints `{mode: 'local'|'server', url, token, running, data_root,
+    server_file, token_file, version, contract}` and registers the application: through the API when the engine
+    runs, else (local Mona) straight into its data folder. An application never imports Mona.
+  * `PUT /api/v1/apps/{app}` registers `{name, version, instructions, tags: ['spm-app'], folders: [{key, name,
+    category, hint, guide, mode: 'direct'|'sync', path, direction: 'both'|'push'}]}`. A *direct* folder is the
+    application's own folder (the engine runs on the same computer). A *synced* folder lives in
+    `<data>/apps/{app}/folders/{key}/` and the application syncs it both ways:
+    `GET /api/v1/apps/{app}/sync/{key}` (manifest: path → sha256 with CRLF counted as LF, size, mtime),
+    `GET|PUT|DELETE /api/v1/apps/{app}/sync/{key}/file?path=` (raw bytes). The Code page lists every folder by
+    application and category, the agents read each folder's guide first, and a script patched from the phone
+    reaches the application at its next sync, also when it was closed.
+  * While open, the application reports what the user is doing (`PUT /api/v1/apps/{app}/live {state}`, at least
+    every 45 s; `DELETE …/live` when it closes) and waits for requests (`GET …/requests?wait=25`, long poll). A
+    reply of an agent that holds one of the application's tags arrives as `{id, kind: 'reply', chat, text}`; a page
+    that asks something (`POST /api/v1/apps/{app}/ask {request}`) as `{id, kind: 'action', request}`. The
+    application answers `POST …/requests/{id} {message, summary}`: `message` (data for the agent, or null) is sent
+    back to the agent like the results of a host's `handle_reply`, `summary` is shown in the chat.
+  * The agents' context lists the linked applications, their folders and guides, their instructions (while open)
+    and what they show now.
+  * Mona's **LaTeX and Presentations** pages (moved from SPM Studio) have their own API (`/api/v1/docs/…`, see
+    API.md) and the `<mona-doc>` requests (SPM Studio's `<spm-doc>` still work). An application sends figures into
+    a document with `POST /api/v1/docs/latex/figure` or `POST /api/v1/docs/slides/media`, and copies its older
+    projects in with `POST /api/v1/docs/import/{latex|slides}?name=` (a zip).
 * **Send rule.** A host can never release e-mail or other outbound actions: `organizer.mail.Outbox.execute` needs a
   ticket from the user's click on the mail card, and `policy.outbound()` makes every other outbound action ask.

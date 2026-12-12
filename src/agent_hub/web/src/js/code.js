@@ -108,11 +108,9 @@ export class CodeView {
         h('p', { class: 'muted' }, 'Its files appear on the left. Run Python in the folder\'s .venv (found by itself), install packages, and ask Mona to write, fix or improve the code: you see every change and accept or reject it.'),
         h('div', { class: 'row' }, button('Browse…', { kind: 'primary', icon: 'folder-open', onclick: () => this.browse() }),
           pathInput, button('Open', { onclick: openTyped })),
-        // 0.16: the folders of the application Mona runs in (SPM Studio: scripts, personalisation, documents …)
-        (ov.host_folders || []).length ? h('h3', {}, ov.host || 'This application') : null,
-        (ov.host_folders || []).length ? h('div', { class: 'host-folders' }, ov.host_folders.map((f) =>
-          h('button', { type: 'button', class: 'host-folder', title: f.path, onclick: () => this.openFolder(f.path) },
-            icon('folder'), h('span', { class: 'recent-name' }, f.name), f.hint ? h('span', { class: 'muted small-text' }, f.hint) : null))) : null,
+        // 0.16: the folders of the application Mona runs in; 0.18: of every linked application (SPM Studio, also
+        // from another computer through the server) and Mona's documents, by application and category
+        ...hostFolderGroups(ov, (f) => this.openFolder(f.path)),
         ov.folders.length ? h('h3', {}, 'Recent') : null,
         ...ov.folders.map((f) => row(f)),
         ov.projects.length ? h('h3', {}, 'Mona projects') : null,
@@ -1256,4 +1254,30 @@ export function appendOut(el, stream, text, linker) {
   if (!line.textContent) line.dataset.closed = '';
   while (el.childElementCount > 5000) el.firstElementChild.remove();
   if (nearBottom) el.scrollTop = el.scrollHeight;
+}
+
+// 0.18: host folders grouped: one heading per application, then one row of folders per category
+function hostFolderGroups(ov, open) {
+  const groups = new Map();
+  for (const f of ov.host_folders || []) {
+    const app = f.app || ov.host || 'This application';
+    if (!groups.has(app)) groups.set(app, new Map());
+    const cats = groups.get(app);
+    const cat = f.category || '';
+    if (!cats.has(cat)) cats.set(cat, []);
+    cats.get(cat).push(f);
+  }
+  const out = [];
+  for (const [app, cats] of groups) {
+    out.push(h('h3', {}, app));
+    for (const [cat, list] of cats) {
+      if (cat) out.push(h('div', { class: 'host-category muted small-text' }, cat));
+      out.push(h('div', { class: 'host-folders' }, list.map((f) =>
+        h('button', { type: 'button', class: 'host-folder', title: f.path + (f.guide ? '\nGuide: ' + f.guide : ''), onclick: () => open(f) },
+          icon('folder'), h('span', { class: 'recent-name' }, f.name),
+          f.hint ? h('span', { class: 'muted small-text' }, f.hint) : null,
+          f.synced ? h('span', { class: 'muted small-text' }, 'synced with ' + app) : null))));
+    }
+  }
+  return out;
 }

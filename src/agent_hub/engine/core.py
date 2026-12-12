@@ -153,6 +153,12 @@ class Run(Owner):
                     self.engine.code.turn_finished(folder)
                 except Exception:
                     pass
+            if state not in ACTIVE and (self.chat.get('doc_project') or {}).get('path'):
+                doc = self.chat['doc_project']           # 0.18: the page reloads what the agent changed
+                try:
+                    self.engine.documents.changed(doc.get('kind', ''), doc['path'], by='agent')
+                except Exception:
+                    pass
             self.publish('run.state', state=state)
             self.engine.state_changed(self)
 
@@ -301,6 +307,9 @@ class Run(Owner):
         code_folder = self.chat.get('code_folder')       # 0.13: a Code page chat works in the folder itself
         if code_folder and Path(code_folder).is_dir():
             return Path(code_folder)
+        doc = (self.chat.get('doc_project') or {}).get('path')   # 0.18: a LaTeX or presentation chat
+        if doc and Path(doc).is_dir():
+            return Path(doc)
         worktree = (self.chat.get('worktree') or {}).get('path')
         if worktree and Path(worktree).is_dir():
             return Path(worktree)
@@ -327,7 +336,7 @@ class Run(Owner):
         chat = self.engine.store.get_chat(self.chat_id)     # the worktree may just have been recorded
         conf = self.engine.conf
         brainstorming = chat.get('mode') == 'brainstorm'
-        roots = policy.allowed_roots(conf, ctx.app_folders(), workspace)
+        roots = policy.allowed_roots(conf, ctx.app_folders() + self.engine.linked_folders(), workspace)
         if workspace not in roots:
             roots = list(roots) + [workspace]
         library_folder = self.engine.library.folder((project or {}).get('id', '') or 'general')
@@ -347,6 +356,9 @@ class Run(Owner):
                 extra += self.engine.notes_setup().get('text', '')        # 0.15: notes and their files
             if library_text:
                 extra += '\n' + library_text
+            if not brainstorming:
+                extra += self.engine.linked_text()                # 0.18: SPM Studio and other linked apps
+                extra += self.engine.documents.instructions(chat)
             if chat.get('code_folder') and not brainstorming:
                 extra += '\n\n' + CODE_INSTRUCTIONS.format(folder=workspace)
                 from ..host import folder_guide                   # 0.17: the folder's guide comes first
@@ -433,6 +445,7 @@ class Run(Owner):
                     host_extra = ''
                 if host_extra:
                     preamble += '\n\n' + host_extra
+                preamble += self.engine.linked_text()
                 if skills_text:
                     preamble += '\n\n' + skills_text
             history = [{'role': 'user', 'content': '[Instructions for this conversation]\n' + preamble},
@@ -704,6 +717,29 @@ class Run(Owner):
             self._workers.append(Worker(self.loop, work, lambda results, k=key: self._tools_done(results, k)))
             return
         chat = self.chat
+        from ..documents import protocol as doc_protocol        # 0.18: <mona-doc> requests (LaTeX, slides)
+        doc_requests = doc_protocol.parse_requests(text) if not self.brainstorming else []
+        if doc_requests:
+            if self.tool_rounds >= doc_protocol.MAX_ROUNDS:
+                self.info('Document action limit for one question reached; ask again to continue.')
+                return
+            self.info('Documents: ' + '; '.join(doc_protocol.describe(r) for r in doc_requests))
+
+            def doc_work(reqs=doc_requests, c=dict(chat)):
+                return self.engine.documents.execute(reqs, c)
+
+            def doc_done(results, k=key, reqs=doc_requests):
+                summary = 'Documents: ' + '; '.join(doc_protocol.describe(r) + (' (failed)' if t.startswith('ERROR')
+                                                                                 else '') for r, t in results)
+                message = doc_protocol.result_message(results) if doc_protocol.needs_followup(reqs, results) else None
+                self._host_done(message, summary, k)
+            self._workers.append(Worker(self.loop, doc_work, doc_done))
+            return
+        for app in self.engine.apps.matching(text):           # 0.18: an open linked application (SPM Studio)
+            self.engine.apps.ask(app, {'kind': 'reply', 'chat': self.chat_id, 'text': text},
+                                 lambda message, summary='', k=key: self.loop.call_soon(self._host_done, message,
+                                                                                         summary, k))
+            self.info('Working on the request in ' + ((self.engine.apps.info(app) or {}).get('name') or app) + '…')
 
         def ask_host():                     # host hooks may touch its widgets: on the host's UI thread
             try:
@@ -828,7 +864,7 @@ class Run(Owner):
             return
         project = self.engine.store.project(chat.get('project', '')) if chat.get('project') else None
         workspace = self.workspace(project)
-        roots = policy.allowed_roots(conf, ctx.app_folders(), workspace)
+        roots = policy.allowed_roots(conf, ctx.app_folders() + self.engine.linked_folders(), workspace)
         if workspace not in roots:
             roots = list(roots) + [workspace]
         if tool == 'pi-extension':
@@ -922,6 +958,10 @@ class Engine:
             self.watches = WatchStore(self.root)
             from ..code import CodeService
             self.code = CodeService(self)            # 0.13: the Code page
+            from ..apps import shared as shared_apps
+            self.apps = shared_apps(self.root)       # 0.18: linked applications (SPM Studio)
+            from ..documents.service import Documents
+            self.documents = Documents(self)         # 0.18: LaTeX and presentations
             self._restore_runs()
             if detect:
                 self.refresh_backends()
@@ -965,6 +1005,32 @@ class Engine:
             return self.library.context_text((project or {}).get('id', '') or 'general', tools)
         except Exception:
             return ''
+
+    def linked_folders(self) -> list[Path]:
+        """0.18: folders agents may change besides the workspace: linked applications' and the documents."""
+        out = []
+        try:
+            out += [Path(f['path']) for f in self.apps.folders()]
+        except Exception:
+            pass
+        try:
+            out += self.documents.roots()
+        except Exception:
+            pass
+        return out
+
+    def linked_text(self) -> str:
+        parts = []
+        try:
+            parts.append(self.apps.context_text())
+        except Exception:
+            pass
+        try:
+            parts.append(self.documents.context_text())
+        except Exception:
+            pass
+        text = '\n\n'.join(p for p in parts if p)
+        return '\n\n' + text if text else ''
 
     def tool_context(self, chat_id: str) -> dict:
         """What the project-aware assistant tools need (see organizer.project_tools)."""

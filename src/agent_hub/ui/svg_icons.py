@@ -148,6 +148,31 @@ ICONS = {
     'compress': '<path d="M9 4.5v4.5H4.5"/><path d="M15 4.5v4.5h4.5"/><path d="M9 19.5V15H4.5"/><path d="M15 19.5V15h4.5"/>',
     'tools': '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="m4.5 4.5 5 5"/><path d="M4 8 8 4"/>',
     'signature': '<path d="M3.5 17.5c2.5-1 4-5.5 3.5-8.5-.4-2.3-2.6-1.4-2.4 1.3.3 4 3.4 7.4 6 5.7 1.6-1 1.4-3.4 2.6-3.4 1 0 .7 2.4 1.9 2.4 1 0 1.4-1.3 2.4-1.3"/><path d="M3.5 20.5h17"/>',
+    'bold': '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',  # 0.18: LaTeX and Presentations
+    'italic': '<path d="M10 5h8"/><path d="M6 19h8"/><path d="M14 5l-4 14"/>',  # 0.18: LaTeX and Presentations
+    'underline': '<path d="M7 5v6a5 5 0 0 0 10 0V5"/><path d="M5 20h14"/>',  # 0.18: LaTeX and Presentations
+    'align-left': '<path d="M4 6h16"/><path d="M4 10h10"/><path d="M4 14h16"/><path d="M4 18h10"/>',  # 0.18: LaTeX and Presentations
+    'align-center': '<path d="M4 6h16"/><path d="M7 10h10"/><path d="M4 14h16"/><path d="M7 18h10"/>',  # 0.18: LaTeX and Presentations
+    'align-right': '<path d="M4 6h16"/><path d="M10 10h10"/><path d="M4 14h16"/><path d="M10 18h10"/>',  # 0.18: LaTeX and Presentations
+    'sigma': '<path d="M17 5H7l6 7-6 7h10"/>',  # 0.18: LaTeX and Presentations
+    'table': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17"/><path d="M3.5 14.5h17"/><path d="M9.5 5v14"/><path d="M15 5v14"/>',  # 0.18: LaTeX and Presentations
+    'play': '<path d="M7 5v14l12-7z"/>',  # 0.18: LaTeX and Presentations
+    'text': '<path d="M5 6V5h14v1"/><path d="M12 5v14"/><path d="M9 19h6"/>',  # 0.18: LaTeX and Presentations
+    'shape': '<rect x="3.5" y="10" width="9" height="9" rx="1"/><circle cx="15.5" cy="8.5" r="5"/>',  # 0.18: LaTeX and Presentations
+    'front': '<rect x="8" y="8" width="11" height="11" rx="1.5"/><path d="M5 15V6a1 1 0 0 1 1-1h9"/>',  # 0.18: LaTeX and Presentations
+    'back-layer': '<rect x="5" y="5" width="11" height="11" rx="1.5"/><path d="M19 9v9a1 1 0 0 1-1 1H9"/>',  # 0.18: LaTeX and Presentations
+    'numbered': '<path d="M10 6h10"/><path d="M10 12h10"/><path d="M10 18h10"/><path d="M4 5h1.5v4"/><path d="M4 14.5c.5-1 2.5-1 2.5.3 0 1-2.5 2-2.5 3.2h2.6"/>',  # 0.18: LaTeX and Presentations
+    'comment': '<path d="M8 6l-4 6 4 6"/><path d="M16 6l4 6-4 6"/><path d="M13.5 5l-3 14"/>',  # 0.18: LaTeX and Presentations
+    'redo': '<path d="M19 8H10a5 5 0 0 0 0 10h5"/><path d="M15 4l4 4-4 4"/>',  # 0.18: LaTeX and Presentations
+    'zoom-in': '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/><path d="M11 8v6M8 11h6"/>',  # 0.18: LaTeX and Presentations
+    'zoom-out': '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/><path d="M8 11h6"/>',  # 0.18: LaTeX and Presentations
+    'fit': '<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>',  # 0.18: LaTeX and Presentations
+    'slides': '<rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5"/><path d="M12 16v3.5"/><path d="M8 19.5h8"/>',  # 0.18: LaTeX and Presentations
+    'tex': '<path d="M4 7h7"/><path d="M7.5 7v10"/><path d="M12 12h5"/><path d="M12 12v6h5"/><path d="M12 15h4"/><path d="M15 6l5 5M20 6l-5 5"/>',  # 0.18: LaTeX and Presentations
+    'image': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8.5 8"/>',  # 0.18: LaTeX and Presentations
+    'gif': '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M10 10H8a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h2v-2H9"/><path d="M12.5 10v4"/><path d="M15 14v-4h2.5M15 12h2"/>',  # 0.18: LaTeX and Presentations
+    'logs': '<path d="M5 6h14"/><path d="M5 10h14"/><path d="M5 14h9"/><path d="M5 18h6"/>',  # 0.18: LaTeX and Presentations
+    'save': '<path d="M5 4.5h11l3.5 3.5V19a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5z"/><path d="M8 4.5v5h7v-5"/><rect x="7.5" y="13" width="9" height="6.5"/>',  # 0.18: LaTeX and Presentations
 }
 
 _cache = {}
