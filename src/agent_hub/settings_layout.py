@@ -124,7 +124,7 @@ SETTINGS = {
     'tiers_012': ('routing', 'Profiles', 'Short-request model updated', 'Set once when the old default for short '
                   'requests became haiku.'),
     'auto_tiers': ('routing', 'Profiles', 'Model by request',
-                   'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
+                   'Auto uses a quick model for small requests and the strongest for development and for questions that need reasoning.'),
     'fast_model_claude': ('routing', 'Profiles', 'Claude Code, short requests', 'A Claude Code model name such as '
                           'sonnet or haiku; empty: its default.'),
     'smart_model_claude': ('routing', 'Profiles', 'Claude Code, development', 'Such as opus; empty: its '

@@ -666,7 +666,7 @@ export class SettingsView {
           : 'On Auto Mona chooses Claude Code, Codex or Pi for each message, and a quick or strong setting by the size of the request.'),
         toggle('Local for short questions', c.local_for_small, (v) => this.save({ local_for_small: v }), 'Use a local model for short questions when one is installed. Saves tokens.'),
         toggle('Model by request', c.auto_tiers !== false, (v) => this.save({ auto_tiers: v }),
-          'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
+          'Auto uses a quick model for small requests and the strongest for development and for questions that need reasoning.'),
         collapsible('Advanced: models by request, requests at once, brainstorming', h('div', { class: 'grid2' },
           field('Claude Code, short requests', h('input', { value: c.fast_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ fast_model_claude: e.target.value.trim() }) })),
           field('Claude Code, development', h('input', { value: c.smart_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ smart_model_claude: e.target.value.trim() }) })),
