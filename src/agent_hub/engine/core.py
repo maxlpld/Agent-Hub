@@ -349,6 +349,12 @@ class Run(Owner):
                 extra += '\n' + library_text
             if chat.get('code_folder') and not brainstorming:
                 extra += '\n\n' + CODE_INSTRUCTIONS.format(folder=workspace)
+                from ..host import folder_guide                   # 0.17: the folder's guide comes first
+                guide = folder_guide(workspace, self.engine.root)
+                if guide:
+                    extra += (f'\nThis folder has a guide: `{guide}`. Read it completely before you create or change '
+                              'anything here (also when asked for something new or to adapt an existing file) and '
+                              'follow it exactly, including the checks it lists.')
             if skills_text and not brainstorming:
                 extra += '\n\n' + skills_text
             if extra:

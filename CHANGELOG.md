@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0 — Mona reads SPM Studio's guides first, and the panel no longer closes SPM Studio
+
+- **SPM Studio no longer closes when Mona's panel opens.** With PySide6 6.12, a web page shown inside an application
+  that watches its events (SPM Studio does) crashed the whole program as soon as it got the focus. Mona now loads
+  the missing Qt part first. This also protects older SPM Studio versions.
+- **Every folder can have a guide.** SPM Studio gives each of its folders on the Code page (scripts, profiles,
+  themes, colormaps …) the `README.md` that says how files are built there. An agent working in such a folder, or
+  below it, is told to read that guide completely before it creates or changes anything, and to follow it. A folder
+  with an `AGENTS.md` gets the same.
+- **Mona on its own still knows SPM Studio.** When Mona runs as its app or background service and SPM Studio
+  registered its folders, the agents of every chat with tools learn where SPM Studio's folders and guides are.
+  Asking Mona to build or adapt an SPM Studio script now works without any set-up.
+- Host contract 1.6: `code_folders()` entries may carry `guide`. Hosts written for 1.0–1.5 keep working.
 ## 0.16.0 — Purrview explains the papers, PDFs can be signed, SPM Studio's folders on the Code page
 
 - **Purrview explains each paper** instead of showing its abstract. The articles were often not written at all: with

@@ -18,6 +18,16 @@ from .host import current as current_host
 MAX_ATTACH = 50_000_000
 
 
+def _known_quick_types() -> None:
+    """0.17: a web view holds Qt Quick items. In a host whose application has a Python event filter (SPM Studio has
+    several), PySide6 6.12 crashes the process when such an item gets focus and its Python type is unknown.
+    Importing QtQuick makes the type known. Harmless everywhere else."""
+    try:
+        import PySide6.QtQuick  # noqa: F401
+    except Exception:
+        pass
+
+
 def webengine_available() -> bool:
     try:
         from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: F401
@@ -477,6 +487,7 @@ class HubWebView(QWidget):
 
     def __init__(self, link: EngineLink, parent=None, theme=None):
         super().__init__(parent)
+        _known_quick_types()
         from PySide6.QtWebChannel import QWebChannel
         from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
         from PySide6.QtWebEngineWidgets import QWebEngineView
