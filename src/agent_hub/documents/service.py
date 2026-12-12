@@ -368,12 +368,12 @@ class Documents:
         project = self.latex_project(path)
         target = self._file(project, rel)
         if base_mtime and target.is_file() and abs(target.stat().st_mtime - float(base_mtime)) > 0.001:
-            current = target.read_text(encoding='utf8', errors='replace')
+            current = target.read_bytes().decode('utf8', errors='replace')     # as latex_read gives it
             if current != content:
                 return {'conflict': True, 'content': current, 'mtime': target.stat().st_mtime}
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name('.' + target.name + '.mona-tmp')
-        tmp.write_text(content, encoding='utf8')
+        tmp.write_text(content, encoding='utf8', newline='')         # the text as it is (no \r\n added on Windows)
         os.replace(tmp, target)
         self.changed('latex', str(project), by=by, file=rel)
         return {'path': rel, 'mtime': target.stat().st_mtime}

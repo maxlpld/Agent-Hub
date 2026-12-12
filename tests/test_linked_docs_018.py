@@ -188,7 +188,7 @@ def test_latex_requests_of_an_agent_change_the_files(hub):
     requests = protocol.parse_requests(text)
     results = handle.engine.documents.execute(requests, chat)
     assert results[0][1].startswith('Project folder: ' + info['path'])
-    body = (Path(info['path']) / 'main.tex').read_text()
+    body = (Path(info['path']) / 'main.tex').read_text(encoding='utf8')
     assert '\\section{Results}\n\\end{document}' in body and 'Hello.' in body
     assert results[3][1].startswith('ERROR')
     assert protocol.needs_followup(requests, results)
@@ -262,8 +262,8 @@ def test_doc_chats_work_in_the_project_and_projects_from_spm_studio_import(hub, 
 
 def test_web_pages_are_registered(hub):
     root = Path(__file__).resolve().parents[1] / 'src' / 'agent_hub' / 'web' / 'src' / 'js'
-    app = (root / 'app.js').read_text()
+    app = (root / 'app.js').read_text(encoding='utf8')
     assert "views.latex = new LatexView" in app and "views.slides = new SlidesView" in app
     assert "item('latex', 'LaTeX'" in app and "item('slides', 'Presentations'" in app
     for name in ('latex.js', 'slides.js', 'linked.js'):
-        assert '\u2028' not in (root / name).read_text()
+        assert '\u2028' not in (root / name).read_text(encoding='utf8')
