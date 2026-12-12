@@ -17,6 +17,8 @@ from . import API_VERSION
 from .server import ApiError, dumps
 from .paper import NewspaperRoutes
 from .code_api import CodeRoutes
+from .apps_api import AppsRoutes
+from .docs_api import DocsRoutes
 from .notes_api import NotesFileRoutes
 
 
@@ -29,7 +31,7 @@ class Route:
         self.local = local
 
 
-class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes):
+class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
     def __init__(self, server):
         self.server = server
         self.engine = server.engine
@@ -197,6 +199,8 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes):
         # ---- Purrview (engine.paper)
         self.newspaper_routes(r)
         self.code_routes(r)                     # 0.13: the Code page and the chat's file preview
+        self.apps_routes(r)                     # 0.18: linked applications (SPM Studio)
+        self.docs_routes(r)                     # 0.18: LaTeX and presentations
 
     def add(self, method, pattern, fn, public=False, local=False):
         self.routes.append(Route(method, pattern, fn, public, local))

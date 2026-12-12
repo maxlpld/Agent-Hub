@@ -59,9 +59,9 @@ def test_context_build_adds_host_folders_only_without_a_host_context(spm, tmp_pa
     assert 'SPM Studio on this computer' not in path.read_text(encoding='utf8')
 
 
-def test_contract_is_1_6():
+def test_contract_is_1_7():
     from agent_hub import host
-    assert host.CONTRACT == (1, 6) and host.compatible((1, 3))
+    assert host.CONTRACT == (1, 7) and host.compatible((1, 3)) and host.compatible((1, 6))
 
 
 def test_web_view_makes_quick_types_known_first():

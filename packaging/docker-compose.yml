@@ -21,6 +21,11 @@ services:
         RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv git ca-certificates curl \
               cups-client libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
             && rm -rf /var/lib/apt/lists/*
+        # 0.18: the LaTeX and Presentations pages compile on the server (from the phone too): TeX Live, latexmk,
+        # and poppler (LaTeX boxes of slides as SVG, PDF pictures)
+        RUN apt-get update && apt-get install -y --no-install-recommends texlive-latex-recommended texlive-latex-extra \
+              texlive-science texlive-fonts-recommended latexmk poppler-utils \
+            && rm -rf /var/lib/apt/lists/*
         RUN useradd --create-home --shell /bin/bash agenthub && python3 -m venv /opt/agent-hub
         # The doubled dollar signs hand the variable to Docker's build (a single one would be filled in by Compose
         # from the host's shell); pip needs the wheel's real file name.
@@ -28,7 +33,7 @@ services:
               "https://github.com/maxlpld/Agent-Hub/releases/download/v$${AGENT_HUB_VERSION}/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl" \
             && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
             && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" \
-            && /opt/agent-hub/bin/pip install "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" \
+            && /opt/agent-hub/bin/pip install "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" "python-pptx>=0.6.21" \
             && rm /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl
         RUN npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent || true
         ENV PATH=/opt/agent-hub/bin:$$PATH AGENT_HUB_CONTAINER=1

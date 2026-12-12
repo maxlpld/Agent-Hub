@@ -59,7 +59,8 @@ def has_desktop_parts() -> bool:
         return False
 
 
-SERVER_DEPS = ['cryptography>=41', 'segno>=1.5', 'keyring>=24', 'pypdf>=4', 'pillow>=10']   # 0.15: Notes' PDF tools
+SERVER_DEPS = ['cryptography>=41', 'segno>=1.5', 'keyring>=24', 'pypdf>=4', 'pillow>=10',
+               'python-pptx>=0.6.21']   # 0.15: Notes' PDF tools; 0.18: PowerPoint export of the Presentations page
 # 0.14: Purrview's PDF and its source PDFs, kept by every update (they were missing after an in-app update)
 NEWSPAPER_DEPS = ['weasyprint>=60', 'pymupdf>=1.23', 'pypdf>=4', 'pillow>=10']
 

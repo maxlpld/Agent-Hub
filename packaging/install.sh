@@ -113,8 +113,12 @@ if command -v apt-get >/dev/null; then
     for pkg in cups-client libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core; do
       dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
     done
+    # 0.18: the LaTeX and Presentations pages (compiling, LaTeX boxes of slides); optional too
+    for pkg in texlive-latex-recommended texlive-latex-extra texlive-science texlive-fonts-recommended latexmk poppler-utils; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
+    done
     if [ ${#paper[@]} -gt 0 ]; then
-      say "Installing what Purrview needs to print: ${paper[*]}"
+      say "Installing what Purrview and the LaTeX page need: ${paper[*]}"
       [ ${#need[@]} -gt 0 ] || apt-get update -qq || true
       for pkg in "${paper[@]}"; do
         DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$pkg" >/dev/null 2>&1 \
@@ -213,7 +217,7 @@ fi
 # the server needs no Qt: the wheel without its desktop dependency, plus what the engine uses
 "$PREFIX/venv/bin/pip" install -q --no-deps --force-reinstall "$WHEEL"
 "$PREFIX/venv/bin/pip" install -q "cryptography>=41" "segno>=1.5" "keyring>=24"
-"$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" \
+"$PREFIX/venv/bin/pip" install -q "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" "python-pptx>=0.6.21" \
   || echo "note: Purrview's PDF parts could not be installed; Settings › Purrview › Printing › Repair."
 chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update button can update it later
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub

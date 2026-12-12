@@ -1,0 +1,114 @@
+"""Routes of the LaTeX and Presentations pages (0.18), mixed into ``engine.api.Api``. Documented in docs/API.md."""
+from __future__ import annotations
+
+
+def _raw(q) -> bytes:
+    body = q.body
+    if isinstance(body, dict) and body.get('_raw') is not None:
+        return body['_raw']
+    raise ValueError('send the file as the request body')
+
+
+class DocsRoutes:
+    def docs_routes(self, r):
+        b = '/api/v1/docs'
+        d = lambda: self.engine.documents          # noqa: E731
+        r('GET', b + '/settings', lambda q: d().public_settings())
+        r('PATCH', b + '/settings', lambda q: d().update_settings(q.body or {}))
+        r('PUT', b + '/open/{kind}', lambda q: d().report_open(q.params['kind'], q.body or {}) or {'ok': True})
+        r('POST', b + '/chat', lambda q: d().chat_for(str(q.get('kind', '')), str(q.get('path', ''))))
+        r('POST', b + '/import/{kind}', lambda q: d().import_project(q.params['kind'], self._dq(q, 'name'), _raw(q)))
+        # ---- LaTeX
+        r('GET', b + '/latex', lambda q: d().latex_overview())
+        r('POST', b + '/latex', lambda q: d().latex_create(str(q.get('name', '')), str(q.get('template', ''))))
+        r('POST', b + '/latex/import', lambda q: d().latex_import(_raw(q), self._dq(q, 'name')))
+        r('POST', b + '/latex/open', lambda q: d().latex_open_folder(str(q.get('path', ''))), local=True)
+        r('GET', b + '/latex/project', lambda q: d().latex_info(self._dq(q, 'path')))
+        r('PATCH', b + '/latex/project', lambda q: d().latex_meta(str(q.get('path', '')), str(q.get('main', '')),
+                                                                 str(q.get('engine', ''))))
+        r('GET', b + '/latex/file', lambda q: d().latex_read(self._dq(q, 'path'), self._dq(q, 'file')))
+        r('PUT', b + '/latex/file', lambda q: d().latex_write(str(q.get('path', '')), str(q.get('file', '')),
+                                                             str(q.get('content', '')), q.get('base_mtime')))
+        r('DELETE', b + '/latex/file', lambda q: d().latex_delete(self._dq(q, 'path'), self._dq(q, 'file')))
+        r('GET', b + '/latex/raw', self.docs_latex_raw)
+        r('POST', b + '/latex/create', lambda q: d().latex_create_file(str(q.get('path', '')), str(q.get('file', '')),
+                                                                      bool(q.get('folder'))))
+        r('POST', b + '/latex/rename', lambda q: d().latex_rename(str(q.get('path', '')), str(q.get('file', '')),
+                                                                 str(q.get('to', ''))))
+        r('POST', b + '/latex/upload', lambda q: d().latex_upload(self._dq(q, 'path'), self._dq(q, 'file'), _raw(q)))
+        r('POST', b + '/latex/figure', lambda q: d().latex_figure(self._dq(q, 'path'), self._dq(q, 'name'), _raw(q)))
+        r('POST', b + '/latex/figure-text', lambda q: d().figure_text(str(q.get('text', '')), int(q.get('cursor') or 0),
+                                                                     str(q.get('relative', '')),
+                                                                     str(q.get('caption', ''))))
+        r('POST', b + '/latex/packages', lambda q: d().ensure_packages(str(q.get('text', '')),
+                                                                      list(q.get('names') or []),
+                                                                      str(q.get('options', ''))))
+        r('POST', b + '/latex/table', lambda q: d().table_snippet(int(q.get('rows') or 3), int(q.get('cols') or 3),
+                                                                 bool(q.get('booktabs', True))))
+        r('POST', b + '/latex/complete', lambda q: d().latex_complete(str(q.get('path', '')), str(q.get('kind', '')),
+                                                                     list(q.get('texts') or [])))
+        r('POST', b + '/latex/outline', lambda q: d().latex_outline(str(q.get('text', ''))))
+        r('POST', b + '/latex/compile', lambda q: d().latex_compile(str(q.get('path', '')), bool(q.get('clean')),
+                                                                   float(q.get('wait') or 0)))
+        r('GET', b + '/latex/compile', lambda q: d().latex_compile(self._dq(q, 'path'), wait=float(q.q('wait') or 0),
+                                                                  start=False))
+        r('POST', b + '/latex/stop', lambda q: d().latex_stop(str(q.get('path', ''))))
+        r('DELETE', b + '/latex/build', lambda q: d().latex_clean(self._dq(q, 'path')))
+        r('GET', b + '/latex/pdf', lambda q: (200, d().latex_pdf(self._dq(q, 'path')), 'application/pdf'))
+        r('GET', b + '/latex/zip', lambda q: (200, d().latex_zip(self._dq(q, 'path')), 'application/zip'))
+        r('POST', b + '/latex/copy', lambda q: d().latex_copy(str(q.get('path', '')), str(q.get('name', ''))))
+        r('POST', b + '/latex/template', lambda q: d().latex_save_template(str(q.get('path', '')),
+                                                                          str(q.get('name', '')),
+                                                                          bool(q.get('include_figures'))))
+        r('GET', b + '/latex/words', lambda q: d().latex_word_count(self._dq(q, 'path')))
+        r('GET', b + '/latex/install', lambda q: d().install_info())
+        r('POST', b + '/latex/install', lambda q: d().latex_install(list(q.get('packages') or []),
+                                                                   bool(q.get('update'))))
+        r('GET', b + '/latex/install/{id}', lambda q: d().installs[q.params['id']])
+        # ---- Overleaf
+        r('GET', b + '/overleaf', lambda q: d().overleaf_info())
+        r('PUT', b + '/overleaf/token', lambda q: d().overleaf_token(str(q.get('token', ''))))
+        r('POST', b + '/overleaf/run', lambda q: d().overleaf_run(str(q.get('path', '')), str(q.get('action', '')),
+                                                                 str(q.get('project', '')), str(q.get('message', ''))))
+        r('POST', b + '/overleaf/import', lambda q: d().overleaf_import(str(q.get('project', '')),
+                                                                       str(q.get('name', ''))))
+        r('POST', b + '/overleaf/upload', lambda q: d().overleaf_upload(self._dq(q, 'project'), self._dq(q, 'folder'),
+                                                                       self._dq(q, 'name'), _raw(q)))
+        # ---- presentations
+        r('GET', b + '/slides', lambda q: d().slides_overview())
+        r('POST', b + '/slides', lambda q: d().slides_create(str(q.get('name', '')), str(q.get('template', '')),
+                                                            str(q.get('size', ''))))
+        r('POST', b + '/slides/import', lambda q: d().slides_import(_raw(q), self._dq(q, 'name'), self._dq(q, 'kind')))
+        r('GET', b + '/slides/deck', lambda q: d().slides_get(self._dq(q, 'path')))
+        r('PUT', b + '/slides/deck', lambda q: d().slides_save(str(q.get('path', '')), q.get('deck') or {},
+                                                              q.get('base_mtime')))
+        r('GET', b + '/slides/media', self.docs_slides_media)
+        r('POST', b + '/slides/media', lambda q: d().slides_add_media(self._dq(q, 'path'), self._dq(q, 'name'),
+                                                                     _raw(q)))
+        r('POST', b + '/slides/copy', lambda q: d().slides_copy(str(q.get('path', '')), str(q.get('name', ''))))
+        r('POST', b + '/slides/template', lambda q: d().slides_save_template(str(q.get('path', '')), q.get('deck'),
+                                                                            str(q.get('name', '')),
+                                                                            bool(q.get('include_slides', True))))
+        r('GET', b + '/slides/template', lambda q: d().slides_template(self._dq(q, 'name'), self._dq(q, 'path')))
+        r('GET', b + '/slides/zip', lambda q: (200, d().slides_zip(self._dq(q, 'path')), 'application/zip'))
+        r('POST', b + '/slides/pptx', lambda q: (200, d().slides_pptx(str(q.get('path', '')), q.get('deck'),
+                                                                      q.get('rasters') or {}),
+                                                 'application/vnd.openxmlformats-officedocument.presentationml.'
+                                                 'presentation'))
+        r('POST', b + '/slides/pdf', lambda q: (200, d().slides_pdf(str(q.get('path', '')), list(q.get('pages') or []),
+                                                                    str(q.get('title', ''))), 'application/pdf'))
+        r('POST', b + '/slides/png', lambda q: (200, d().slides_png_zip(str(q.get('path', '')), list(q.get('pages') or [])),
+                                                'application/zip'))
+        r('POST', b + '/formula', lambda q: d().formula(q.body or {}))
+
+    @staticmethod
+    def _dq(q, name) -> str:
+        return q.q(name)                       # parse_qs decoded it already
+
+    def docs_latex_raw(self, q):
+        data, ctype = self.engine.documents.latex_raw(self._dq(q, 'path'), self._dq(q, 'file'))
+        return 200, data, ctype
+
+    def docs_slides_media(self, q):
+        data, ctype = self.engine.documents.slides_media(self._dq(q, 'path'), self._dq(q, 'file'))
+        return 200, data, ctype

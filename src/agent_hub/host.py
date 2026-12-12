@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CONTRACT = (1, 6)
+CONTRACT = (1, 7)
 # 1.1 (Agent Hub 0.3): optional organizer_dir, legacy_todo_files, handle_reply, extra_instructions,
 #     settings_pages, project_actions, notify; all with safe defaults below.
 # 1.2 (Agent Hub 0.5): optional update_action, shared_data_dirs; settings_pages entries may carry a placement
@@ -235,9 +235,26 @@ def remember_code_folders(host: Host):
         pass
 
 
-def code_folders_of(data_root: Path) -> dict:
+def code_folders_of(data_root: Path, linked: bool = True) -> dict:
     """{'host': label, 'folders': [...]} for the Code page: from the host of this process, else from the file the
-    host wrote; only folders that exist."""
+    host wrote; only folders that exist. 0.18: plus the folders of linked applications (SPM Studio registered with
+    this engine, also from another computer), each with its ``app`` and ``category``."""
+    data = _legacy_folders(data_root)
+    if not linked:
+        return data
+    seen = {f['path'] for f in data['folders']}
+    try:
+        from .apps import shared
+        for f in shared(data_root).folders():
+            if f['path'] not in seen:
+                seen.add(f['path'])
+                data['folders'].append(f)
+    except Exception:
+        pass
+    return data
+
+
+def _legacy_folders(data_root: Path) -> dict:
     import json
     host = current()
     data = {'host': '', 'folders': []}
@@ -264,6 +281,8 @@ def code_folders_of(data_root: Path) -> dict:
         guide = str(f.get('guide') or '')
         if guide and Path(guide).expanduser().is_file():
             entry['guide'] = str(Path(guide).expanduser().resolve())
+        if f.get('category'):
+            entry['category'] = str(f['category'])
         folders.append(entry)
     return {'host': str(data.get('host') or ''), 'folders': folders}
 
@@ -294,7 +313,7 @@ def folder_guide(folder, data_root) -> str:
 def host_folders_text(data_root) -> str:
     """0.17: for an engine that runs on its own (Mona app, background service) while a host such as SPM Studio
     registered its folders: tell the agent they exist and that each guide is read first."""
-    data = code_folders_of(data_root)
+    data = code_folders_of(data_root, linked=False)       # 0.18: linked applications are told by apps.context_text
     folders = data.get('folders') or []
     if not folders:
         return ''

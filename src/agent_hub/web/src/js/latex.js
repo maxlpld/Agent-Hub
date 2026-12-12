@@ -1,0 +1,1287 @@
+// 0.18: the LaTeX page, SPM Studio's LaTeX editor moved into Mona with the same options, so it works on every
+// device (the phone too) and Mona can write in it. Overleaf-like: the project's files and outline on the left, the
+// source in the middle, the PDF and the compile log on the right, Mona beside them working in the same project.
+// Compiling, Overleaf and packages run on the computer where Mona's engine runs.
+import { api } from './api.js';
+import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put, popover } from './ui.js';
+import { Editor } from './editor.js';
+import { ChatView } from './chat.js';
+import { openPdf } from './pdfreader.js';
+import { download } from './preview.js';
+import { linkedApps, askApp } from './linked.js';
+
+const LAST = 'mona-latex-project';
+const SIZES = 'mona-latex-sizes';
+const B = '/api/v1/docs/latex';
+const BINARY = /\.(png|jpe?g|pdf|svg|gif|eps|zip)$/i;
+const IMAGE = /\.(png|jpe?g|gif|svg)$/i;
+export const SYMBOLS = {
+  Greek: String.raw`\alpha \beta \gamma \delta \epsilon \varepsilon \zeta \eta \theta \kappa \lambda \mu \nu \xi \pi \rho \sigma \tau \phi \varphi \chi \psi \omega \Gamma \Delta \Theta \Lambda \Xi \Pi \Sigma \Phi \Psi \Omega`,
+  Operators: String.raw`\pm \mp \times \div \cdot \circ \otimes \oplus \nabla \partial \sum \prod \int \oint \iint \sqrt{} \frac{}{} \infty \propto \hbar \ell \Re \Im`,
+  Relations: String.raw`\leq \geq \neq \approx \sim \simeq \equiv \ll \gg \in \notin \subset \subseteq \cup \cap \forall \exists`,
+  Arrows: String.raw`\to \leftarrow \rightarrow \Rightarrow \Leftarrow \leftrightarrow \Leftrightarrow \mapsto \uparrow \downarrow \longrightarrow`,
+  Accents: String.raw`\hat{} \bar{} \vec{} \tilde{} \dot{} \ddot{} \overline{} \mathbf{} \mathrm{} \mathcal{} \mathbb{}`,
+  Units: String.raw`\SI{}{} \si{} \num{} \angstrom \nano\metre \micro\metre \kelvin \volt \milli\volt \electronvolt \pico\ampere \nano\ampere \hertz \tesla \degree`,
+};
+const GLYPHS = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ', varepsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ',
+  kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'ϕ', varphi: 'φ', chi: 'χ',
+  psi: 'ψ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ',
+  Omega: 'Ω', pm: '±', mp: '∓', times: '×', div: '÷', cdot: '·', circ: '∘', otimes: '⊗', oplus: '⊕', nabla: '∇', partial: '∂',
+  sum: '∑', prod: '∏', int: '∫', oint: '∮', iint: '∬', sqrt: '√', frac: '⁄', infty: '∞', propto: '∝', hbar: 'ℏ', ell: 'ℓ',
+  Re: 'ℜ', Im: 'ℑ', leq: '≤', geq: '≥', neq: '≠', approx: '≈', sim: '∼', simeq: '≃', equiv: '≡', ll: '≪', gg: '≫', in: '∈',
+  notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩', forall: '∀', exists: '∃', to: '→', leftarrow: '←',
+  rightarrow: '→', Rightarrow: '⇒', Leftarrow: '⇐', leftrightarrow: '↔', Leftrightarrow: '⇔', mapsto: '↦', uparrow: '↑',
+  downarrow: '↓', longrightarrow: '⟶', hat: 'â', bar: 'ā', vec: 'v⃗', tilde: 'ã', dot: 'ȧ', ddot: 'ä', overline: 'x̅',
+  mathbf: 'B', mathrm: 'R', mathcal: '𝒞', mathbb: 'ℝ', SI: 'SI', si: 'si', num: '1.0', angstrom: 'Å', kelvin: 'K', volt: 'V',
+  electronvolt: 'eV', hertz: 'Hz', tesla: 'T', degree: '°' };
+const BRACED = new Set(['begin', 'end', 'section', 'subsection', 'textbf', 'textit', 'emph', 'label', 'ref', 'cite', 'caption',
+  'includegraphics', 'usepackage', 'chapter', 'subsubsection', 'frametitle', 'mathrm', 'mathbf', 'text', 'frac', 'sqrt', 'SI',
+  'si', 'num', 'eqref', 'href', 'url', 'input', 'title', 'author', 'footnote', 'texttt', 'underline', 'textcolor']);
+
+function store(key, value) { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); } catch {} }
+function load(key, json = false) {
+  try { const v = localStorage.getItem(key); return json ? JSON.parse(v || 'null') : (v || ''); } catch { return json ? null : ''; }
+}
+const qs = (o) => '?' + new URLSearchParams(o).toString();
+const baseName = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
+const phone = () => window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+
+// Pick local files (Upload, Insert figure, Import): resolves with the chosen File objects
+export function pickFiles(accept = '', multiple = false) {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', accept, multiple, style: { display: 'none' } });
+    input.addEventListener('change', () => { resolve([...input.files]); input.remove(); });
+    document.body.append(input);
+    input.click();
+  });
+}
+
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: name, rel: 'noopener' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export class LatexView {
+  constructor(state, hooks) {
+    this.state = state;
+    this.hooks = hooks;
+    this.path = '';
+    this.info = null;
+    this.tabs = [];                     // {file, text, saved, mtime, binary}
+    this.active = '';
+    this.words = {};
+    this.markers = {};
+    this.pdfDoc = null;
+    this.zoom = 'width';
+    this.sizes = Object.assign({ side: 230, pdf: 560, chat: 360, sideOpen: true, pdfOpen: true, chatOpen: false, logsOpen: false },
+      load(SIZES, true) || {});
+    if (phone()) Object.assign(this.sizes, { sideOpen: false, pdfOpen: false, chatOpen: false });
+  }
+
+  // ================================================================== mounting
+  async mount(container) {
+    this.container = container;
+    this.titleEl = h('h1', {}, 'LaTeX');
+    this.subEl = h('div', { class: 'sub' });
+    this.actionsEl = h('div', { class: 'row doc-actions' });
+    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
+    this.mainEl = h('div', { class: 'doc-main' });
+    this.page = h('div', { class: 'doc-page latex-page' }, top, this.mainEl);
+    container.append(this.page);
+    try { this.overview = await api.get(B); } catch (e) { put(this.mainEl, h('div', { class: 'empty' }, h('p', {}, e.message))); return; }
+    const wanted = this.path || load(LAST);
+    if (wanted) {
+      try { await this.openProject(wanted, true); return; } catch { /* gone: the list */ }
+    }
+    this.welcome();
+  }
+
+  conf() { return (this.overview && this.overview.settings) || {}; }
+
+  // ================================================================== no project yet
+  welcome() {
+    this.path = '';
+    this.info = null;
+    this.titleEl.textContent = 'LaTeX';
+    put(this.subEl, h('span', { class: 'muted' }, 'Papers, reports and theses, compiled here — from the computer or the phone.'));
+    put(this.actionsEl);
+    const ov = this.overview;
+    const name = h('input', { type: 'text', placeholder: 'Project name', 'aria-label': 'Project name' });
+    const template = h('select', { 'aria-label': 'Template' }, ...(ov.templates || []).map((t) =>
+      h('option', { value: t.name, selected: t.name === this.conf().latex_default_template || t.label === this.conf().latex_default_template }, t.label)),
+    h('option', { value: '(none)' }, 'Minimal article'));
+    const create = async () => {
+      try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.openProject(info.path); }
+      catch (e) { toast(e.message, 'error'); }
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
+    const row = (p) => h('button', { type: 'button', class: 'recent-folder', title: p.path, onclick: () => this.openProject(p.path) },
+      icon('tex'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, p.name),
+        h('span', { class: 'muted small-text recent-path' }, (p.overleaf ? 'Overleaf · ' : '') + new Date(p.modified * 1000).toLocaleString())));
+    const others = (ov.recent || []).filter((r) => !(ov.projects || []).some((p) => p.path === r.path));
+    put(this.mainEl, h('div', { class: 'code-welcome' }, h('div', { class: 'welcome-card' },
+      h('h2', {}, 'New LaTeX project'),
+      !ov.tex ? h('p', { class: 'warn-text' }, 'No LaTeX installation was found on the computer where Mona runs: you can write, but not compile. ' + (ov.install_hint || '')) : null,
+      h('div', { class: 'row' }, name, template, button('Create', { kind: 'primary', icon: 'plus', onclick: create })),
+      h('div', { class: 'row' },
+        button('Import a .zip (Overleaf “Download source”)…', { icon: 'import', onclick: () => this.importZip() }),
+        button('Import from Overleaf…', { icon: 'download', onclick: () => this.importOverleaf() }),
+        this.state.device && this.state.device.kind === 'local' ? button('Open a project folder…', { icon: 'folder-open', onclick: () => this.openFolderDialog() }) : null),
+      (ov.projects || []).length ? h('h3', {}, 'Projects') : null,
+      ...(ov.projects || []).map(row),
+      others.length ? h('h3', {}, 'Other folders') : null,
+      ...others.map(row),
+      h('p', { class: 'muted small-text' }, 'Projects are in ', h('code', {}, ov.root || ''), '. Mona can write and correct them: open a project and ask in the Mona panel.'))));
+  }
+
+  async importZip() {
+    const [file] = await pickFiles('.zip,application/zip');
+    if (!file) return;
+    try {
+      const info = await api.request('POST', `${B}/import${qs({ name: file.name.replace(/\.zip$/i, '') })}`, file, { type: 'application/zip' });
+      await this.openProject(info.path);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async importOverleaf() {
+    const link = await promptDialog('Import from Overleaf', 'Link or id of the Overleaf project');
+    if (!link) return;
+    toast('Cloning from Overleaf…');
+    try { const info = await api.post('/api/v1/docs/overleaf/import', { project: link }); await this.openProject(info.path); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  async openFolderDialog() {
+    const path = await promptDialog('Open project', 'Folder of a LaTeX project on this computer');
+    if (!path) return;
+    try { const info = await api.post(`${B}/open`, { path }); await this.openProject(info.path); } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ================================================================== a project is open
+  async openProject(path, quiet = false) {
+    const info = await api.get(`${B}/project${qs({ path })}`).catch((e) => { if (!quiet) toast(e.message, 'error'); throw e; });
+    if (this.path !== info.path) {
+      if (this.dirty() && !await confirmDialog('Unsaved changes', 'Save the changes of the open project first?', 'Save')) return;
+      await this.saveAll();
+      this.tabs = [];
+      this.active = '';
+      this.chatId = '';
+      this.pdfDoc = null;
+    }
+    this.path = info.path;
+    this.info = info;
+    store(LAST, this.path);
+    this.layout();
+    this.renderTop();
+    this.renderTree();
+    if (info.main) await this.openFile(info.main);
+    else this.renderEditor();
+    if (info.pdf) this.loadPdf();
+    if (info.result) this.showResult(info.result);
+    this.renderOutline();
+    this.startChat();
+    this.reportOpen();
+    if (this.autoOn() && !info.pdf) this.scheduleCompile(400);
+  }
+
+  dirty() { return this.tabs.some((t) => !t.binary && t.text !== t.saved); }
+  tab(file) { return this.tabs.find((t) => t.file === file); }
+  autoOn() { return this.conf().latex_autocompile !== false; }
+
+  layout() {
+    this.sideEl = h('aside', { class: 'doc-side' });
+    this.tabsEl = h('div', { class: 'code-tabs', role: 'tablist' });
+    this.ribbonEl = h('div', { class: 'doc-ribbon' });
+    this.editorHost = h('div', { class: 'code-editor' });
+    this.statusEl = h('div', { class: 'code-status small-text' });
+    this.pdfBar = h('div', { class: 'pdf-bar' });
+    this.pdfView = h('div', { class: 'latex-pdf-pages' }, h('p', { class: 'muted pad' }, 'Press Recompile (Ctrl+Enter) to see the PDF.'));
+    this.logEl = h('div', { class: 'latex-logs' });
+    this.pdfPane = h('section', { class: 'doc-pdf' }, this.pdfBar, this.pdfView, this.logEl);
+    this.chatHost = h('div', { class: 'code-chat-body' });
+    this.chatPane = h('aside', { class: 'code-chat doc-chat' }, h('div', { class: 'code-chat-head' }, h('strong', {}, 'Mona'),
+      h('span', { class: 'muted small-text grow' }, 'works in this project'),
+      button('Open in Chats', { icon: 'chat', iconOnly: true, kind: 'ghost small', onclick: () => this.chatId && (location.hash = '#/chat/' + this.chatId) }),
+      button('Hide', { icon: 'close', iconOnly: true, kind: 'ghost small', onclick: () => this.toggle('chatOpen') })), this.chatHost);
+    const center = h('div', { class: 'code-center' }, this.ribbonEl, this.tabsEl, this.editorHost, this.statusEl);
+    put(this.mainEl, this.sideEl, center, this.pdfPane, this.chatPane);
+    if (!this.editor) {
+      const c = this.conf();
+      this.editor = new Editor({ tabSize: 2, wrap: c.latex_wrap !== false, fontSize: Math.round((c.latex_font_size || 11) * 1.25),
+        onChange: (text) => this.edited(text), onSave: () => this.saveAll(true), onCursor: (cur) => this.cursorMoved(cur) });
+      this.completer = new Completer(this);
+      this.editor.el.addEventListener('contextmenu', (e) => this.editorMenu(e));
+    }
+    this.fillRibbon();
+    this.renderPdfBar();
+    this.renderLogs();
+    this.applySizes();
+  }
+
+  applySizes() {
+    const s = this.sizes;
+    this.mainEl.style.setProperty('--side-w', s.side + 'px');
+    this.mainEl.style.setProperty('--pdf-w', s.pdf + 'px');
+    this.mainEl.style.setProperty('--chat-w', s.chat + 'px');
+    for (const k of ['side', 'pdf', 'chat']) this.mainEl.classList.toggle('no-' + k, !s[k + 'Open']);
+    this.logEl.hidden = !s.logsOpen;
+  }
+
+  toggle(key) {
+    this.sizes[key] = !this.sizes[key];
+    if (phone() && this.sizes[key]) for (const k of ['sideOpen', 'pdfOpen', 'chatOpen']) if (k !== key && key !== 'logsOpen') this.sizes[k] = false;
+    store(SIZES, this.sizes);
+    this.applySizes();
+    this.renderTop();
+    if (this.editor) requestAnimationFrame(() => this.editor.fit());
+    if (key === 'pdfOpen' && this.sizes.pdfOpen) this.renderPdf();
+  }
+
+  // ------------------------------------------------------------------ header
+  renderTop() {
+    const info = this.info;
+    this.titleEl.textContent = info.name;
+    const r = info.result;
+    const badge = r ? (r.errors || (!r.ok && !r.pdf) ? h('span', { class: 'error-badge', title: 'Errors' }, String(r.errors || '!'))
+      : r.warnings ? h('span', { class: 'warn-badge', title: 'Warnings' }, String(r.warnings)) : null) : null;
+    put(this.subEl, h('span', { class: 'muted small-text' }, info.main || 'no main document'), badge,
+      this.compileState ? h('span', { class: 'muted small-text' }, this.compileState) : null);
+    put(this.actionsEl,
+      button('Menu', { icon: 'menu', kind: 'ghost', title: 'Project: new, open, import, save as, templates, download', onclick: (e) => this.projectMenu(e.currentTarget) }),
+      button('Files', { icon: 'sidebar', iconOnly: true, kind: this.sizes.sideOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('sideOpen') }),
+      ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Insert a figure from ${app.name}`, onclick: (e) => this.fromAppMenu(e.currentTarget, app) })),
+      button(info.overleaf ? 'Overleaf (linked)' : 'Overleaf', { icon: 'share', kind: 'ghost', title: info.overleaf ? 'Linked to Overleaf project ' + info.overleaf : 'Push this project to Overleaf, or pull its changes', onclick: (e) => this.overleafMenu(e.currentTarget) }),
+      button(this.sizes.chatOpen ? 'Hide Mona' : 'Mona', { icon: 'ai', kind: this.sizes.chatOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('chatOpen') }),
+      h('span', { class: 'sep' }),
+      button('Auto-compile', { icon: 'refresh', kind: this.autoOn() ? 'ghost active' : 'ghost', title: 'Compile automatically while you type', onclick: () => this.setConf({ latex_autocompile: !this.autoOn() }).then(() => { this.renderTop(); if (this.autoOn()) this.compile(); }) }),
+      h('span', { class: 'split-btn' },
+        button(info.compiling ? 'Compiling…' : 'Recompile', { icon: 'run', kind: 'primary', title: 'Compile the project (Ctrl+Enter)', onclick: () => this.compile() }),
+        button('Compile options', { icon: 'chevron-down', iconOnly: true, kind: 'primary', onclick: (e) => this.compileMenu(e.currentTarget) })),
+      button('Logs', { icon: 'logs', kind: this.sizes.logsOpen ? 'ghost active' : 'ghost', title: 'Errors, warnings and the raw log', onclick: () => { this.toggle('logsOpen'); if (this.sizes.logsOpen && !this.sizes.pdfOpen) this.toggle('pdfOpen'); } }),
+      button('PDF', { icon: 'file-pdf', iconOnly: true, kind: this.sizes.pdfOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('pdfOpen') }));
+  }
+
+  async setConf(changes) {
+    try { this.overview.settings = await api.patch('/api/v1/docs/settings', changes); } catch (e) { toast(e.message, 'error'); }
+  }
+
+  projectMenu(anchor) {
+    const texs = this.info.tex_files || [];
+    menu(anchor, [
+      { label: 'New project…', icon: 'plus', onclick: () => this.newProjectDialog() },
+      { label: 'Open project…', icon: 'folder-open', onclick: () => this.welcomeAgain() },
+      { label: 'Import a .zip (Overleaf “Download source”)…', icon: 'import', onclick: () => this.importZip() },
+      { label: 'Import from Overleaf…', icon: 'download', onclick: () => this.importOverleaf() },
+      '-',
+      { label: 'Save', hint: 'Ctrl+S', icon: 'save', onclick: () => this.saveAll(true) },
+      { label: 'Save as… (copy the project)', onclick: () => this.saveAs() },
+      { label: 'Save as template…', onclick: () => this.saveTemplate() },
+      '-',
+      { label: 'Download source (.zip)', icon: 'download', onclick: () => this.downloadZip() },
+      { label: 'Download PDF', icon: 'file-pdf', onclick: () => this.downloadPdf() },
+      '-',
+      { label: 'Main document…', onclick: () => this.chooseMain(texs) },
+      { label: 'Add a package…', onclick: () => this.addPackageDialog() },
+      { label: 'Install or update a LaTeX package…', onclick: () => this.installDialog() },
+      { label: 'Word count', onclick: () => this.wordCount() },
+      { label: 'Editor settings…', icon: 'settings', onclick: () => this.editorSettings() },
+      '-',
+      { label: 'Close', icon: 'close', onclick: () => this.closeProject() },
+    ]);
+  }
+
+  async welcomeAgain() {
+    await this.saveAll();
+    try { this.overview = await api.get(B); } catch {}
+    this.welcome();
+  }
+
+  async closeProject() {
+    await this.saveAll();
+    store(LAST, '');
+    this.welcomeAgain();
+  }
+
+  async newProjectDialog() {
+    const name = h('input', { type: 'text', value: '', placeholder: 'Project name' });
+    const template = h('select', {}, ...(this.overview.templates || []).map((t) => h('option', { value: t.name }, t.label)), h('option', { value: '(none)' }, 'Minimal article'));
+    const ok = await dialog('New LaTeX project', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+      h('label', { class: 'field' }, h('span', {}, 'Template'), template)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.openProject(info.path); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  async chooseMain(texs) {
+    const sel = h('select', {}, texs.map((f) => h('option', { value: f, selected: f === this.info.main }, f)));
+    const ok = await dialog('Main document', h('label', { class: 'field' }, h('span', {}, 'The file that is compiled'), sel),
+      [{ label: 'Cancel' }, { label: 'Use it', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    try { this.info = await api.patch(`${B}/project`, { path: this.path, main: sel.value }); this.renderTop(); this.compile(); } catch (e) { toast(e.message, 'error'); }
+  }
+
+  compileMenu(anchor) {
+    const found = new Set((this.overview.engines || {}).found || []);
+    const labels = (this.overview.engines || {}).labels || {};
+    menu(anchor, [
+      ...Object.entries(labels).map(([key, label]) => ({ label: (key === this.info.engine ? '● ' : '') + label + (found.has(key) ? '' : '  (not installed)'),
+        onclick: () => found.has(key) ? this.setEngine(key) : toast(label + ' is not installed on the computer where Mona runs.', 'error') })),
+      '-',
+      { label: 'Recompile from scratch', icon: 'refresh', onclick: () => this.compile(true) },
+      { label: 'Stop compilation', icon: 'stop', onclick: () => api.post(`${B}/stop`, { path: this.path }).catch(() => {}) },
+      { label: 'Delete build files', icon: 'trash', onclick: async () => { await api.del(`${B}/build${qs({ path: this.path })}`).catch(() => {}); toast('Build files deleted'); } },
+    ]);
+  }
+
+  async setEngine(engine) {
+    try { this.info = await api.patch(`${B}/project`, { path: this.path, engine }); this.compile(); } catch (e) { toast(e.message, 'error'); }
+  }
+
+  fromAppMenu(anchor, app) {
+    menu(anchor, [
+      { label: 'Export the open scan into this document…', icon: 'scan', onclick: () => this.exportFromScan(app) },
+      { label: 'Insert a figure file…', icon: 'image', onclick: () => this.insertFigureFile() },
+    ]);
+  }
+
+  async exportFromScan(app) {
+    if (!app.live) { toast(`Open ${app.name} (on the computer linked to Mona) with a scan first.`, 'error'); return; }
+    if (!(app.state || {}).scan) { toast(`Open a scan in ${app.name} first.`, 'error'); return; }
+    toast(`${app.name} is exporting the scan: finish the export there…`);
+    try {
+      const r = await askApp(app.id, { action: 'export_figure', target: 'latex', project: this.path });
+      if (r.message && /^ERROR/.test(r.message)) { toast(r.message.replace(/^ERROR:\s*/, ''), 'error'); return; }
+      const figure = (r.summary || '').match(/figure:(\S+)/);
+      await this.refreshInfo();
+      if (figure) await this.insertFigureText(figure[1]);
+      else toast(r.summary || 'Done');
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ------------------------------------------------------------------ ribbon
+  fillRibbon() {
+    const e = () => this.editor;
+    const b = (label, iconName, title, fn, opts = {}) => button(label, { icon: iconName, iconOnly: !!opts.iconOnly, kind: 'ghost small', title, onclick: fn });
+    const sep = () => h('span', { class: 'sep' });
+    put(this.ribbonEl,
+      b('Undo', 'undo', 'Undo (Ctrl+Z)', () => { e().focus(); document.execCommand('undo'); }, { iconOnly: true }),
+      b('Redo', 'redo', 'Redo (Ctrl+Shift+Z)', () => { e().focus(); document.execCommand('redo'); }, { iconOnly: true }), sep(),
+      b('Section', '', 'Insert a heading', (ev) => menu(ev.currentTarget, ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'].map((n) =>
+        ({ label: n[0].toUpperCase() + n.slice(1), onclick: () => this.snippet(`\\${n}{§¤}\n`) })))), sep(),
+      b('Bold', 'bold', 'Bold (Ctrl+B)', () => this.wrap('\\textbf{', '}'), { iconOnly: true }),
+      b('Italic', 'italic', 'Italic (Ctrl+I)', () => this.wrap('\\textit{', '}'), { iconOnly: true }),
+      b('Underline', 'underline', 'Underline', () => this.wrap('\\underline{', '}'), { iconOnly: true }), sep(),
+      b('$x$', '', 'Inline math', () => this.wrap('$', '$')),
+      b('\\[x\\]', '', 'Display math (Ctrl+Shift+M)', () => this.wrap('\\[\n  ', '\n\\]')),
+      b('Equation', 'sigma', 'Numbered equation', () => this.snippet('\\begin{equation}\n  §¤\n  \\label{eq:}\n\\end{equation}\n'), { iconOnly: true }),
+      b('Symbols', 'sparkle', 'Symbols', (ev) => this.symbols(ev.currentTarget), { iconOnly: true }), sep(),
+      b('Bulleted list', 'list', 'Bulleted list', () => this.snippet('\\begin{itemize}\n  \\item §¤\n\\end{itemize}\n'), { iconOnly: true }),
+      b('Numbered list', 'numbered', 'Numbered list', () => this.snippet('\\begin{enumerate}\n  \\item §¤\n\\end{enumerate}\n'), { iconOnly: true }), sep(),
+      b('Figure', 'image', 'Insert a figure (copied into figures/)', () => this.insertFigureFile()),
+      b('Table', 'table', 'Insert a table', () => this.insertTable()),
+      b('Package', 'plus', 'Add a package to the preamble (\\usepackage); installs it if missing', () => this.addPackageDialog()), sep(),
+      b('ref', '', 'Cross-reference', () => this.snippet('\\ref{§}')),
+      b('cite', '', 'Citation', () => this.snippet('\\cite{§}')),
+      b('link', 'link', 'Hyperlink', () => this.snippet('\\href{§}{¤}')),
+      b('Comment', 'comment', 'Comment / uncomment lines (Ctrl+/)', () => { e().focus(); e().toggleComment(); }, { iconOnly: true }),
+      h('span', { class: 'grow' }),
+      b('Find', 'search', 'Find and replace (Ctrl+F)', () => e().openFind(false), { iconOnly: true }));
+  }
+
+  symbols(anchor) {
+    const groups = Object.entries(SYMBOLS).map(([group, list]) => h('div', { class: 'sym-group' }, h('div', { class: 'muted small-text' }, group),
+      h('div', { class: 'sym-grid' }, list.split(' ').map((cmd) => {
+        const name = cmd.replace(/^\\/, '').split('{')[0].split('\\')[0];
+        return h('button', { type: 'button', class: 'sym', title: cmd, onclick: () => { box.close(); this.snippet(cmd.includes('{}') ? cmd.replace('{}', '{§}') : cmd + ' '); } },
+          GLYPHS[name] || name.slice(0, 4));
+      }))));
+    const box = popover(anchor, h('div', { class: 'symbols' }, groups), { label: 'Symbols' });
+  }
+
+  // text helpers (through the editor, so Ctrl+Z undoes them)
+  snippet(text) {
+    const ed = this.editor;
+    const t = this.tab(this.active);
+    if (!t || t.binary) return;
+    const ta = ed.ta;
+    const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    let body = text.includes('¤') ? text.replace('¤', sel) : text;
+    const at = body.indexOf('§');
+    body = body.replace('§', '');
+    const start = ta.selectionStart;
+    ed.insert(body);
+    if (at >= 0) ta.setSelectionRange(start + at, start + at);
+    ed.cursorMoved();
+  }
+
+  wrap(before, after) {
+    const ed = this.editor;
+    const ta = ed.ta;
+    const t = this.tab(this.active);
+    if (!t || t.binary) return;
+    const s = ta.selectionStart;
+    const sel = ta.value.slice(s, ta.selectionEnd);
+    ed.insert(before + sel + after);
+    if (!sel) ta.setSelectionRange(s + before.length, s + before.length);
+  }
+
+  // ------------------------------------------------------------------ files
+  renderTree() {
+    const info = this.info;
+    const head = h('div', { class: 'doc-side-head' }, h('strong', { class: 'grow' }, 'FILES'),
+      button('New file', { icon: 'plus', iconOnly: true, kind: 'ghost small', onclick: () => this.newFile(false) }),
+      button('New folder', { icon: 'folder', iconOnly: true, kind: 'ghost small', onclick: () => this.newFile(true) }),
+      button('Upload files into the project', { icon: 'upload', iconOnly: true, kind: 'ghost small', onclick: () => this.upload() }));
+    const list = h('div', { class: 'doc-files' });
+    const byFolder = {};
+    for (const f of info.files) { const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''; (byFolder[dir] ||= []).push(f); }
+    const folders = ['', ...(info.folders || [])];
+    for (const dir of folders) {
+      const depth = dir ? dir.split('/').length : 0;
+      if (dir) list.append(h('div', { class: 'doc-folder', style: { paddingLeft: (depth - 1) * 12 + 6 + 'px' }, oncontextmenu: (e) => { e.preventDefault(); this.fileMenu(e, dir, true); } }, icon('folder'), baseName(dir)));
+      for (const f of (byFolder[dir] || []).sort((a, b) => a.path.localeCompare(b.path))) {
+        const isMain = f.path === info.main;
+        list.append(h('button', { type: 'button', class: 'doc-file' + (f.path === this.active ? ' active' : ''), title: f.path,
+          style: { paddingLeft: depth * 12 + 6 + 'px' }, onclick: () => this.openFile(f.path),
+          oncontextmenu: (e) => { e.preventDefault(); this.fileMenu(e, f.path, false); } },
+        icon(/\.tex$/.test(f.path) ? 'tex' : IMAGE.test(f.path) ? 'image' : /\.pdf$/i.test(f.path) ? 'file-pdf' : 'file'),
+        h('span', { class: 'grow' }, baseName(f.path)), isMain ? h('span', { class: 'muted small-text' }, 'main') : null,
+        button('More', { icon: 'more', iconOnly: true, kind: 'ghost tiny', onclick: (e) => { e.stopPropagation(); this.fileMenu(e, f.path, false); } })));
+      }
+    }
+    this.outlineEl = h('div', { class: 'doc-outline' });
+    put(this.sideEl, head, list, h('div', { class: 'doc-side-head' }, h('strong', {}, 'OUTLINE')), this.outlineEl);
+    this.renderOutline();
+  }
+
+  fileMenu(e, path, folder) {
+    const anchor = e.currentTarget || e.target;
+    menu(anchor, [
+      { label: 'New file…', icon: 'plus', onclick: () => this.newFile(false, folder ? path : '') },
+      { label: 'New folder…', icon: 'folder', onclick: () => this.newFile(true, folder ? path : '') },
+      { label: 'Upload files…', icon: 'upload', onclick: () => this.upload(folder ? path : '') },
+      !folder && /\.tex$/.test(path) ? { label: 'Set as main document', onclick: async () => { this.info = await api.patch(`${B}/project`, { path: this.path, main: path }); this.renderTop(); this.renderTree(); this.compile(); } } : null,
+      !folder && IMAGE.test(path) || /\.pdf$/i.test(path) && !folder ? { label: 'Insert as figure', icon: 'image', onclick: () => this.insertFigureText(path) } : null,
+      !folder && IMAGE.test(path) ? { label: 'Add to a presentation…', icon: 'slides', onclick: () => this.toPresentation(path) } : null,
+      '-',
+      { label: 'Rename…', icon: 'rename', onclick: () => this.rename(path) },
+      !folder ? { label: 'Download', icon: 'download', onclick: () => download({ key: 'l:' + path + Date.now(), url: `${B}/raw${qs({ path: this.path, file: path })}`, name: baseName(path) }) } : null,
+      { label: 'Delete', icon: 'trash', danger: true, onclick: () => this.remove(path) },
+    ]);
+  }
+
+  async newFile(folder, inside = '') {
+    const name = await promptDialog(folder ? 'New folder' : 'New file', 'Name (inside the project)', inside ? inside + '/' : (folder ? '' : 'sections/new.tex'));
+    if (!name) return;
+    try {
+      await api.post(`${B}/create`, { path: this.path, file: name, folder });
+      await this.refreshInfo();
+      if (!folder) this.openFile(name);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async upload(folder = '') {
+    const files = await pickFiles('', true);
+    for (const f of files) {
+      try { await api.request('POST', `${B}/upload${qs({ path: this.path, file: (folder ? folder + '/' : '') + f.name })}`, f); }
+      catch (e) { toast(e.message, 'error'); }
+    }
+    if (files.length) { await this.refreshInfo(); toast(`${files.length} file(s) uploaded`); }
+  }
+
+  async rename(path) {
+    const to = await promptDialog('Rename', 'New name (inside the project)', path);
+    if (!to || to === path) return;
+    try {
+      await api.post(`${B}/rename`, { path: this.path, file: path, to });
+      const t = this.tab(path);
+      if (t) { t.file = to; if (this.active === path) this.active = to; }
+      await this.refreshInfo();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async remove(path) {
+    if (!await confirmDialog('Delete', `Delete ${path}?`, 'Delete', 'danger')) return;
+    try {
+      await api.del(`${B}/file${qs({ path: this.path, file: path })}`);
+      this.tabs = this.tabs.filter((t) => t.file !== path && !t.file.startsWith(path + '/'));
+      if (this.active === path || this.active.startsWith(path + '/')) this.active = this.tabs.length ? this.tabs[0].file : '';
+      await this.refreshInfo();
+      this.renderEditor();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async refreshInfo() {
+    try { this.info = await api.get(`${B}/project${qs({ path: this.path })}`); } catch { return; }
+    this.renderTree();
+    this.renderTop();
+  }
+
+  async openFile(file, opts = {}) {
+    let t = this.tab(file);
+    if (!t) {
+      if (BINARY.test(file)) t = { file, binary: true };
+      else {
+        try {
+          const r = await api.get(`${B}/file${qs({ path: this.path, file })}`);
+          t = r.binary ? { file, binary: true } : { file, text: r.content, saved: r.content, mtime: r.mtime };
+        } catch (e) { toast(e.message, 'error'); return; }
+      }
+      this.tabs.push(t);
+    }
+    this.active = file;
+    this.renderEditor(opts.line);
+    this.renderTree();
+    this.reportOpen();
+  }
+
+  closeTab(file) {
+    const t = this.tab(file);
+    if (t && !t.binary && t.text !== t.saved) this.saveFile(t);
+    this.tabs = this.tabs.filter((x) => x.file !== file);
+    if (this.active === file) this.active = this.tabs.length ? this.tabs[this.tabs.length - 1].file : '';
+    this.renderEditor();
+  }
+
+  renderTabs() {
+    put(this.tabsEl, this.tabs.map((t) => h('div', { class: 'code-tab' + (t.file === this.active ? ' active' : ''), role: 'tab',
+      onclick: () => { this.active = t.file; this.renderEditor(); this.reportOpen(); } },
+    h('span', {}, baseName(t.file) + (!t.binary && t.text !== t.saved ? ' •' : '')),
+    button('Close ' + t.file, { icon: 'close', iconOnly: true, kind: 'ghost tiny', onclick: (e) => { e.stopPropagation(); this.closeTab(t.file); } }))));
+  }
+
+  renderEditor(line) {
+    this.renderTabs();
+    const t = this.tab(this.active);
+    if (!t) { put(this.editorHost, h('p', { class: 'muted pad' }, 'Open a file on the left.')); return; }
+    if (t.binary) {
+      const url = `${B}/raw${qs({ path: this.path, file: t.file })}`;
+      const box = h('div', { class: 'doc-binary' });
+      put(this.editorHost, box);
+      if (IMAGE.test(t.file)) {
+        api.request('GET', url, undefined, { raw: true }).then((r) => r.blob()).then((b) => {
+          box.append(h('img', { src: URL.createObjectURL(b), alt: t.file }), h('div', { class: 'row' },
+            button('Insert as figure', { icon: 'image', onclick: () => this.insertFigureText(t.file) })));
+        }).catch((e) => box.append(h('p', {}, e.message)));
+      } else box.append(h('p', { class: 'muted' }, t.file), button('Download', { icon: 'download', onclick: () => download({ key: 'b' + Date.now(), url, name: baseName(t.file) }) }));
+      return;
+    }
+    put(this.editorHost, this.editor.el);
+    this.editor.set(t.text, t.file, { line });
+    this.applyMarkers();
+    this.renderOutline();
+  }
+
+  edited(text) {
+    const t = this.tab(this.active);
+    if (!t || t.binary) return;
+    const was = t.text === t.saved;
+    t.text = text;
+    if (was) this.renderTabs();
+    clearTimeout(this.saveTimer);
+    if (this.conf().latex_autosave !== false) this.saveTimer = setTimeout(() => this.saveFile(t), 1500);
+    clearTimeout(this.outlineTimer);
+    this.outlineTimer = setTimeout(() => this.renderOutline(), 500);
+    if (this.autoOn()) this.scheduleCompile();
+    this.completer.typed();
+  }
+
+  async saveFile(t) {
+    if (!t || t.binary || t.text === t.saved || t.saving) return true;
+    t.saving = true;
+    const text = t.text;
+    try {
+      const r = await api.put(`${B}/file`, { path: this.path, file: t.file, content: text, base_mtime: t.mtime });
+      if (r.conflict) {
+        t.saving = false;
+        const keep = await dialog('Changed elsewhere', h('p', {}, `${t.file} was changed elsewhere (Mona, Overleaf or another device) while you edited it.`),
+          [{ label: 'Load their version', value: () => 'theirs' }, { label: 'Keep mine', kind: 'primary', value: () => 'mine' }]);
+        if (keep === 'theirs') { t.text = t.saved = r.content; t.mtime = r.mtime; if (t.file === this.active) this.renderEditor(this.editor.cursor().line); return true; }
+        t.mtime = r.mtime;
+        return this.saveFile(t);
+      }
+      t.saved = text;
+      t.mtime = r.mtime;
+      this.renderTabs();
+      return true;
+    } catch (e) { toast(e.message, 'error'); return false; } finally { t.saving = false; }
+  }
+
+  async saveAll(announce = false) {
+    let ok = true;
+    for (const t of this.tabs) ok = (await this.saveFile(t)) && ok;
+    if (announce && ok) toast('Saved');
+    return ok;
+  }
+
+  cursorMoved(cur) {
+    const words = this.words[this.active];
+    put(this.statusEl, h('span', {}, `${baseName(this.active)} · line ${cur.line}, column ${cur.col}` + (words !== undefined ? ` · ${words} words` : '')),
+      h('span', { class: 'grow' }), this.compileState ? h('span', {}, this.compileState) : null);
+    clearTimeout(this.reportTimer);
+    this.reportTimer = setTimeout(() => this.reportOpen(), 1200);
+  }
+
+  reportOpen() {
+    if (!this.path) return;
+    const cur = this.editor ? this.editor.cursor() : { line: 0, selection: '' };
+    api.put('/api/v1/docs/open/latex', { path: this.path, file: this.active, line: cur.line, selection: cur.selection }).catch(() => {});
+  }
+
+  async renderOutline() {
+    if (!this.outlineEl) return;
+    const t = this.tab(this.active);
+    if (!t || t.binary || !/\.tex$/.test(t.file)) { clear(this.outlineEl); return; }
+    let r;
+    try { r = await api.post(`${B}/outline`, { text: t.text }); } catch { return; }
+    this.words[t.file] = r.words;
+    put(this.outlineEl, r.outline.map((o) => h('button', { type: 'button', class: 'outline-item', style: { paddingLeft: (Math.max(0, o.level - 1) * 12 + 6) + 'px' },
+      onclick: () => this.editor.goto(o.line) }, o.title)));
+  }
+
+  editorMenu(e) {
+    const sel = this.editor.cursor().selection;
+    e.preventDefault();
+    const anchor = { getBoundingClientRect: () => new DOMRect(e.clientX, e.clientY, 1, 1), focus: () => this.editor.focus() };
+    menu(anchor, [
+      { label: sel ? 'Ask Mona about this' : 'Ask Mona about this line', icon: 'ai', onclick: () => this.askAbout(sel || this.currentLineText()) },
+      { label: 'Toggle comment', hint: 'Ctrl+/', icon: 'comment', onclick: () => this.editor.toggleComment() },
+      { label: 'Find and replace', hint: 'Ctrl+H', icon: 'search', onclick: () => this.editor.openFind(true) },
+    ]);
+  }
+
+  currentLineText() { const v = this.editor.value; const s = this.editor.ta.selectionStart; return v.slice(v.lastIndexOf('\n', s - 1) + 1, (v.indexOf('\n', s) + 1 || v.length + 1) - 1); }
+
+  // ------------------------------------------------------------------ figures, tables, packages
+  async insertFigureFile() {
+    const files = await pickFiles('.pdf,.png,.jpg,.jpeg,.svg,.eps,image/*', true);
+    for (const f of files) {
+      try {
+        const r = await api.request('POST', `${B}/figure${qs({ path: this.path, name: f.name })}`, f);
+        await this.insertFigureText(r.path);
+      } catch (e) { toast(e.message, 'error'); }
+    }
+    if (files.length) this.refreshInfo();
+  }
+
+  async insertFigureText(relative, caption = '') {
+    let t = this.tab(this.active);
+    if (!t || t.binary || !/\.tex$/.test(t.file)) { if (!this.info.main) return; await this.openFile(this.info.main); t = this.tab(this.active); }
+    const ta = this.editor.ta;
+    try {
+      const r = await api.post(`${B}/figure-text`, { text: t.text, cursor: ta.selectionStart, relative, caption });
+      this.replaceText(r.text, r.end);
+      toast('Figure inserted: ' + relative);
+      if (this.autoOn()) this.scheduleCompile();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // replace the whole text in one undo step, keeping what did not change
+  replaceText(text, cursorAt = null) {
+    const old = this.editor.value;
+    let a = 0;
+    while (a < old.length && a < text.length && old[a] === text[a]) a += 1;
+    let b = 0;
+    while (b < old.length - a && b < text.length - a && old[old.length - 1 - b] === text[text.length - 1 - b]) b += 1;
+    this.editor.insert(text.slice(a, text.length - b), a, old.length - b);
+    if (cursorAt !== null) { this.editor.ta.setSelectionRange(cursorAt, cursorAt); this.editor.reveal(text.slice(0, cursorAt).split('\n').length); }
+  }
+
+  async insertTable() {
+    const rows = h('input', { type: 'number', min: 1, max: 60, value: 3 });
+    const cols = h('input', { type: 'number', min: 1, max: 20, value: 3 });
+    const booktabs = h('input', { type: 'checkbox', checked: true });
+    const ok = await dialog('Insert table', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Rows'), rows),
+      h('label', { class: 'field' }, h('span', {}, 'Columns'), cols), h('label', { class: 'check' }, booktabs, ' Publication style (booktabs)')),
+    [{ label: 'Cancel' }, { label: 'Insert', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    try {
+      if (booktabs.checked) await this.ensurePackages(['booktabs'], '', false);
+      const r = await api.post(`${B}/table`, { rows: +rows.value, cols: +cols.value, booktabs: booktabs.checked });
+      this.snippet(r.snippet);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async addPackageDialog() {
+    const names = h('input', { type: 'text', placeholder: 'e.g. siunitx, physics, tikz', list: 'latex-packages' });
+    const options = h('input', { type: 'text', placeholder: 'options (optional), e.g. separate-uncertainty' });
+    const install = h('input', { type: 'checkbox', checked: true });
+    const ok = await dialog('Add a package', h('div', { class: 'form' },
+      h('datalist', { id: 'latex-packages' }, (this.overview.packages || []).map((p) => h('option', { value: p }))),
+      h('label', { class: 'field' }, h('span', {}, 'Package'), names), h('label', { class: 'field' }, h('span', {}, 'Options'), options),
+      h('label', { class: 'check' }, install, ' Install the package if it is not on the computer where Mona runs'),
+      h('p', { class: 'muted small-text' }, 'Several packages: separate them with commas. They are added to the preamble of the main document after the other \\usepackage lines.')),
+    [{ label: 'Cancel' }, { label: 'Add', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    const wanted = names.value.replace(/;/g, ',').split(',').map((s) => s.trim()).filter(Boolean);
+    if (wanted.length) await this.ensurePackages(wanted, options.value.trim(), install.checked);
+  }
+
+  async ensurePackages(names, options, install) {
+    const main = this.info.main;
+    if (!main) return;
+    const t = this.tab(main) || (await this.openFile(main, {}), this.tab(main));
+    const r = await api.post(`${B}/packages`, { text: t.text, names, options });
+    if (r.text !== t.text) {
+      if (this.active === main) this.replaceText(r.text);
+      else { t.text = r.text; await this.saveFile(t); }
+    }
+    toast(r.added.length ? 'Added ' + r.added.join(', ') : 'Already in the preamble');
+    if (install && r.missing.length) await this.install(r.missing.map((p) => ({ kind: 'missing', file: p + '.sty', package: p })), false);
+    else if (this.autoOn()) this.scheduleCompile();
+  }
+
+  async installDialog() {
+    const name = await promptDialog('Install or update a LaTeX package', 'Package name (as on CTAN, e.g. siunitx)');
+    if (!name || !name.trim()) return;
+    const update = await confirmDialog('Install or update', `Update ${name} if it is installed already? (Cancel: install it)`, 'Update');
+    this.install([{ kind: update ? 'outdated' : 'missing', file: update ? '' : name.trim() + '.sty', package: name.trim() }], update);
+  }
+
+  async install(packages, update) {
+    if (this.installing) return;
+    let how = {};
+    try { how = await api.get(`${B}/install`); } catch {}
+    if (!how.manager) { toast('No LaTeX package manager was found on the computer where Mona runs.', 'error'); return; }
+    const names = packages.map((p) => p.package).join(', ');
+    if (!await confirmDialog(update ? 'Update package' : 'Install package', `${update ? 'Update' : 'Install'} ${names} with ${how.how}?\n\nThis needs an internet connection and can take a minute.`, update ? 'Update' : 'Install')) return;
+    this.installing = true;
+    this.sizes.logsOpen = true; this.applySizes();
+    this.rawLog = (this.rawLog || '') + `\n----- ${update ? 'Updating' : 'Installing'} ${names} -----\n`;
+    this.renderLogs('raw');
+    this.compileState = `Installing ${names}…`;
+    this.renderTop();
+    try {
+      let job = await api.post(`${B}/install`, { packages, update });
+      while (job.running) { await new Promise((r) => setTimeout(r, 1500)); job = await api.get(`${B}/install/${job.id}`); this.rawLog = this.rawLog.split('\n----- ')[0] + `\n----- ${names} -----\n` + job.lines.join('\n'); this.renderLogs('raw'); }
+      this.compileState = job.message.slice(0, 120);
+      toast(job.message, job.ok ? '' : 'error');
+      if (job.ok) this.compile();
+    } catch (e) { toast(e.message, 'error'); } finally { this.installing = false; this.renderTop(); }
+  }
+
+  async toPresentation(file) {
+    let decks = [];
+    try { decks = (await api.get('/api/v1/docs/slides')).decks; } catch {}
+    if (!decks.length) { toast('Create a presentation first (Presentations page).', 'error'); return; }
+    const sel = h('select', {}, decks.map((d) => h('option', { value: d.path }, d.title)));
+    const ok = await dialog('Add to a presentation', h('label', { class: 'field' }, h('span', {}, 'Presentation (a new slide)'), sel),
+      [{ label: 'Cancel' }, { label: 'Add', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    try {
+      const blob = await (await api.request('GET', `${B}/raw${qs({ path: this.path, file })}`, undefined, { raw: true })).blob();
+      const { addFigureToDeck } = await import('./slides.js');
+      await addFigureToDeck(sel.value, new File([blob], baseName(file)));
+      toast('Added on a new slide');
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ------------------------------------------------------------------ compiling
+  scheduleCompile(ms) {
+    clearTimeout(this.compileTimer);
+    this.compileTimer = setTimeout(() => this.compile(), ms || Math.max(300, this.conf().latex_autocompile_delay_ms || 1200));
+  }
+
+  async compile(clean = false) {
+    if (!this.path) return;
+    if (!this.info.main) { toast('No .tex file with \\documentclass in this project.', 'error'); return; }
+    clearTimeout(this.compileTimer);                      // this compilation is the one that was scheduled
+    await this.saveAll();
+    if (this.compilingNow) { this.pendingCompile = true; return; }
+    this.compilingNow = true;
+    this.compileState = 'Compiling…';
+    this.info.compiling = true;
+    this.renderTop();
+    try {
+      let r = await api.post(`${B}/compile`, { path: this.path, clean, wait: 25 });
+      while (r.compiling) r = await api.get(`${B}/compile${qs({ path: this.path, wait: 25 })}`);
+      if (r.result) this.showResult(r.result);
+    } catch (e) { toast(e.message, 'error'); } finally {
+      this.compilingNow = false;
+      this.info.compiling = false;
+      this.renderTop();
+      if (this.pendingCompile) { this.pendingCompile = false; this.scheduleCompile(); }
+    }
+  }
+
+  showResult(r) {
+    this.info.result = r;
+    this.rawLog = r.log || '';
+    this.compileState = (r.ok ? 'Compiled' : r.pdf ? 'Compiled with errors' : 'Failed') + ` · ${r.seconds.toFixed ? r.seconds.toFixed(1) : r.seconds} s · ${r.engine}`;
+    if (r.pdf) this.loadPdf();
+    else if (!r.ok) { put(this.pdfView, h('p', { class: 'muted pad' }, 'No PDF yet — see Logs.' + (/No LaTeX installation/.test(r.log) ? '\n\n' + r.log.slice(0, 400) : ''))); this.sizes.logsOpen = true; this.applySizes(); }
+    if ((r.needs || []).length && !this.sizes.logsOpen) { this.sizes.logsOpen = true; this.applySizes(); }
+    this.renderLogs();
+    this.renderTop();
+    this.applyMarkers();
+  }
+
+  applyMarkers() {
+    const r = this.info && this.info.result;
+    const lines = this.editor ? this.editor.hl.children : [];
+    for (const n of lines) { n.classList.remove('err', 'warn'); n.removeAttribute('title'); }
+    if (!r || !this.active) return;
+    const mine = (e) => {
+      const name = (e.file || '').replace(/\\/g, '/').replace(/^\.\//, '');
+      return name === this.active || (name && this.active.endsWith(name)) || (!name && e.line && this.active === this.info.main);
+    };
+    for (const e of r.entries || []) {
+      if (!e.line || e.level === 'badbox' || !mine(e)) continue;
+      const n = lines[e.line - 1];
+      if (n) { n.classList.add(e.level === 'error' ? 'err' : 'warn'); n.title = e.message; }
+    }
+  }
+
+  renderLogs(tab) {
+    if (!this.logEl) return;
+    this.logTab = tab || this.logTab || 'list';
+    const r = this.info && this.info.result;
+    const summary = r ? `${r.ok ? 'Compiled' : 'Failed'} in ${Number(r.seconds).toFixed(1)} s · ${r.errors} error(s) · ${r.warnings} warning(s) · ${r.badboxes} bad box(es)` : 'No compilation yet';
+    const needs = (r && r.needs) || [];
+    const missing = needs.filter((n) => n.kind === 'missing');
+    const outdated = needs.filter((n) => n.kind === 'outdated');
+    const packages = needs.length ? h('div', { class: 'doc-panel row' },
+      h('span', { class: 'grow' }, [missing.length ? 'Not installed: ' + missing.map((n) => n.package).join(', ') : '', outdated.length ? 'Too old: ' + outdated.map((n) => n.package).join(', ') : ''].filter(Boolean).join(' · ')),
+      needs.slice(0, 4).map((n) => button(n.label, { kind: 'small', title: n.detail || (n.file ? 'LaTeX could not find ' + n.file : n.package), onclick: () => this.install([n], n.kind === 'outdated') })),
+      missing.length > 1 ? button('Install all', { kind: 'small primary', onclick: () => this.install(missing, false) }) : null) : null;
+    const list = h('div', { class: 'log-list' }, (r ? r.entries : []).map((e) => h('button', { type: 'button', class: 'log-entry ' + e.level, onclick: () => this.jumpTo(e.file, e.line) },
+      h('span', { class: 'log-level' }, { error: 'Error', warning: 'Warning', badbox: 'Box' }[e.level]),
+      h('span', { class: 'grow' }, e.message + (e.context ? '   ⟶ ' + e.context : '')), h('span', { class: 'muted small-text' }, e.where))));
+    const raw = h('pre', { class: 'log-raw' }, this.rawLog || '');
+    put(this.logEl,
+      h('div', { class: 'row log-head' }, h('strong', { class: 'grow' }, summary),
+        button('Ask Mona to fix', { icon: 'ai', kind: 'small', disabled: !r || (r.ok && !r.errors), onclick: () => this.askFix() }),
+        button('Hide', { icon: 'close', iconOnly: true, kind: 'ghost small', onclick: () => this.toggle('logsOpen') })),
+      packages,
+      h('div', { class: 'seg' }, button('Errors and warnings', { kind: this.logTab === 'list' ? 'small active' : 'small', onclick: () => this.renderLogs('list') }),
+        button('Raw log', { kind: this.logTab === 'raw' ? 'small active' : 'small', onclick: () => this.renderLogs('raw') })),
+      this.logTab === 'list' ? list : raw);
+    if (this.logTab === 'raw') raw.scrollTop = raw.scrollHeight;
+  }
+
+  async jumpTo(file, line) {
+    let target = '';
+    if (file) {
+      const rel = file.replace(/\\/g, '/').replace(/^\.\//, '');
+      target = (this.info.files.find((f) => f.path === rel || rel.endsWith(f.path)) || {}).path || '';
+    }
+    target = target || this.active || this.info.main;
+    if (target) await this.openFile(target, { line });
+    if (line) this.editor.goto(line);
+  }
+
+  // ------------------------------------------------------------------ PDF
+  renderPdfBar() {
+    put(this.pdfBar,
+      button('Zoom out', { icon: 'zoom-out', iconOnly: true, kind: 'ghost small', onclick: () => this.setZoom((this.scale || 1) / 1.2) }),
+      button('Zoom in', { icon: 'zoom-in', iconOnly: true, kind: 'ghost small', onclick: () => this.setZoom((this.scale || 1) * 1.2) }),
+      button('Width', { icon: 'fit', kind: 'ghost small', title: 'Fit the page width', onclick: () => this.setZoom('width') }),
+      button('Page', { kind: 'ghost small', title: 'Show the whole page', onclick: () => this.setZoom('page') }),
+      this.pageLabel = h('span', { class: 'muted small-text grow' }),
+      button('Open the PDF in a new tab', { icon: 'float', iconOnly: true, kind: 'ghost small', onclick: () => this.openPdfTab() }),
+      button('Save a copy of the PDF', { icon: 'download', iconOnly: true, kind: 'ghost small', onclick: () => this.downloadPdf() }));
+  }
+
+  setZoom(z) { this.zoom = typeof z === 'number' ? Math.max(0.2, Math.min(6, z)) : z; this.renderPdf(); }
+
+  async loadPdf() {
+    try {
+      const resp = await api.request('GET', `${B}/pdf${qs({ path: this.path })}`, undefined, { raw: true });
+      this.pdfBytes = new Uint8Array(await resp.arrayBuffer());
+      if (this.pdfDoc) { try { this.pdfDoc.destroy(); } catch {} }
+      this.pdfDoc = await openPdf(this.pdfBytes.slice());
+      this.renderPdf();
+    } catch (e) { put(this.pdfView, h('p', { class: 'muted pad' }, e.message)); }
+  }
+
+  async renderPdf() {
+    const doc = this.pdfDoc;
+    if (!doc || !this.sizes.pdfOpen) return;
+    const keep = this.pdfView.scrollTop / Math.max(1, this.pdfView.scrollHeight);
+    const width = Math.max(200, this.pdfView.clientWidth - 24);
+    const height = Math.max(200, this.pdfView.clientHeight - 24);
+    const pages = [];
+    const ratio = window.devicePixelRatio || 1;
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const scale = this.zoom === 'width' ? width / base.width : this.zoom === 'page' ? Math.min(width / base.width, height / base.height) : this.zoom;
+      this.scale = scale;
+      const vp = page.getViewport({ scale: scale * ratio });
+      const canvas = h('canvas', { width: Math.floor(vp.width), height: Math.floor(vp.height), class: 'pdf-page' });
+      canvas.style.width = Math.floor(vp.width / ratio) + 'px';
+      pages.push(canvas);
+      page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+    }
+    put(this.pdfView, pages);
+    this.pdfView.scrollTop = keep * this.pdfView.scrollHeight;
+    const update = () => {
+      const tops = pages.map((c) => c.offsetTop);
+      const at = this.pdfView.scrollTop + 40;
+      let p = 1;
+      tops.forEach((t, i) => { if (t <= at) p = i + 1; });
+      this.pageLabel.textContent = `${p} / ${pages.length}`;
+    };
+    this.pdfView.onscroll = update;
+    update();
+  }
+
+  openPdfTab() {
+    if (!this.pdfBytes) { toast('Compile the project first.', 'error'); return; }
+    window.open(URL.createObjectURL(new Blob([this.pdfBytes], { type: 'application/pdf' })), '_blank', 'noopener');
+  }
+
+  downloadPdf() {
+    if (!this.pdfBytes) { toast('Compile the project first.', 'error'); return; }
+    saveBlob(new Blob([this.pdfBytes], { type: 'application/pdf' }), this.info.name + '.pdf');
+  }
+
+  async downloadZip() {
+    await this.saveAll();
+    download({ key: 'z' + Date.now(), url: `${B}/zip${qs({ path: this.path })}`, name: this.info.name + '.zip' });
+  }
+
+  // ------------------------------------------------------------------ project actions
+  async saveAs() {
+    await this.saveAll();
+    const name = await promptDialog('Save as', 'Project name', this.info.name + ' copy');
+    if (!name) return;
+    try { const info = await api.post(`${B}/copy`, { path: this.path, name }); await this.openProject(info.path); toast('Saved as ' + info.name); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  async saveTemplate() {
+    await this.saveAll();
+    const name = await promptDialog('Save as template', 'Template name', this.info.name);
+    if (!name) return;
+    const figures = await confirmDialog('Save as template', 'Include the figures of the project?', 'Include');
+    try { const r = await api.post(`${B}/template`, { path: this.path, name, include_figures: figures }); toast(`“${name}” is now in the template list.`); this.overview = await api.get(B); void r; }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  async wordCount() {
+    await this.saveAll();
+    try {
+      const r = await api.get(`${B}/words${qs({ path: this.path })}`);
+      dialog('Word count', h('div', {}, h('p', {}, h('strong', {}, `About ${r.total} words in the text`)),
+        h('ul', {}, r.files.slice(0, 30).map((f) => h('li', {}, `${f.file}: ${f.words}`)))), [{ label: 'OK', kind: 'primary' }]);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async editorSettings() {
+    const c = this.conf();
+    const size = h('input', { type: 'number', min: 7, max: 28, value: c.latex_font_size || 11 });
+    const delay = h('input', { type: 'number', min: 300, max: 10000, step: 100, value: c.latex_autocompile_delay_ms || 1200 });
+    const wrap = h('input', { type: 'checkbox', checked: c.latex_wrap !== false });
+    const autosave = h('input', { type: 'checkbox', checked: c.latex_autosave !== false });
+    const author = h('input', { type: 'text', value: c.author || '', placeholder: 'For {{author}} in new projects' });
+    const folder = h('input', { type: 'text', value: c.latex_figures_folder || 'figures' });
+    const ok = await dialog('Editor settings', h('div', { class: 'form' },
+      h('label', { class: 'field' }, h('span', {}, 'Font size (pt)'), size), h('label', { class: 'field' }, h('span', {}, 'Auto-compile after (ms)'), delay),
+      h('label', { class: 'check' }, wrap, ' Wrap long lines'), h('label', { class: 'check' }, autosave, ' Save automatically while typing'),
+      h('label', { class: 'field' }, h('span', {}, 'Author of new projects'), author), h('label', { class: 'field' }, h('span', {}, 'Figures folder'), folder)),
+    [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    await this.setConf({ latex_font_size: +size.value, latex_autocompile_delay_ms: +delay.value, latex_wrap: wrap.checked,
+      latex_autosave: autosave.checked, author: author.value, latex_figures_folder: folder.value.trim() || 'figures' });
+    this.editor.setFontSize(Math.round(+size.value * 1.25));
+    this.editor.setWrap(wrap.checked);
+  }
+
+  // ------------------------------------------------------------------ Overleaf
+  overleafMenu(anchor) {
+    const linked = this.info.overleaf;
+    menu(anchor, [
+      linked ? { label: 'Push to Overleaf', icon: 'upload', onclick: () => this.overleaf('push') } : null,
+      linked ? { label: 'Pull changes from Overleaf', icon: 'download', onclick: () => this.overleaf('pull') } : null,
+      linked ? { label: 'Open on Overleaf', icon: 'link', onclick: () => this.overleaf('page') } : null,
+      linked ? '-' : null,
+      { label: linked ? 'Link to another Overleaf project…' : 'Link to an Overleaf project…', icon: 'link', onclick: () => this.overleafLink() },
+      { label: 'Upload a file to Overleaf…', icon: 'upload', onclick: () => this.overleafUpload() },
+      '-',
+      { label: 'Overleaf settings…', icon: 'settings', onclick: () => overleafSettings() },
+    ]);
+  }
+
+  async overleaf(action, project = '') {
+    await this.saveAll();
+    if (action === 'page') { const info = await api.get('/api/v1/docs/overleaf'); window.open(`${info.server}/project/${this.info.overleaf}`, '_blank', 'noopener'); return; }
+    toast('Overleaf: working…');
+    try {
+      const r = await api.post('/api/v1/docs/overleaf/run', { path: this.path, action, project });
+      toast('Overleaf: ' + r.result);
+      if (action === 'pull') await this.reloadFromDisk(true);
+      await this.refreshInfo();
+      if (action === 'pull') this.compile();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  async overleafLink() {
+    let info = {};
+    try { info = await api.get('/api/v1/docs/overleaf'); } catch {}
+    if (!info.token) { toast('Add your Overleaf Git token first (Overleaf settings).', 'error'); overleafSettings(); return; }
+    const link = await promptDialog('Link to Overleaf', 'Link or id of the Overleaf project');
+    if (!link) return;
+    await this.overleaf('link', link);
+    const pull = await confirmDialog('Overleaf', 'Linked. Pull the Overleaf files first? (Cancel: push this project to Overleaf now)', 'Pull');
+    this.overleaf(pull ? 'pull' : 'push');
+  }
+
+  async overleafUpload() {
+    const [file] = await pickFiles();
+    if (!file) return;
+    const project = await promptDialog('Upload to Overleaf', 'Link or id of the Overleaf project', this.info.overleaf || '');
+    if (!project) return;
+    const folder = await promptDialog('Upload to Overleaf', 'Folder in the Overleaf project', 'figures');
+    try { await api.request('POST', `/api/v1/docs/overleaf/upload${qs({ project, folder: folder || 'figures', name: file.name })}`, file); toast('Uploaded to Overleaf'); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ------------------------------------------------------------------ Mona
+  async startChat() {
+    if (!this.chatHost) return;
+    try { if (!this.chatId) this.chatId = (await api.post('/api/v1/docs/chat', { kind: 'latex', path: this.path })).id; }
+    catch (e) { put(this.chatHost, h('p', { class: 'muted pad' }, e.message)); return; }
+    if (!this.chatView) {
+      this.chatView = new ChatView(this.state, { menuButton: () => h('span'), openChat: (id) => { location.hash = '#/chat/' + id; },
+        newChat: () => { location.hash = '#/chat'; }, refreshList: () => {}, context: () => this.contextText(), noAutoFocus: true });
+    }
+    clear(this.chatHost);
+    this.chatView.mount(this.chatHost, this.chatId);
+  }
+
+  contextText() {
+    const cur = this.editor ? this.editor.cursor() : { line: 0, selection: '' };
+    const parts = [`[LaTeX page] Project: ${this.path}`, `Open file: ${this.active} (line ${cur.line})`];
+    if (cur.selection && cur.selection.trim()) parts.push('Selected:\n```latex\n' + cur.selection.slice(0, 6000) + '\n```');
+    if (this.extraContext) { parts.push(this.extraContext); this.extraContext = ''; }
+    return parts.join('\n');
+  }
+
+  async ask(text, send) {
+    if (!this.sizes.chatOpen) this.toggle('chatOpen');
+    try { if (!this.chatId) this.chatId = (await api.post('/api/v1/docs/chat', { kind: 'latex', path: this.path })).id; }
+    catch (e) { toast(e.message, 'error'); return; }
+    this.state.pendingAsk = { chat: this.chatId, text, send };
+    await this.startChat();
+  }
+
+  askAbout(text) {
+    const line = this.editor.cursor().line;
+    this.ask(`In my LaTeX project “${this.info.name}”, file ${this.active}, near line ${line}:\n\n\`\`\`latex\n${text.slice(0, 4000)}\n\`\`\`\n\n`, false);
+  }
+
+  askFix() {
+    const r = this.info.result || {};
+    const lines = (r.entries || []).filter((e) => e.level === 'error').slice(0, 8).map((e) => `- ${e.where}: ${e.message}`);
+    if (!lines.length) lines.push('No parsed error; end of the log:\n```\n' + (r.log || '').slice(-2500) + '\n```');
+    this.ask(`My LaTeX project “${this.info.name}” does not compile (${r.engine || this.info.engine}). Please fix it (read the files first if needed) and tell me what was wrong.\n\n` + lines.join('\n'), true);
+  }
+
+  // ------------------------------------------------------------------ live changes (Mona, Overleaf, another device)
+  onEvent(e) {
+    if (e.type === 'apps.changed' && this.info) this.renderTop();
+    if (e.type !== 'docs.changed' || !this.path || e.path !== this.path) return;
+    if (e.compiled) {                                     // finished here or on another device: show its result
+      if (!this.compilingNow) api.get(`${B}/compile${qs({ path: this.path })}`).then((r) => { if (r.result) this.showResult(r.result); }).catch(() => {});
+      return;
+    }
+    if (e.by === 'compile') return;
+    if (e.open) { this.openFile(e.open); return; }
+    clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => this.reloadFromDisk(e.by !== 'you'), 300);
+  }
+
+  async reloadFromDisk(announce) {
+    let info;
+    try { info = await api.get(`${B}/project${qs({ path: this.path })}`); } catch { return; }
+    const changed = [];
+    for (const t of this.tabs) {
+      if (t.binary || t.saving) continue;
+      const f = info.files.find((x) => x.path === t.file);
+      if (!f || Math.abs(f.mtime - (t.mtime || 0)) < 0.001) continue;
+      let r;
+      try { r = await api.get(`${B}/file${qs({ path: this.path, file: t.file })}`); } catch { continue; }
+      if (r.content === t.saved) { t.mtime = r.mtime; continue; }
+      if (t.text !== t.saved) continue;                    // unsaved edits here: the save asks which to keep
+      t.text = t.saved = r.content;
+      t.mtime = r.mtime;
+      changed.push(t.file);
+      if (t.file === this.active) this.replaceInPlace(r.content);
+    }
+    this.info = Object.assign(info, { result: this.info.result });
+    this.renderTree();
+    this.renderTop();
+    if (changed.length && announce) toast('Updated: ' + changed.map(baseName).join(', '));
+    if (changed.length && this.autoOn()) this.scheduleCompile();
+  }
+
+  replaceInPlace(text) {
+    const ta = this.editor.ta;
+    const pos = ta.selectionStart;
+    const scroll = this.editor.el.scrollTop;
+    this.editor.set(text, this.active);
+    ta.setSelectionRange(Math.min(pos, text.length), Math.min(pos, text.length));
+    this.editor.el.scrollTop = scroll;
+    this.applyMarkers();
+    this.renderOutline();
+  }
+
+  onKey(e) {
+    const mod = e.ctrlKey || e.metaKey;
+    if (!this.path) return false;
+    if (mod && e.key === 'Enter') { e.preventDefault(); this.compile(); return true; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); this.saveAll(true); return true; }
+    if (!this.editor || !this.editor.el.contains(document.activeElement)) return false;     // typing elsewhere (Mona)
+    if (mod && e.key.toLowerCase() === 'b' && !e.shiftKey) { e.preventDefault(); this.wrap('\\textbf{', '}'); return true; }
+    if (mod && e.key.toLowerCase() === 'i' && !e.shiftKey) { e.preventDefault(); this.wrap('\\textit{', '}'); return true; }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); this.wrap('\\[ ', ' \\]'); return true; }
+    return false;
+  }
+}
+
+// ================================================================== completions (commands, environments, labels …)
+class Completer {
+  constructor(view) {
+    this.view = view;
+    this.cache = {};
+    this.box = null;
+    this.items = [];
+    this.index = 0;
+    view.editor.el.addEventListener('keydown', (e) => this.key(e), true);
+    view.editor.ta.addEventListener('blur', () => setTimeout(() => this.hide(), 150));
+    view.editor.ta.addEventListener('beforeinput', (e) => this.dollar(e));
+  }
+
+  context() {
+    const ta = this.view.editor.ta;
+    const v = ta.value;
+    const s = ta.selectionStart;
+    const before = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
+    let m = before.match(/\\(cite[a-zA-Z]*|ref|eqref|autoref|cref|Cref|pageref|input|include|includegraphics|begin|end|usepackage)(?:\[[^\]]*\])?\{([^}{]*)$/);
+    if (m) {
+      const cmd = m[1];
+      const kind = cmd.includes('cite') ? 'cite' : /ref$/i.test(cmd) ? 'ref' : /^(begin|end)$/.test(cmd) ? 'env' : cmd === 'usepackage' ? 'package' : 'file';
+      return { kind, prefix: m[2].split(',').pop().trim() };
+    }
+    m = before.match(/\\([A-Za-z@]*)$/);
+    if (m) return { kind: 'command', prefix: m[1] };
+    return { kind: null, prefix: '' };
+  }
+
+  async words(kind) {
+    const key = kind + ':' + this.view.path;
+    if (!this.cache[key] || ['ref', 'cite', 'file'].includes(kind) && Date.now() - this.cache[key].at > 15000) {
+      const texts = this.view.tabs.filter((t) => !t.binary).map((t) => t.text);
+      try { this.cache[key] = { at: Date.now(), words: (await api.post(`${B}/complete`, { path: this.view.path, kind, texts: kind === 'command' || kind === 'ref' ? texts : [] })).words }; }
+      catch { return []; }
+    }
+    return this.cache[key].words;
+  }
+
+  async typed(force = false) {
+    const { kind, prefix } = this.context();
+    if (!kind || (kind === 'command' && prefix.length < 2 && !force)) { this.hide(); return; }
+    const all = await this.words(kind);
+    const p = prefix.toLowerCase();
+    const items = all.filter((w) => w.toLowerCase().startsWith(p)).slice(0, 60);
+    if (!items.length || (items.length === 1 && items[0] === prefix && !force)) { this.hide(); return; }
+    this.kind = kind;
+    this.prefix = prefix;
+    this.items = items;
+    this.index = 0;
+    this.show();
+  }
+
+  show() {
+    const ed = this.view.editor;
+    if (!this.box) { this.box = h('div', { class: 'completions', role: 'listbox' }); ed.el.append(this.box); }
+    put(this.box, this.items.map((w, i) => h('div', { class: 'completion' + (i === this.index ? ' active' : ''), role: 'option',
+      onmousedown: (e) => { e.preventDefault(); this.index = i; this.accept(); } }, w)));
+    const line = ed.cursor().line;
+    const node = ed.hl.children[line - 1];
+    const col = ed.cursor().col;
+    const cw = parseFloat(getComputedStyle(ed.ta).fontSize) * 0.6;
+    const top = node ? node.offsetTop + node.offsetHeight : 0;
+    this.box.style.top = top + 'px';
+    this.box.style.left = Math.min(Math.max(0, (col - 1) * cw + 40), ed.el.clientWidth - 280) + 'px';
+    this.box.hidden = false;
+    const active = this.box.children[this.index];
+    if (active) active.scrollIntoView({ block: 'nearest' });
+  }
+
+  hide() { if (this.box) this.box.hidden = true; this.items = []; }
+
+  key(e) {
+    if (e.ctrlKey && e.key === ' ') { e.preventDefault(); this.typed(true); return; }
+    if (!this.items.length || !this.box || this.box.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); this.index = (this.index + 1) % this.items.length; this.show(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); this.index = (this.index - 1 + this.items.length) % this.items.length; this.show(); }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.accept(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.hide(); }
+  }
+
+  accept() {
+    const word = this.items[this.index];
+    const kind = this.kind;
+    const ed = this.view.editor;
+    const ta = ed.ta;
+    const s = ta.selectionStart;
+    this.hide();
+    ed.insert(word, s - this.prefix.length, s);
+    let after = ta.selectionStart;
+    const v = ta.value;
+    if (kind === 'env') {
+      const lineStart = v.lastIndexOf('\n', after - 1) + 1;
+      if (/\\begin\{[^}]*$/.test(v.slice(lineStart, after))) {
+        if (v[after] === '}') after += 1; else ed.insert('}', after, after), after += 1;
+        const indent = v.slice(lineStart).match(/^\s*/)[0];
+        ed.insert(`\n${indent}  \n${indent}\\end{${word}}`, after, after);
+        ta.setSelectionRange(after + indent.length + 3, after + indent.length + 3);
+      }
+      return;
+    }
+    if (kind === 'command' && BRACED.has(word)) {
+      ed.insert(word === 'frac' ? '{}{}' : '{}', after, after);
+      ta.setSelectionRange(after + 1, after + 1);
+      if (['begin', 'ref', 'cite', 'eqref', 'input', 'includegraphics'].includes(word)) setTimeout(() => this.typed(true), 0);
+    }
+  }
+
+  // $ closes itself, as in SPM Studio's editor
+  dollar(e) {
+    if (e.inputType !== 'insertText' || e.data !== '$') return;
+    const ta = this.view.editor.ta;
+    const s = ta.selectionStart;
+    const v = ta.value;
+    if (s !== ta.selectionEnd || v[s - 1] === '\\') return;
+    if (v[s] === '$') { e.preventDefault(); ta.setSelectionRange(s + 1, s + 1); return; }
+    const next = v[s];
+    if (!next || /\s|[)\]}]/.test(next)) { e.preventDefault(); this.view.editor.insert('$$'); ta.setSelectionRange(s + 1, s + 1); }
+  }
+}
+
+// ================================================================== Overleaf settings (also from the Presentations page)
+export async function overleafSettings() {
+  let info = {};
+  let conf = {};
+  try { info = await api.get('/api/v1/docs/overleaf'); conf = await api.get('/api/v1/docs/settings'); } catch (e) { toast(e.message, 'error'); return; }
+  const server = h('input', { type: 'text', value: conf.overleaf_server || 'https://www.overleaf.com' });
+  const gitUrl = h('input', { type: 'text', value: conf.overleaf_git_url || '', placeholder: 'empty: from the server' });
+  const token = h('input', { type: 'password', value: '', placeholder: info.token ? 'saved (type to replace)' : 'Overleaf › Account Settings › Git integration' });
+  const ok = await dialog('Overleaf settings', h('div', { class: 'form' },
+    h('p', { class: 'muted small-text' }, 'Mona pushes and pulls your projects with Overleaf\'s Git integration (a paid Overleaf feature). The token is kept in the keyring of the computer where Mona runs, never in a file.'),
+    !info.git ? h('p', { class: 'warn-text' }, 'Git is not installed on the computer where Mona runs.') : null,
+    h('label', { class: 'field' }, h('span', {}, 'Server'), server), h('label', { class: 'field' }, h('span', {}, 'Git address'), gitUrl),
+    h('label', { class: 'field' }, h('span', {}, 'Git token'), token)),
+  [info.token ? { label: 'Remove the token', value: () => 'remove' } : null, { label: 'Cancel' }, { label: 'Save', kind: 'primary', value: () => 'ok' }].filter(Boolean));
+  if (ok === 'remove') { await api.put('/api/v1/docs/overleaf/token', { token: '' }); toast('Token removed'); return; }
+  if (ok !== 'ok') return;
+  try {
+    await api.patch('/api/v1/docs/settings', { overleaf_server: server.value.trim() || 'https://www.overleaf.com', overleaf_git_url: gitUrl.value.trim() });
+    if (token.value.trim()) await api.put('/api/v1/docs/overleaf/token', { token: token.value.trim() });
+    toast('Saved');
+  } catch (e) { toast(e.message, 'error'); }
+}

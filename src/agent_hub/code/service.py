@@ -129,7 +129,14 @@ class CodeService:
     def host_folders(self) -> dict:
         """0.16: the folders of the application Mona runs in (SPM Studio: scripts, personalisation, documents …)."""
         from ..host import code_folders_of
-        return code_folders_of(self.engine.root)
+        data = code_folders_of(self.engine.root)
+        try:                                     # 0.18: Mona's own documents (LaTeX, presentations, templates)
+            from ..documents.store import code_folders
+            seen = {f['path'] for f in data['folders']}
+            data['folders'] += [f for f in code_folders(self.engine.root) if f['path'] not in seen]
+        except Exception:
+            pass
+        return data
 
     def remember_tabs(self, folder: str, tabs: dict):
         with self._lock:
