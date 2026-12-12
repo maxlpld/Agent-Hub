@@ -108,3 +108,23 @@ In any chat, the files an agent creates or changes during a turn are listed unde
 shown right there (Markdown, code, CSV, pictures, PDFs, web pages without their scripts, audio, video, and the text of
 Word, Excel, PowerPoint and OpenDocument files). A card opens the file beside the chat, or downloads it. Keys, wallets
 and `.env` files are never listed, and the preview only serves files listed in that chat.
+
+## LaTeX (0.20: part of the Code page)
+
+The start screen of the Code page lists your LaTeX projects under **LaTeX**: *New LaTeX project*, *Import…* (a
+project archive, or its `.tex`, `.bib` and figure files — Mona works out which) and, on the computer itself, *Open a
+project folder…*. A project opens in the LaTeX editor: files and outline on the left, the source in the middle, the
+**PDF on the right, compiled again a moment after you stop typing** (*Auto-compile*, on by default; *Recompile* or
+Ctrl+Enter at any time). *Code* (the arrow at the top left) goes back to the list; so does pressing **Code** in the
+sidebar again.
+
+* **No LaTeX on the computer where Mona runs** (a server, a container): press **Install LaTeX**. Mona downloads its
+  own LaTeX engine (about 15 MB) into its data folder — no administrator, nothing else changes — and that engine
+  fetches each package the first time a document uses it. A LaTeX distribution of the computer is used first when
+  there is one.
+* **Packages**: type a name or what the package does, tick it, *Add and install*: the `\usepackage` line goes into
+  the preamble of the main document and the package is installed where LaTeX looks for it (the distribution's
+  package manager, or its ready-made files into your personal TeX folder).
+* **Sync**: push to and pull from an online LaTeX service through its Git access (address and token under *Sync
+  settings*).
+

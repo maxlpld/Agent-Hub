@@ -24,7 +24,7 @@ def _pptx():
         import pptx  # noqa: F401
         return pptx
     except ImportError as exc:
-        raise PptxUnavailable('PowerPoint export needs the python-pptx package. Run “pip install python-pptx” in '
+        raise PptxUnavailable('The .pptx export needs the python-pptx package. Run “pip install python-pptx” in '
                               'Mona\'s environment (or update Mona: it comes with it).') from exc
 
 

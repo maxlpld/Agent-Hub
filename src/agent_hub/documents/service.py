@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -72,8 +73,8 @@ class _Compile:
     def _run(self):
         chosen = tex.best_engine(self.wanted)
         if chosen is None:
-            self.done(self, False, 'No LaTeX installation was found on the computer where Mona runs.\n\n'
-                      + tex.install_hint(), '', 0.0)
+            self.done(self, False, 'There is no LaTeX on the computer where Mona runs yet. Press "Install LaTeX" '
+                      '(one click, no administrator).\n\n' + tex.install_hint(), '', 0.0)
             return
         self.engine = chosen
         out = self.project / tex.BUILD_DIR
@@ -250,6 +251,7 @@ class Documents:
                 'templates': [self._template(t) for t in templates.list_templates('latex')],
                 'engines': {'labels': settings.ENGINE_LABELS, 'found': sorted(found)},
                 'tex': bool(found), 'install_hint': tex.install_hint(), 'settings': self.public_settings(conf),
+                'own_engine': 'tectonic' in found and len(found) == 1,
                 'packages': LATEX_PACKAGES}
 
     @staticmethod
@@ -275,7 +277,26 @@ class Documents:
         return self.latex_info(str(folder))
 
     def latex_import(self, data: bytes, name: str = '') -> dict:
+        """A project from what the user gave: an archive of a project (.zip), or one file (a .tex, mostly) that
+        becomes a new project; more files follow with ``latex_upload``. 0.20: one Import for everything."""
         self.ensure()
+        root = settings.latex_root(self.conf())
+        if not data[:2] == b'PK':                          # not an archive: a project around this one file
+            file_name = Path(name or 'main.tex').name or 'main.tex'
+            stem = re.sub(r'[^\w .-]+', '_', Path(file_name).stem).strip(' .') or 'Imported'
+            folder = Path(root) / stem
+            n = 2
+            while folder.exists():
+                folder = Path(root) / f'{stem} {n}'
+                n += 1
+            folder.mkdir(parents=True)
+            if '.' not in file_name:
+                file_name += '.tex'
+            (folder / file_name).write_bytes(data)
+            settings.add_recent('latex', folder)
+            self.changed('latex', str(folder))
+            return self.latex_info(str(folder))
+        name = re.sub(r'\.zip$', '', name or '', flags=re.I)
         with tempfile.TemporaryDirectory() as tmp:
             archive = Path(tmp) / ((name or 'project') + '.zip')
             archive.write_bytes(data)
@@ -620,6 +641,40 @@ class Documents:
         threading.Thread(target=work, daemon=True).start()
         return job
 
+    def _job(self, work, **extra) -> dict:
+        job = dict({'id': os.urandom(5).hex(), 'running': True, 'lines': [], 'ok': None, 'message': ''}, **extra)
+        self.installs[job['id']] = job
+
+        def run():
+            try:
+                ok, message = work(job['lines'].append)
+            except Exception as exc:
+                ok, message = False, str(exc)
+            job.update(running=False, ok=ok, message=message)
+            self.changed('latex-install', job['id'], ok=ok)
+        threading.Thread(target=run, daemon=True).start()
+        return job
+
+    def engine_install(self) -> dict:
+        """0.20: install Mona's own LaTeX engine into its data folder (no administrator); a job like
+        ``latex_install`` (``GET …/latex/install/{id}``)."""
+        from . import tex_install
+        return self._job(lambda log: (True, 'LaTeX is ready: ' + tex_install.install_engine(log)), packages=[],
+                         engine=True)
+
+    @staticmethod
+    def package_search(text: str) -> dict:
+        from . import tex_install
+        return {'packages': tex_install.search(text)}
+
+    def package_install(self, name: str) -> dict:
+        """0.20: install one package by its name with whatever this computer has (a job)."""
+        from . import tex_install
+        name = str(name or '').strip()
+        if not tex_packages.package_name_valid(name):
+            raise DocError('Not a package name: ' + name)
+        return self._job(lambda log: tex_install.install_package(name, log), packages=[name])
+
     def install_info(self) -> dict:
         kind = tex_packages.manager()
         how = {'miktex': 'MiKTeX (for your account)',
@@ -644,7 +699,7 @@ class Documents:
             if action == 'link':
                 pid = overleaf.project_id_from_url(project_id)
                 if not pid:
-                    raise DocError('Paste the link or the id of the Overleaf project')
+                    raise DocError('Paste the link or the id of the online project')
                 client.link_project(project, pid)
                 known = self.conf()['overleaf_projects']
                 if not any(p.get('id') == pid for p in known):
@@ -667,9 +722,9 @@ class Documents:
         """Import from Overleaf…: clone an Overleaf project as a new local project (linked to it)."""
         pid = overleaf.project_id_from_url(project_id)
         if not pid:
-            raise DocError('Paste the link or the id of the Overleaf project')
+            raise DocError('Paste the link or the id of the online project')
         self.ensure()
-        target = latex_project.unique_folder(settings.latex_root(self.conf()), name or ('Overleaf ' + pid[:6]))
+        target = latex_project.unique_folder(settings.latex_root(self.conf()), name or ('Online project ' + pid[:6]))
         try:
             folder = overleaf.OverleafClient(self.conf()).clone_project(pid, target)
         except overleaf.OverleafError as exc:

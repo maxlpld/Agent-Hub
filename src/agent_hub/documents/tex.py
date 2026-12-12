@@ -17,16 +17,20 @@ from pathlib import Path
 BUILD_DIR = '.spm_build'      # compile output, kept out of the project files (like Overleaf)
 
 INSTALL_HINT = {
-    'linux': 'Install TeX Live:  sudo apt install texlive-latex-extra texlive-science latexmk '
-             '(add texlive-xetex / texlive-luatex for XeLaTeX / LuaLaTeX, texlive-lang-* for languages).',
-    'darwin': 'Install MacTeX from https://tug.org/mactex/ (or: brew install --cask mactex-no-gui).',
-    'win32': 'Install MiKTeX from https://miktex.org/download (allow it to install missing packages '
-             'on the fly), or TeX Live from https://tug.org/texlive/.',
+    'linux': 'Or install a full LaTeX distribution there:  sudo apt install texlive-latex-extra texlive-science '
+             'latexmk  (in Docker: rebuild the image with the current docker-compose.yml).',
+    'darwin': 'Or install a full LaTeX distribution there (https://tug.org/mactex/).',
+    'win32': 'Or install a full LaTeX distribution there (https://miktex.org/download or https://tug.org/texlive/).',
 }
 
 
+EXTRA_DIRS: list[str] = []      # 0.20: Mona's own tools folder (its self-contained engine), set by the engine
+
+
 def _extra_dirs() -> list[str]:
-    dirs = ['/Library/TeX/texbin', '/usr/texbin', '/opt/homebrew/bin', '/usr/local/bin',
+    dirs = list(EXTRA_DIRS) + ['/usr/local/texlive/bin/*', '/opt/texlive/*/bin/*', '/opt/texlive/bin/*',
+                               str(Path.home() / 'texlive/*/bin/*'), str(Path.home() / '.TinyTeX/bin/*'),
+                               str(Path.home() / '.cargo/bin'), '/snap/bin', '/Library/TeX/texbin', '/usr/texbin', '/opt/homebrew/bin', '/usr/local/bin',
             '/usr/local/texlive/*/bin/*', str(Path.home() / '.local/bin'), str(Path.home() / 'bin')]
     if sys.platform.startswith('win'):
         local = os.environ.get('LOCALAPPDATA', '')

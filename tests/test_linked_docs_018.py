@@ -264,6 +264,6 @@ def test_web_pages_are_registered(hub):
     root = Path(__file__).resolve().parents[1] / 'src' / 'agent_hub' / 'web' / 'src' / 'js'
     app = (root / 'app.js').read_text(encoding='utf8')
     assert "views.latex = new LatexView" in app and "views.slides = new SlidesView" in app
-    assert "item('latex', 'LaTeX'" in app and "item('slides', 'Presentations'" in app
+    assert "item('slides', 'Presentations'" in app            # 0.20: LaTeX opens from the Code page
     for name in ('latex.js', 'slides.js', 'linked.js'):
         assert '\u2028' not in (root / name).read_text(encoding='utf8')

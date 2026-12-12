@@ -41,15 +41,14 @@ curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh |
 
 | Page | What it is for |
 |---|---|
-| **Chats** | Talk to your agents. Projects with a folder and instructions, several chats running at once, files in and out (PDF, spreadsheets, documents, pictures), voice input, `/` commands. A brainstorming mode plans without executing anything. |
+| **Chats** | Talk to your agents. Projects with a folder and instructions, several chats running at once, a message sent while Mona works joins the running task, files in and out (PDF, spreadsheets, documents, pictures), voice input, `/` commands. A brainstorming mode plans without executing anything. |
 | **Calendar** | Day, week, month and schedule; several calendars, repeats, reminders, .ics, sync with Google, Microsoft and iCloud. |
 | **To-do** | Lists, tags, priorities, deadlines, subtasks; quick add in plain language; dated tasks show in the calendar. |
 | **Notes** | Your notes, and files Mona can read and write with you. |
 | **Email** | IMAP / SMTP or OAuth. Mona reads and drafts; **every message waits in the outbox for your Send click**. |
 | **Purrview** | A short daily newspaper of newly *published* papers on your subject. Mona reads each paper in full, figures included, and explains it faithfully. See below. |
-| **Code** | A light editor: files, tabs, Run in the folder's `.venv`, packages, a terminal — and Mona working in the folder, each change shown in green and red for you to accept or reject. |
-| **LaTeX** | Overleaf-like projects on any device: completion, Recompile and Auto-compile with the PDF beside the source, logs with one-click package installs, templates, Overleaf push and pull. Mona writes and fixes with you. |
-| **Presentations** | Slides with LaTeX formulas, pictures, videos and shapes, themes, speaker notes, a full-screen slide show; export to PDF, PowerPoint and PNG. Mona builds slides with you. |
+| **Code** | A light editor: files, tabs, Run in the folder's `.venv`, packages, a terminal — and Mona working in the folder, each change shown in green and red for you to accept or reject. **LaTeX** is part of it: projects with a live PDF beside the source, completion, logs, packages found by name and installed for you, templates, sync with an online LaTeX service through Git. Where the computer has no LaTeX, one click installs Mona's own engine (no administrator). |
+| **Presentations** | Slides with LaTeX formulas, pictures, videos and shapes, themes, speaker notes, a full-screen slide show; export to PDF, .pptx and PNG. Mona builds slides with you. |
 
 Everything works with the keyboard (F1 lists the shortcuts).
 
@@ -111,7 +110,7 @@ the fish (Claude), the kibble bowl (ChatGPT) and the yarn (other accounts), each
 | Server mode, pairing devices | [docs/SERVER_MODE.md](docs/SERVER_MODE.md) |
 | Every feature and where it is | [docs/FEATURES.md](docs/FEATURES.md) |
 | Purrview | [docs/NEWSPAPER.md](docs/NEWSPAPER.md) |
-| Code page | [docs/CODE.md](docs/CODE.md) |
+| Code page and LaTeX | [docs/CODE.md](docs/CODE.md) |
 | Chat commands | [docs/COMMANDS.md](docs/COMMANDS.md) |
 | Zotero and Consensus | [docs/RESEARCH.md](docs/RESEARCH.md) |
 | E-mail and calendar accounts | [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |

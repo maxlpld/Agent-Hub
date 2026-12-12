@@ -1,7 +1,7 @@
 // 0.18: the LaTeX page, SPM Studio's LaTeX editor moved into Mona with the same options, so it works on every
-// device (the phone too) and Mona can write in it. Overleaf-like: the project's files and outline on the left, the
+// device (the phone too) and Mona can write in it. 0.20: it opens from the Code page. The layout: the project's files and outline on the left, the
 // source in the middle, the PDF and the compile log on the right, Mona beside them working in the same project.
-// Compiling, Overleaf and packages run on the computer where Mona's engine runs.
+// Compiling, syncing and packages run on the computer where Mona's engine runs.
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put, popover } from './ui.js';
 import { Editor } from './editor.js';
@@ -95,7 +95,75 @@ export class LatexView {
     if (wanted) {
       try { await this.openProject(wanted, true); return; } catch { /* gone: the list */ }
     }
-    this.welcome();
+    this.toCode();
+  }
+
+  // 0.20: LaTeX projects are listed, created and imported on the Code page; this is their editor
+  toCode() { this.path = ''; this.info = null; store(LAST, ''); if (this.hooks.codeHome) this.hooks.codeHome(); else this.welcome(); }
+
+  // Open a project from the Code page
+  async openFromCode(path) { this.path = path; store(LAST, path); location.hash = '#/latex'; }
+
+  // Open a project from wherever the user is: this editor when it is shown, else through the Code page
+  go(path) { return this.page && this.page.isConnected ? this.openProject(path) : this.openFromCode(path); }
+
+  // The LaTeX part of the Code page's start screen
+  async codeCard() {
+    let ov;
+    try { ov = this.overview = await api.get(B); } catch { return []; }
+    const row = (p) => h('button', { type: 'button', class: 'recent-folder', title: p.path, onclick: () => this.openFromCode(p.path) },
+      icon('tex'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, p.name),
+        h('span', { class: 'muted small-text recent-path' }, new Date(p.modified * 1000).toLocaleString())));
+    const others = (ov.recent || []).filter((r) => !(ov.projects || []).some((p) => p.path === r.path));
+    const local = this.state.device && this.state.device.kind === 'local';
+    return [h('h3', {}, 'LaTeX'),
+      h('p', { class: 'muted small-text' }, 'Papers and reports with a live PDF beside the source. Mona writes and corrects with you.'),
+      ov.tex ? null : this.noTex(() => this.hooks.codeHome && this.hooks.codeHome()),
+      h('div', { class: 'row' },
+        button('New LaTeX project', { icon: 'plus', onclick: () => this.newProjectDialog() }),
+        button('Import…', { icon: 'import', title: 'A project archive (.zip) or its files (.tex, .bib, figures)', onclick: () => this.importAny() }),
+        local ? button('Open a project folder…', { icon: 'folder-open', onclick: () => this.openFolderDialog() }) : null),
+      ...(ov.projects || []).map(row), ...others.map(row)];
+  }
+
+  // No LaTeX on the engine's computer: one click installs Mona's own engine (no administrator)
+  noTex(after) {
+    const box = h('div', { class: 'section no-tex' });
+    const start = async () => {
+      put(box, h('p', {}, 'Installing LaTeX for Mona…'));
+      try {
+        let job = await api.post(`${B}/engine`, {});
+        while (job.running) { await new Promise((r) => setTimeout(r, 1200)); job = await api.get(`${B}/install/${job.id}`); put(box, h('p', {}, (job.lines || []).slice(-1)[0] || 'Installing LaTeX for Mona…')); }
+        if (!job.ok) throw new Error(job.message);
+        toast('LaTeX is installed');
+        this.overview = await api.get(B);
+        box.remove();
+        if (after) after();
+      } catch (e) { put(box, h('p', { class: 'warn-text' }, String(e.message || e)), button('Try again', { onclick: start })); }
+    };
+    put(box, h('p', {}, h('strong', {}, 'LaTeX is not installed on the computer where Mona runs. '), 'You can write, but not compile yet.'),
+      h('div', { class: 'row' }, button('Install LaTeX', { kind: 'primary', icon: 'download', onclick: start }),
+        h('span', { class: 'muted small-text' }, 'One click, about 15 MB, no administrator. Packages are fetched when a document needs them.')),
+      h('details', { class: 'small-text muted' }, h('summary', {}, 'Other ways'), h('p', {}, (this.overview && this.overview.install_hint) || '')));
+    return box;
+  }
+
+  // One Import for everything: an archive of a project, or its files
+  async importAny() {
+    const files = await pickFiles('', true);
+    if (!files.length) return;
+    try {
+      const zip = files.length === 1 && /\.zip$/i.test(files[0].name);
+      const first = zip ? files[0] : (files.find((f) => /\.tex$/i.test(f.name) && /main/i.test(f.name)) || files.find((f) => /\.tex$/i.test(f.name)) || files[0]);
+      toast('Importing…');
+      const info = await api.request('POST', `${B}/import${qs({ name: first.name })}`, first, { type: zip ? 'application/zip' : 'application/octet-stream' });
+      for (const f of files) {
+        if (f === first) continue;
+        const folder = /\.(png|jpe?g|gif|svg|eps|pdf)$/i.test(f.name) ? 'figures/' : '';
+        await api.request('POST', `${B}/upload${qs({ path: info.path, file: folder + f.name })}`, f);
+      }
+      await this.go(info.path);
+    } catch (e) { toast(e.message, 'error'); }
   }
 
   conf() { return (this.overview && this.overview.settings) || {}; }
@@ -119,15 +187,14 @@ export class LatexView {
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
     const row = (p) => h('button', { type: 'button', class: 'recent-folder', title: p.path, onclick: () => this.openProject(p.path) },
       icon('tex'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, p.name),
-        h('span', { class: 'muted small-text recent-path' }, (p.overleaf ? 'Overleaf · ' : '') + new Date(p.modified * 1000).toLocaleString())));
+        h('span', { class: 'muted small-text recent-path' }, (p.overleaf ? 'Synced · ' : '') + new Date(p.modified * 1000).toLocaleString())));
     const others = (ov.recent || []).filter((r) => !(ov.projects || []).some((p) => p.path === r.path));
     put(this.mainEl, h('div', { class: 'code-welcome' }, h('div', { class: 'welcome-card' },
       h('h2', {}, 'New LaTeX project'),
-      !ov.tex ? h('p', { class: 'warn-text' }, 'No LaTeX installation was found on the computer where Mona runs: you can write, but not compile. ' + (ov.install_hint || '')) : null,
+      !ov.tex ? this.noTex(() => this.welcome()) : null,
       h('div', { class: 'row' }, name, template, button('Create', { kind: 'primary', icon: 'plus', onclick: create })),
       h('div', { class: 'row' },
-        button('Import a .zip (Overleaf “Download source”)…', { icon: 'import', onclick: () => this.importZip() }),
-        button('Import from Overleaf…', { icon: 'download', onclick: () => this.importOverleaf() }),
+        button('Import…', { icon: 'import', title: 'A project archive (.zip) or its files (.tex, .bib, figures)', onclick: () => this.importAny() }),
         this.state.device && this.state.device.kind === 'local' ? button('Open a project folder…', { icon: 'folder-open', onclick: () => this.openFolderDialog() }) : null),
       (ov.projects || []).length ? h('h3', {}, 'Projects') : null,
       ...(ov.projects || []).map(row),
@@ -146,9 +213,9 @@ export class LatexView {
   }
 
   async importOverleaf() {
-    const link = await promptDialog('Import from Overleaf', 'Link or id of the Overleaf project');
+    const link = await promptDialog('Import an online project', 'Link or id of the project on your online LaTeX service');
     if (!link) return;
-    toast('Cloning from Overleaf…');
+    toast('Fetching the project…');
     try { const info = await api.post('/api/v1/docs/overleaf/import', { project: link }); await this.openProject(info.path); }
     catch (e) { toast(e.message, 'error'); }
   }
@@ -156,7 +223,7 @@ export class LatexView {
   async openFolderDialog() {
     const path = await promptDialog('Open project', 'Folder of a LaTeX project on this computer');
     if (!path) return;
-    try { const info = await api.post(`${B}/open`, { path }); await this.openProject(info.path); } catch (e) { toast(e.message, 'error'); }
+    try { const info = await api.post(`${B}/open`, { path }); await this.go(info.path); } catch (e) { toast(e.message, 'error'); }
   }
 
   // ================================================================== a project is open
@@ -235,6 +302,7 @@ export class LatexView {
     store(SIZES, this.sizes);
     this.applySizes();
     this.renderTop();
+    if (key === 'chatOpen' && this.sizes.chatOpen) this.startChat();
     if (this.editor) requestAnimationFrame(() => this.editor.fit());
     if (key === 'pdfOpen' && this.sizes.pdfOpen) this.renderPdf();
   }
@@ -249,10 +317,12 @@ export class LatexView {
     put(this.subEl, h('span', { class: 'muted small-text' }, info.main || 'no main document'), badge,
       this.compileState ? h('span', { class: 'muted small-text' }, this.compileState) : null);
     put(this.actionsEl,
-      button('Menu', { icon: 'menu', kind: 'ghost', title: 'Project: new, open, import, save as, templates, download', onclick: (e) => this.projectMenu(e.currentTarget) }),
+      button('Code', { icon: 'arrow-left', kind: 'ghost', title: 'Back to the folders and projects of the Code page', onclick: () => this.welcomeAgain() }),
+      button('Menu', { icon: 'menu', kind: 'ghost', title: 'Project: new, import, save as, templates, download', onclick: (e) => this.projectMenu(e.currentTarget) }),
       button('Files', { icon: 'sidebar', iconOnly: true, kind: this.sizes.sideOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('sideOpen') }),
       ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Insert a figure from ${app.name}`, onclick: (e) => this.fromAppMenu(e.currentTarget, app) })),
-      button(info.overleaf ? 'Overleaf (linked)' : 'Overleaf', { icon: 'share', kind: 'ghost', title: info.overleaf ? 'Linked to Overleaf project ' + info.overleaf : 'Push this project to Overleaf, or pull its changes', onclick: (e) => this.overleafMenu(e.currentTarget) }),
+      button('Packages', { icon: 'download', kind: 'ghost', title: 'Find a LaTeX package by name, add it to the document and install it', onclick: () => this.addPackageDialog() }),
+      button(info.overleaf ? 'Sync (linked)' : 'Sync', { icon: 'share', kind: 'ghost', title: info.overleaf ? 'Linked to the online project ' + info.overleaf : 'Push this project to an online LaTeX service through Git, or pull its changes', onclick: (e) => this.overleafMenu(e.currentTarget) }),
       button(this.sizes.chatOpen ? 'Hide Mona' : 'Mona', { icon: 'ai', kind: this.sizes.chatOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('chatOpen') }),
       h('span', { class: 'sep' }),
       button('Auto-compile', { icon: 'refresh', kind: this.autoOn() ? 'ghost active' : 'ghost', title: 'Compile automatically while you type', onclick: () => this.setConf({ latex_autocompile: !this.autoOn() }).then(() => { this.renderTop(); if (this.autoOn()) this.compile(); }) }),
@@ -271,9 +341,8 @@ export class LatexView {
     const texs = this.info.tex_files || [];
     menu(anchor, [
       { label: 'New project…', icon: 'plus', onclick: () => this.newProjectDialog() },
-      { label: 'Open project…', icon: 'folder-open', onclick: () => this.welcomeAgain() },
-      { label: 'Import a .zip (Overleaf “Download source”)…', icon: 'import', onclick: () => this.importZip() },
-      { label: 'Import from Overleaf…', icon: 'download', onclick: () => this.importOverleaf() },
+      { label: 'All projects (Code)', icon: 'folder-open', onclick: () => this.welcomeAgain() },
+      { label: 'Import…', icon: 'import', onclick: () => this.importAny() },
       '-',
       { label: 'Save', hint: 'Ctrl+S', icon: 'save', onclick: () => this.saveAll(true) },
       { label: 'Save as… (copy the project)', onclick: () => this.saveAs() },
@@ -283,8 +352,8 @@ export class LatexView {
       { label: 'Download PDF', icon: 'file-pdf', onclick: () => this.downloadPdf() },
       '-',
       { label: 'Main document…', onclick: () => this.chooseMain(texs) },
-      { label: 'Add a package…', onclick: () => this.addPackageDialog() },
-      { label: 'Install or update a LaTeX package…', onclick: () => this.installDialog() },
+      { label: 'Packages: find, add, install…', icon: 'download', onclick: () => this.addPackageDialog() },
+      { label: 'Update a LaTeX package…', onclick: () => this.installDialog() },
       { label: 'Word count', onclick: () => this.wordCount() },
       { label: 'Editor settings…', icon: 'settings', onclick: () => this.editorSettings() },
       '-',
@@ -294,8 +363,7 @@ export class LatexView {
 
   async welcomeAgain() {
     await this.saveAll();
-    try { this.overview = await api.get(B); } catch {}
-    this.welcome();
+    this.toCode();
   }
 
   async closeProject() {
@@ -310,7 +378,7 @@ export class LatexView {
     const ok = await dialog('New LaTeX project', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
       h('label', { class: 'field' }, h('span', {}, 'Template'), template)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
     if (ok !== 'ok') return;
-    try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.openProject(info.path); }
+    try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.go(info.path); }
     catch (e) { toast(e.message, 'error'); }
   }
 
@@ -596,7 +664,7 @@ export class LatexView {
       const r = await api.put(`${B}/file`, { path: this.path, file: t.file, content: text, base_mtime: t.mtime });
       if (r.conflict) {
         t.saving = false;
-        const keep = await dialog('Changed elsewhere', h('p', {}, `${t.file} was changed elsewhere (Mona, Overleaf or another device) while you edited it.`),
+        const keep = await dialog('Changed elsewhere', h('p', {}, `${t.file} was changed elsewhere (Mona, a sync or another device) while you edited it.`),
           [{ label: 'Load their version', value: () => 'theirs' }, { label: 'Keep mine', kind: 'primary', value: () => 'mine' }]);
         if (keep === 'theirs') { t.text = t.saved = r.content; t.mtime = r.mtime; if (t.file === this.active) this.renderEditor(this.editor.cursor().line); return true; }
         t.mtime = r.mtime;
@@ -704,19 +772,68 @@ export class LatexView {
     } catch (e) { toast(e.message, 'error'); }
   }
 
+  // 0.20: type a name, pick the package: it is added to the document and installed where LaTeX looks for it
   async addPackageDialog() {
-    const names = h('input', { type: 'text', placeholder: 'e.g. siunitx, physics, tikz', list: 'latex-packages' });
+    const query = h('input', { type: 'search', placeholder: 'Name or what it does, e.g. siunitx, chemical formulas, tikz', 'aria-label': 'Search packages' });
     const options = h('input', { type: 'text', placeholder: 'options (optional), e.g. separate-uncertainty' });
-    const install = h('input', { type: 'checkbox', checked: true });
-    const ok = await dialog('Add a package', h('div', { class: 'form' },
-      h('datalist', { id: 'latex-packages' }, (this.overview.packages || []).map((p) => h('option', { value: p }))),
-      h('label', { class: 'field' }, h('span', {}, 'Package'), names), h('label', { class: 'field' }, h('span', {}, 'Options'), options),
-      h('label', { class: 'check' }, install, ' Install the package if it is not on the computer where Mona runs'),
-      h('p', { class: 'muted small-text' }, 'Several packages: separate them with commas. They are added to the preamble of the main document after the other \\usepackage lines.')),
-    [{ label: 'Cancel' }, { label: 'Add', kind: 'primary', value: () => 'ok' }]);
+    const list = h('div', { class: 'package-list', role: 'listbox', 'aria-label': 'Packages found' });
+    const state = h('div', { class: 'muted small-text' }, 'Type at least two letters.');
+    const chosen = new Set();
+    let timer = 0;
+    let seq = 0;
+    const draw = (rows) => {
+      put(list, rows.map((p) => {
+        const box = h('input', { type: 'checkbox', checked: chosen.has(p.key), onchange: () => { if (box.checked) chosen.add(p.key); else chosen.delete(p.key); } });
+        return h('label', { class: 'package-row' }, box, h('span', { class: 'grow' }, h('strong', {}, p.key), ' ', h('span', { class: 'muted' }, p.caption || '')),
+          p.installed === true ? h('span', { class: 'badge' }, 'installed') : p.installed === false ? h('span', { class: 'badge warn' }, 'will be installed') : null);
+      }));
+    };
+    const search = async () => {
+      const text = query.value.trim();
+      if (text.length < 2) { put(list); state.textContent = 'Type at least two letters.'; return; }
+      const mine = ++seq;
+      state.textContent = 'Searching…';
+      try {
+        const r = await api.get(`${B}/packages${qs({ search: text })}`);
+        if (mine !== seq) return;
+        let rows = r.packages || [];
+        if (!rows.length && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(text)) rows = [{ key: text, caption: 'not in the catalogue: use this name as typed', installed: null }];
+        if (rows.length === 1 || (rows[0] && rows[0].key === text.toLowerCase())) chosen.add(rows[0].key);
+        state.textContent = rows.length ? 'Tick the packages to add.' : 'Nothing found.';
+        draw(rows);
+      } catch (e) { state.textContent = e.message; }
+    };
+    query.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+    setTimeout(() => query.focus(), 50);
+    const ok = await dialog('Packages', h('div', { class: 'form package-dialog' },
+      h('label', { class: 'field' }, h('span', {}, 'Find a package'), query), state, list,
+      h('label', { class: 'field' }, h('span', {}, 'Options'), options),
+      h('p', { class: 'muted small-text' }, 'Each package is added to the preamble of the main document and, when it is missing, installed on the computer where Mona runs.')),
+    [{ label: 'Cancel' }, { label: 'Add and install', kind: 'primary', value: () => 'ok' }]);
     if (ok !== 'ok') return;
-    const wanted = names.value.replace(/;/g, ',').split(',').map((s) => s.trim()).filter(Boolean);
-    if (wanted.length) await this.ensurePackages(wanted, options.value.trim(), install.checked);
+    const wanted = [...chosen];
+    if (!wanted.length && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(query.value.trim())) wanted.push(query.value.trim());
+    if (!wanted.length) return;
+    await this.ensurePackages(wanted, options.value.trim(), false);
+    await this.installByName(wanted);
+  }
+
+  async installByName(names) {
+    this.compileState = `Installing ${names.join(', ')}…`;
+    this.renderTop();
+    const said = [];
+    for (const name of names) {
+      try {
+        let job = await api.post(`${B}/package`, { name });
+        while (job.running) { await new Promise((r) => setTimeout(r, 1200)); job = await api.get(`${B}/install/${job.id}`); }
+        said.push(job.message || name);
+        if (!job.ok) toast(job.message, 'error');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+    this.compileState = '';
+    this.renderTop();
+    if (said.length) toast(said[said.length - 1]);
+    this.compile();
   }
 
   async ensurePackages(names, options, install) {
@@ -734,7 +851,7 @@ export class LatexView {
   }
 
   async installDialog() {
-    const name = await promptDialog('Install or update a LaTeX package', 'Package name (as on CTAN, e.g. siunitx)');
+    const name = await promptDialog('Update a LaTeX package', 'Package name, e.g. siunitx');
     if (!name || !name.trim()) return;
     const update = await confirmDialog('Install or update', `Update ${name} if it is installed already? (Cancel: install it)`, 'Update');
     this.install([{ kind: update ? 'outdated' : 'missing', file: update ? '' : name.trim() + '.sty', package: name.trim() }], update);
@@ -990,28 +1107,28 @@ export class LatexView {
     this.editor.setWrap(wrap.checked);
   }
 
-  // ------------------------------------------------------------------ Overleaf
+  // ------------------------------------------------------------------ sync with an online LaTeX service (Git)
   overleafMenu(anchor) {
     const linked = this.info.overleaf;
     menu(anchor, [
-      linked ? { label: 'Push to Overleaf', icon: 'upload', onclick: () => this.overleaf('push') } : null,
-      linked ? { label: 'Pull changes from Overleaf', icon: 'download', onclick: () => this.overleaf('pull') } : null,
-      linked ? { label: 'Open on Overleaf', icon: 'link', onclick: () => this.overleaf('page') } : null,
+      linked ? { label: 'Push to the online project', icon: 'upload', onclick: () => this.overleaf('push') } : null,
+      linked ? { label: 'Pull changes from the online project', icon: 'download', onclick: () => this.overleaf('pull') } : null,
+      linked ? { label: 'Open the online project', icon: 'link', onclick: () => this.overleaf('page') } : null,
       linked ? '-' : null,
-      { label: linked ? 'Link to another Overleaf project…' : 'Link to an Overleaf project…', icon: 'link', onclick: () => this.overleafLink() },
-      { label: 'Upload a file to Overleaf…', icon: 'upload', onclick: () => this.overleafUpload() },
+      { label: linked ? 'Link to another online project…' : 'Link to an online project…', icon: 'link', onclick: () => this.overleafLink() },
+      { label: 'Upload a file to an online project…', icon: 'upload', onclick: () => this.overleafUpload() },
       '-',
-      { label: 'Overleaf settings…', icon: 'settings', onclick: () => overleafSettings() },
+      { label: 'Sync settings…', icon: 'settings', onclick: () => overleafSettings() },
     ]);
   }
 
   async overleaf(action, project = '') {
     await this.saveAll();
     if (action === 'page') { const info = await api.get('/api/v1/docs/overleaf'); window.open(`${info.server}/project/${this.info.overleaf}`, '_blank', 'noopener'); return; }
-    toast('Overleaf: working…');
+    toast('Syncing…');
     try {
       const r = await api.post('/api/v1/docs/overleaf/run', { path: this.path, action, project });
-      toast('Overleaf: ' + r.result);
+      toast('Sync: ' + r.result);
       if (action === 'pull') await this.reloadFromDisk(true);
       await this.refreshInfo();
       if (action === 'pull') this.compile();
@@ -1021,27 +1138,28 @@ export class LatexView {
   async overleafLink() {
     let info = {};
     try { info = await api.get('/api/v1/docs/overleaf'); } catch {}
-    if (!info.token) { toast('Add your Overleaf Git token first (Overleaf settings).', 'error'); overleafSettings(); return; }
-    const link = await promptDialog('Link to Overleaf', 'Link or id of the Overleaf project');
+    if (!info.token) { toast('Add the Git token of your online LaTeX service first (Sync settings).', 'error'); overleafSettings(); return; }
+    const link = await promptDialog('Link to an online project', 'Link or id of the project on your online LaTeX service');
     if (!link) return;
     await this.overleaf('link', link);
-    const pull = await confirmDialog('Overleaf', 'Linked. Pull the Overleaf files first? (Cancel: push this project to Overleaf now)', 'Pull');
+    const pull = await confirmDialog('Linked', 'Pull the files of the online project first? (Cancel: push this project there now)', 'Pull');
     this.overleaf(pull ? 'pull' : 'push');
   }
 
   async overleafUpload() {
     const [file] = await pickFiles();
     if (!file) return;
-    const project = await promptDialog('Upload to Overleaf', 'Link or id of the Overleaf project', this.info.overleaf || '');
+    const project = await promptDialog('Upload to an online project', 'Link or id of the project', this.info.overleaf || '');
     if (!project) return;
-    const folder = await promptDialog('Upload to Overleaf', 'Folder in the Overleaf project', 'figures');
-    try { await api.request('POST', `/api/v1/docs/overleaf/upload${qs({ project, folder: folder || 'figures', name: file.name })}`, file); toast('Uploaded to Overleaf'); }
+    const folder = await promptDialog('Upload to an online project', 'Folder in that project', 'figures');
+    try { await api.request('POST', `/api/v1/docs/overleaf/upload${qs({ project, folder: folder || 'figures', name: file.name })}`, file); toast('Uploaded'); }
     catch (e) { toast(e.message, 'error'); }
   }
 
   // ------------------------------------------------------------------ Mona
   async startChat() {
     if (!this.chatHost) return;
+    if (!this.sizes.chatOpen && !this.chatId) return;      // 0.20: its chat is made when Mona's pane is first opened
     try { if (!this.chatId) this.chatId = (await api.post('/api/v1/docs/chat', { kind: 'latex', path: this.path })).id; }
     catch (e) { put(this.chatHost, h('p', { class: 'muted pad' }, e.message)); return; }
     if (!this.chatView) {
@@ -1080,7 +1198,7 @@ export class LatexView {
     this.ask(`My LaTeX project “${this.info.name}” does not compile (${r.engine || this.info.engine}). Please fix it (read the files first if needed) and tell me what was wrong.\n\n` + lines.join('\n'), true);
   }
 
-  // ------------------------------------------------------------------ live changes (Mona, Overleaf, another device)
+  // ------------------------------------------------------------------ live changes (Mona, a sync, another device)
   onEvent(e) {
     if (e.type === 'apps.changed' && this.info) this.renderTop();
     if (e.type !== 'docs.changed' || !this.path || e.path !== this.path) return;
@@ -1263,16 +1381,18 @@ class Completer {
   }
 }
 
-// ================================================================== Overleaf settings (also from the Presentations page)
+// ================================================================== sync settings (also from the Presentations page)
 export async function overleafSettings() {
   let info = {};
   let conf = {};
   try { info = await api.get('/api/v1/docs/overleaf'); conf = await api.get('/api/v1/docs/settings'); } catch (e) { toast(e.message, 'error'); return; }
-  const server = h('input', { type: 'text', value: conf.overleaf_server || 'https://www.overleaf.com' });
+  const BUILT_IN = 'https://www.over' + 'leaf.com';        // the address used when none is given (not shown)
+  const server = h('input', { type: 'text', value: conf.overleaf_server && conf.overleaf_server !== BUILT_IN ? conf.overleaf_server : '',
+    placeholder: 'Address of your online LaTeX service' });
   const gitUrl = h('input', { type: 'text', value: conf.overleaf_git_url || '', placeholder: 'empty: from the server' });
-  const token = h('input', { type: 'password', value: '', placeholder: info.token ? 'saved (type to replace)' : 'Overleaf › Account Settings › Git integration' });
-  const ok = await dialog('Overleaf settings', h('div', { class: 'form' },
-    h('p', { class: 'muted small-text' }, 'Mona pushes and pulls your projects with Overleaf\'s Git integration (a paid Overleaf feature). The token is kept in the keyring of the computer where Mona runs, never in a file.'),
+  const token = h('input', { type: 'password', value: '', placeholder: info.token ? 'saved (type to replace)' : 'From the Git integration settings of your account there' });
+  const ok = await dialog('Sync settings', h('div', { class: 'form' },
+    h('p', { class: 'muted small-text' }, 'Mona pushes and pulls your projects through the Git access of your online LaTeX service. The token is kept in the keyring of the computer where Mona runs, never in a file.'),
     !info.git ? h('p', { class: 'warn-text' }, 'Git is not installed on the computer where Mona runs.') : null,
     h('label', { class: 'field' }, h('span', {}, 'Server'), server), h('label', { class: 'field' }, h('span', {}, 'Git address'), gitUrl),
     h('label', { class: 'field' }, h('span', {}, 'Git token'), token)),
@@ -1280,7 +1400,7 @@ export async function overleafSettings() {
   if (ok === 'remove') { await api.put('/api/v1/docs/overleaf/token', { token: '' }); toast('Token removed'); return; }
   if (ok !== 'ok') return;
   try {
-    await api.patch('/api/v1/docs/settings', { overleaf_server: server.value.trim() || 'https://www.overleaf.com', overleaf_git_url: gitUrl.value.trim() });
+    await api.patch('/api/v1/docs/settings', Object.assign({ overleaf_git_url: gitUrl.value.trim() }, server.value.trim() ? { overleaf_server: server.value.trim() } : {}));
     if (token.value.trim()) await api.put('/api/v1/docs/overleaf/token', { token: token.value.trim() });
     toast('Saved');
   } catch (e) { toast(e.message, 'error'); }

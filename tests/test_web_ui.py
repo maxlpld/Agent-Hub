@@ -333,20 +333,26 @@ def test_latex_and_presentations_pages_in_the_browser(served):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(handle.url + '/#/latex')
-        _wait(page, api, '.welcome-card h2')
-        page.fill('input[aria-label="Project name"]', 'Paper')
-        page.click('.welcome-card button:has-text("Create")')
+        page.goto(handle.url + '/#/latex')                      # 0.20: no project open: the Code page's list
+        _wait(page, api, '.code-latex h3')
+        assert page.evaluate('location.hash') == '#/code'
+        assert page.locator('.nav-item[data-view="latex"]').count() == 0
+        page.click('.code-latex button:has-text("New LaTeX project")')
+        page.fill('.overlay input[type=text]', 'Paper')
+        page.click('.overlay button:has-text("Create")')
         _wait(page, api, '.ed-ta')
+        assert page.locator('.nav-item[data-view="code"].active').count() == 1
         if shutil.which('latexmk') or shutil.which('pdflatex'):
-            page.click('button:has-text("Recompile")')
-            _wait(page, api, 'canvas.pdf-page', timeout=120000)
+            _wait(page, api, 'canvas.pdf-page', timeout=120000)     # compiled by itself: the live PDF
+            page.wait_for_timeout(1500)
             starts = []
             page.on('request', lambda r: starts.append(r.url) if r.method == 'POST' and r.url.endswith('/latex/compile') else None)
             page.wait_for_timeout(3000)
             assert starts == [], 'the page keeps starting compilations'
             page.click('button:has-text("Logs")')
             _wait(page, api, '.log-head')
+        page.click('.doc-actions button:has-text("Code")')      # the way back to the list
+        _wait(page, api, '.code-latex .recent-folder')
         page.goto(handle.url + '/#/slides')
         _wait(page, api, '.welcome-card h2')
         page.fill('input[aria-label="Presentation name"]', 'Talk')
@@ -357,10 +363,44 @@ def test_latex_and_presentations_pages_in_the_browser(served):
         page.click('.menu-item:has-text("Arrow")')
         with page.expect_download(timeout=60000) as d:
             page.click('button:has-text("File")')
-            page.click('.menu-item:has-text("Export as PowerPoint")')
+            page.click('.menu-item:has-text("Export as .pptx")')
         assert d.value.suggested_filename == 'Talk.pptx'
         decks = api.get('/api/v1/docs/slides')['decks']
         assert [d['title'] for d in decks] == ['Talk'], decks
+        assert not errors, errors
+    finally:
+        browser.close()
+        pw.stop()
+
+
+def test_a_message_typed_while_mona_works_joins_the_task(served):
+    """0.20: Enter during a running task adds the message to it (shown as waiting), and it is answered after the
+    step; the button is Send while there is text, Stop when the box is empty."""
+    handle, api = served
+    pw, browser = _browser()
+    try:
+        ctx = browser.new_context(viewport={'width': 1300, 'height': 850})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(handle.url + '/')
+        _wait(page, api, '.composer textarea')
+        page.fill('.composer textarea', 'a slow task please')
+        page.keyboard.press('Enter')
+        _wait(page, api, '.msg.assistant .body.streaming')
+        assert page.get_attribute('.send-btn', 'aria-label') == 'Stop'
+        page.fill('.composer textarea', 'and keep the old option')
+        assert page.get_attribute('.send-btn', 'aria-label') == 'Send'
+        page.keyboard.press('Enter')
+        _wait(page, api, '.msg.user.added:has-text("and keep the old option")')
+        assert page.locator('.msg.user.added button:has-text("Send now")').count() == 1
+        chats = api.get('/api/v1/chats')['chats']
+        api.wait(lambda: len([m for m in api.get(f"/api/v1/chats/{chats[0]['id']}")['messages']
+                              if m['role'] == 'assistant']) == 2, timeout=30)
+        page.wait_for_selector('.msg.user.added', state='detached', timeout=15000)
+        users = [m for m in api.get(f"/api/v1/chats/{chats[0]['id']}")['messages'] if m['role'] == 'user']
+        assert [m.get('display') or m['content'] for m in users] == ['a slow task please', 'and keep the old option']
         assert not errors, errors
     finally:
         browser.close()

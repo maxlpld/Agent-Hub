@@ -1,4 +1,4 @@
-# LaTeX templates — how to build one for SPM Studio
+# LaTeX templates — how to build one
 
 **Read this before creating or changing anything in this folder** (person or AI assistant).
 
@@ -20,7 +20,7 @@ My_Group_Paper/
 ├── template.json
 ├── main.tex
 ├── references.bib
-└── figures/            (may be empty; SPM Studio puts exported figures here)
+└── figures/            (may be empty; exported figures are put here)
 ```
 
 `template.json`:
@@ -64,7 +64,7 @@ touch. `\graphicspath{{figures/}}` is not a placeholder and is kept as it is.
 1. The root file must contain a `\documentclass` line, and must compile with **pdfLaTeX**
    unless the description says otherwise (XeLaTeX / LuaLaTeX can be chosen in the editor).
 2. Use only packages of a standard TeX Live / MiKTeX installation, or ship the `.sty` in the folder.
-3. Keep `\usepackage{graphicx}` and `\graphicspath{{figures/}}`: figures sent from SPM Studio are
+3. Keep `\usepackage{graphicx}` and `\graphicspath{{figures/}}`: figures sent from a linked application are
    copied to `figures/` and inserted with `\includegraphics`.
 4. No absolute paths, no build files (`*.aux`, `*.log`, `*.pdf` of the document, `.spm_build/`).
 5. Folder and file names: letters, digits, `_` and `-` (no spaces) so that every TeX engine
@@ -83,7 +83,7 @@ cd My_Group_Paper && latexmk -pdf -interaction=nonstopmode main.tex
 
 * **LaTeX editor › Menu › Save as template…** stores the open project here (figures optional).
 * **Settings › Library › LaTeX templates › Import file… / Import folder…** accepts a `.tex` file,
-  a LaTeX project folder (a `template.json` is written for it) or an Overleaf *Download source*
+  a LaTeX project folder (a `template.json` is written for it) or a source archive (.zip)
   `.zip`.
 
 ## Share

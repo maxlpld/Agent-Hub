@@ -161,6 +161,8 @@ class Run(Owner):
                     pass
             self.publish('run.state', state=state)
             self.engine.state_changed(self)
+            if state not in ACTIVE and state != 'queued' and getattr(self, 'added', None):
+                self.loop.call_soon(self._deliver_added)   # 0.20: what the user added while the agent worked
 
     @property
     def group(self) -> str:
@@ -190,7 +192,62 @@ class Run(Owner):
                 'route': dict(self.pending_route, kind='route') if self.pending_route else None,
                 'budget': dict(self.pending_budget, kind='budget') if self.pending_budget else None,
                 'cards': list(self.cards[-10:]), 'activity': list(self.turn.get('activity', []))[-10:],
-                'backend': (self.backend_info or {}).get('key', '')}
+                'backend': (self.backend_info or {}).get('key', ''), 'added': self.added_public()}
+
+    # ---- 0.20: a message sent while the agent works joins the task instead of being refused
+    ADDED_PREFACE = ('(The user added this while you were working on their previous request. Take it into account: '
+                     'adapt or correct what you did where it applies, do not start over, then finish the task.)\n\n')
+
+    def add(self, text: str, requested: str, meta: dict | None = None) -> dict:
+        """Keep a message for the running task: it is given to the agent as soon as the current step ends (the
+        work done so far stays), or at once with ``deliver_now``."""
+        if not hasattr(self, 'added') or self.added is None:
+            self.added = []
+        item = {'id': secrets.token_hex(5), 'text': text, 'display': (meta or {}).get('display', text),
+                'requested': requested, 'meta': dict(meta or {}), 'ts': time.time()}
+        self.added.append(item)
+        self.publish('run.added', added=self.added_public())
+        return item
+
+    def added_public(self) -> list[dict]:
+        return [{'id': a['id'], 'text': a['display']} for a in getattr(self, 'added', None) or []]
+
+    def drop_added(self, item_id: str = '') -> None:
+        self.added = [a for a in getattr(self, 'added', None) or [] if item_id and a['id'] != item_id]
+        self.publish('run.added', added=self.added_public())
+
+    def deliver_now(self) -> None:
+        """Interrupt the current step and give the agent the added messages right away."""
+        if not getattr(self, 'added', None):
+            return
+        if self.busy or self.state == 'queued':
+            self._keep_added = True
+            self.stop()
+            self._keep_added = False
+            if not self.busy:
+                self.loop.call_soon(self._deliver_added)
+        else:
+            self._deliver_added()
+
+    def _deliver_added(self) -> None:
+        items = getattr(self, 'added', None) or []
+        if not items or self.busy or self.state == 'queued' or self.pending_route is not None \
+                or self.pending_budget is not None:
+            return
+        self.added = []
+        self.publish('run.added', added=[])
+        display = '\n\n'.join(a['display'] for a in items)
+        text = '\n\n'.join(a['text'] for a in items)
+        files = [f for a in items for f in (a['meta'].get('files') or [])]
+        prompt = '\n\n'.join(a['meta'].get('prompt') or a['text'] for a in items)
+        meta = {'display': display, 'prompt': self.ADDED_PREFACE + prompt, 'added': True}
+        if files:
+            meta['files'] = files
+        if self.state == 'interrupted':
+            self.set_state('idle')
+        if not self.send(text, items[-1]['requested'] or self.chat.get('backend', 'auto'), meta=meta):
+            self.added = items + (self.added or [])            # could not start: kept for the next chance
+            self.publish('run.added', added=self.added_public())
 
     # ---- sending
     def send(self, text: str, requested: str, kind: str = '', meta: dict | None = None):
@@ -812,6 +869,8 @@ class Run(Owner):
             self.send(message, key or self.chat.get('backend', 'auto'), kind='host_result')
 
     def stop(self):
+        if getattr(self, 'added', None) and not getattr(self, '_keep_added', False):
+            self.drop_added()                                  # Stop means stop: nothing starts after it
         if self.state == 'queued':
             self.engine.dequeue(self)
             self.set_state('idle')

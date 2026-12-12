@@ -75,6 +75,7 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | PATCH | `/api/v1/chats/{id}` | title, project, pinned, archived, backend, mode, budget |
 | DELETE | `/api/v1/chats/{id}` | (stop it first) |
 | POST | `/api/v1/chats/{id}/send` | `{text, backend?, attachments?: [{id} \| {path} \| {name, text}]}` — files are read into the prompt (any type); file paths written in `text` are attached too (setting `attach_paths`). The user message keeps `display` (what was typed) and `files` (for the cards) |
+| POST | `/api/v1/chats/{id}/added` | messages sent while the agent works wait for the running task (`send` adds them; the run's `added` lists them): `{now: true}` interrupts the step and gives them at once, `{drop: id \| '*'}` takes them back |
 | POST | `/api/v1/chats/{id}/stop` · `/regenerate` · `/resume` · `/edit-last` · `/final-prompt` | |
 | POST | `/api/v1/chats/{id}/execute` | `{prompt, backend?}` → the new linked chat (brainstorming → execution) |
 | POST | `/api/v1/chats/{id}/approval` | `{card, choice: allow|always|deny}` (outbound: "always" counts as allow once) |
@@ -205,12 +206,12 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 
 | Method | Path | |
 |---|---|---|
-| GET / PATCH | `/api/v1/docs/settings` | the pages' preferences (the Overleaf token is never returned) |
+| GET / PATCH | `/api/v1/docs/settings` | the pages' preferences (the sync token is never returned) |
 | PUT | `/api/v1/docs/open/{kind}` | what a page shows `{path, file, line, slide, selection}` (`latex` or `slides`, for the agents) |
 | POST | `/api/v1/docs/chat` | the Mona chat of a project `{kind, path}` → `{id}` |
 | POST | `/api/v1/docs/import/{kind}` | a project sent as a zip (`?name=`; a linked application's older projects) |
 | GET / POST | `/api/v1/docs/latex` | projects, templates, compilers / a new project `{name, template}` |
-| POST | `/api/v1/docs/latex/import` | a source zip (`?name=`, Overleaf "Download source") |
+| POST | `/api/v1/docs/latex/import` | a project archive (.zip), or one file (a .tex) that becomes a new project (`?name=` the file's name) |
 | POST | `/api/v1/docs/latex/open` | a project folder elsewhere on the engine computer (engine computer only) |
 | GET / PATCH | `/api/v1/docs/latex/project` | files, main document, compiler, last compile (`?path=`) / `{path, main, engine}` |
 | GET / PUT / DELETE | `/api/v1/docs/latex/file` | a project file; `PUT {path, file, content, base_mtime}` answers `conflict` when it changed |
@@ -235,19 +236,22 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 | GET | `/api/v1/docs/latex/words` | word count |
 | GET / POST | `/api/v1/docs/latex/install` | the package manager / install or update packages `{packages, update}` |
 | GET | `/api/v1/docs/latex/install/{id}` | progress of an installation |
-| GET | `/api/v1/docs/overleaf` | Overleaf settings (whether a token is saved, never the token) |
+| POST | `/api/v1/docs/latex/engine` | install Mona's own LaTeX engine into its data folder (no administrator) → a job as above |
+| GET | `/api/v1/docs/latex/packages` | `?search=` packages by name or description (CTAN's catalogue) → `{packages: [{key, name, caption, installed}]}` |
+| POST | `/api/v1/docs/latex/package` | `{name}` install one package with what the computer has → a job as above |
+| GET | `/api/v1/docs/overleaf` | sync settings (whether a token is saved, never the token) |
 | PUT | `/api/v1/docs/overleaf/token` | save or remove the Git token (keyring or vault) |
 | POST | `/api/v1/docs/overleaf/run` | `{path, action: link | push | pull, project}` |
-| POST | `/api/v1/docs/overleaf/import` | clone an Overleaf project as a new project |
-| POST | `/api/v1/docs/overleaf/upload` | upload a file to an Overleaf project (`?project=&folder=&name=`) |
+| POST | `/api/v1/docs/overleaf/import` | clone an online project as a new project |
+| POST | `/api/v1/docs/overleaf/upload` | upload a file to an online project (`?project=&folder=&name=`) |
 | GET / POST | `/api/v1/docs/slides` | presentations, layouts, templates / a new one `{name, template, size}` |
-| POST | `/api/v1/docs/slides/import` | a PowerPoint file or a zip (`?name=&kind=pptx|zip`) |
+| POST | `/api/v1/docs/slides/import` | a .pptx file or a zip (`?name=&kind=pptx|zip`) |
 | GET / PUT | `/api/v1/docs/slides/deck` | the presentation; `PUT {path, deck, base_mtime}` answers `conflict` when it changed |
 | GET / POST | `/api/v1/docs/slides/media` | a picture, GIF or video / add one (`?path=&name=`; a PDF becomes PNG) |
 | POST | `/api/v1/docs/slides/copy` | save as `{path, name}` |
 | GET / POST | `/api/v1/docs/slides/template` | a template's theme (`?name=&path=`) / save as template |
 | GET | `/api/v1/docs/slides/zip` | the presentation as a zip |
-| POST | `/api/v1/docs/slides/pptx` | PowerPoint export (LaTeX boxes and SVG pictures drawn by the page) |
+| POST | `/api/v1/docs/slides/pptx` | the .pptx export (LaTeX boxes and SVG pictures drawn by the page) |
 | POST | `/api/v1/docs/slides/pdf` | PDF export of the slides drawn by the page |
 | POST | `/api/v1/docs/slides/png` | PNG images of the slides drawn by the page, in a zip |
 | POST | `/api/v1/docs/formula` | a LaTeX box as SVG `{source, color, width_pt, align, preamble}` |

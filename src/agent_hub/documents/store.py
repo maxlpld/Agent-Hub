@@ -7,7 +7,7 @@ from . import settings
 
 LATEX_GUIDE = """# LaTeX projects of Mona
 
-Each folder here is one LaTeX project, like an Overleaf project: a root `.tex` file with `\\documentclass`
+Each folder here is one LaTeX project: a root `.tex` file with `\\documentclass`
 (usually `main.tex`), other `.tex` files it `\\input`s or `\\include`s, a `.bib` bibliography and `figures/`.
 The user edits them on Mona's LaTeX page (computer or phone) and compiles them there.
 
