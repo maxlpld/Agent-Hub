@@ -82,10 +82,14 @@ def test_one_click_installs_monas_own_engine_into_its_data_folder(docs, monkeypa
         return type('R', (), {'returncode': 0, 'stdout': 'Tectonic 0.99.0', 'stderr': ''})()
     lines = []
     exe = ti.install_engine(lines.append, opener, run)
-    assert Path(exe) == docs / 'data' / 'tools' / 'tectonic' and Path(exe).stat().st_mode & 0o111
+    import os
+    assert Path(exe) == docs / 'data' / 'tools' / 'tectonic'
+    if os.name != 'nt':                                      # (the test installs the Linux build everywhere)
+        assert Path(exe).stat().st_mode & 0o111
     assert not (docs / 'data' / 'evil').exists() and not (docs / 'evil').exists()      # only the program is taken
     assert 'tectonic-0.99.0-x86_64-unknown-linux-musl.tar.gz' in asked[1] and ran[0][1] == '--version'
-    assert tex.which('tectonic') == exe and 'tectonic' in tex.available_engines()     # found from then on
+    if os.name != 'nt':
+        assert tex.which('tectonic') == exe and 'tectonic' in tex.available_engines()     # found from then on
     # a download that does not start on this computer is removed, and the error says what to do
     (docs / 'data' / 'tools' / 'tectonic').unlink()
     bad = lambda cmd, **kw: type('R', (), {'returncode': 1, 'stdout': '', 'stderr': 'cannot execute'})()   # noqa: E731
