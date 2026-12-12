@@ -59,7 +59,7 @@ def numbers_ok(statement: str, source_numbers: set[str]) -> list[str]:
 
 def _texts(art: dict):
     """(path, dict holding long/short) for every text of an article."""
-    for name in ('tldr', 'recap', 'question', 'approach', 'why_it_matters'):
+    for name in ('tldr', 'recap', 'question', 'approach', 'why_it_matters', 'context'):
         if art.get(name):
             yield name, art[name]
     if art.get('key_figure'):
@@ -70,7 +70,7 @@ def _texts(art: dict):
 
 
 def check(art: dict, source_text: str, valid_refs: set[str], references: list[dict], candidates: list[dict],
-          figures: list[dict] | None = None) -> tuple[dict, list[dict]]:
+          figures: list[dict] | None = None, literature: str = '') -> tuple[dict, list[dict]]:
     """The checked article and the log of what was removed or flagged."""
     log = []
     src_numbers = normalise_numbers(source_text)
@@ -146,6 +146,37 @@ def check(art: dict, source_text: str, valid_refs: set[str], references: list[di
                 continue
             kept.append(item)
         out[name] = kept
+    # 0.19: the context compares with published work found by Consensus: only works that are in what Consensus
+    # returned, and only numbers that are there or in the paper; without that literature, no context at all
+    ctx = out.get('context')
+    if ctx:
+        if not literature.strip():
+            log.append({'check': 'context', 'field': 'context', 'removed': ctx.get('long', '')[:300]})
+            out['context'] = None
+        else:
+            lit_norm = norm_title(literature)
+            lit_low = literature.lower()
+            works = []
+            for w in ctx.get('works') or []:
+                doi = norm_doi(w.get('doi', ''))
+                title = norm_title(w.get('title', ''))
+                if (doi and doi in lit_low) or (len(title) > 12 and title in lit_norm):
+                    works.append(w)
+                else:
+                    log.append({'check': 'context', 'field': 'context.works', 'removed': w.get('title', '')[:200]})
+            allowed = src_numbers | normalise_numbers(literature)
+            fixed = dict(ctx, works=works)
+            for version in ('long', 'short'):
+                good = []
+                for sentence in re.split(r'(?<=[.!?])\s+', ctx.get(version) or ''):
+                    if numbers_ok(sentence, allowed):
+                        log.append({'check': 'number', 'field': f'context.{version}', 'removed': sentence[:300]})
+                    else:
+                        good.append(sentence)
+                fixed[version] = ' '.join(good).strip()
+            out['context'] = fixed if fixed['long'] and works else None
+            if ctx and out['context'] is None and works == [] and fixed['long']:
+                log.append({'check': 'context', 'field': 'context', 'removed': 'no work of the literature is named'})
     # key figure must exist among the extracted captions
     kf = out.get('key_figure')
     if kf and figures is not None and not any(f['index'] == kf.get('figure_index') for f in figures):

@@ -1331,3 +1331,8 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
   .slide-notes { flex-basis: 64px; }
 }
 .host-category { text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 4px; font-weight: 600; }
+
+/* 0.19: Purrview — the finding first, details one click away */
+.paper-tldr { font-size: 1.08em; font-weight: 550; line-height: 1.5; margin: 10px 0 4px; }
+.paper-more { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
+.paper-more > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }

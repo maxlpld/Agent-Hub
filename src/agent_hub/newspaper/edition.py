@@ -107,7 +107,7 @@ def reason_for(p: dict, profile) -> str:
 def words(article: dict, version: str) -> int:
     t = article.get('text') or {}
     n = 0
-    for name in ('tldr', 'question', 'approach', 'why_it_matters', 'key_figure'):
+    for name in ('tldr', 'recap', 'question', 'approach', 'why_it_matters', 'key_figure', 'context'):
         if t.get(name):
             n += len(str(t[name].get(version, '')).split())
     for name in ('results', 'limitations', 'glossary', 'read_next'):

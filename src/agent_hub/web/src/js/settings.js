@@ -1079,8 +1079,15 @@ export class SettingsView {
   async np_sources(p) {
     const c = await this.npConf();
     p.append(h('div', { class: 'section' },
-      this.npList('arXiv categories', 'arxiv_categories', c, 'For example physics.gen-ph.'),
-      this.npList('Journals', 'journals', c, 'ISSN or name, looked up in OpenAlex.'),
+      toggle('Published papers only', c.published_only !== false, (v) => this.npSave({ published_only: v }),
+        'Preprints (arXiv and other servers) are left out; a paper counts once a journal has published it.'),
+      field('Journals accepted', select([['established', 'Established journals, and the ones I list below'], ['any', 'Any journal']],
+        c.journal_quality || 'established', (v) => this.npSave({ journal_quality: v })),
+        'Established: an h-index of 100 or more, or highly cited for a young journal (figures from OpenAlex).'),
+      toggle('Consensus', c.use_consensus !== false, (v) => this.npSave({ use_consensus: v }),
+        'When you are signed in (Settings › Research sources): it finds published papers on your focus and gives each article its context.'),
+      this.npList('Journals', 'journals', c, 'ISSN or name, looked up in OpenAlex. Always accepted.'),
+      this.npList('arXiv categories', 'arxiv_categories', c, 'For example physics.gen-ph. With "Published papers only", an arXiv entry appears once it carries its journal\'s DOI.'),
       this.npList('Journal feeds (RSS)', 'rss_feeds', c, 'RSS addresses of journals you follow.', 'https://example.org/feed.rss'),
       this.npText('Contact e-mail', 'contact_email', c, 'Sent to the literature services as polite use requires; needed for Unpaywall. Kept private on the engine.', 'email', 'you@example.org'),
       toggle('OpenAlex', c.use_openalex !== false, (v) => this.npSave({ use_openalex: v })),
@@ -1104,7 +1111,7 @@ export class SettingsView {
       this.npNumber('Cost cap (USD, 0 = off)', 'cost_cap_usd', c, 0, 100, 'Checked on an estimate before writing.', 0.01),
       toggle('Batch requests', c.batch_api !== false, (v) => this.npSave({ batch_api: v }), 'Cheaper, slower requests when the account offers them.'),
       this.npNumber('Subscription guard (%)', 'guard_percent', c, 0, 100, 'A subscription is used only below this share of its window …'),
-      this.npNumber('Guard reset (hours)', 'guard_hours', c, 0, 168, '… and only when its window resets within this many hours.'),
+      this.npNumber('Guard reset (hours)', 'guard_hours', c, 0, 168, '… above it, only when its window resets within this many hours.'),
       field('When the model is unavailable', select([['chain', 'Another API key, then a local model, then the agents, then abstracts only'], ['abstract', 'Abstracts only']],
         c.fallback, (v) => this.npSave({ fallback: v }))),
       toggle('Let the agents write', c.agents_write !== false, (v) => this.npSave({ agents_write: v }),
@@ -1112,7 +1119,14 @@ export class SettingsView {
       toggle('Unknown usage is fine', c.guard_allow_unknown !== false, (v) => this.npSave({ guard_allow_unknown: v }),
         'An agent whose usage is not reported yet may still write.'),
       toggle('Recap, equations and figures', c.recap !== false, (v) => this.npSave({ recap: v }),
-        'Each article explains the whole paper step by step, with its key equations and the figures that illustrate it.')));
+        'Each article explains the whole paper step by step, with its key equations and the figures that illustrate it.'),
+      toggle('Papers read in full', c.require_full_text !== false, (v) => this.npSave({ require_full_text: v }),
+        'A paper whose full text cannot be read gives way to the next best one that can.'),
+      toggle('Fact-check each article', c.review_pass !== false, (v) => this.npSave({ review_pass: v }),
+        'A second call reads the paper again and corrects the article.'),
+      toggle('Show the figures to the model', c.read_figures !== false, (v) => this.npSave({ read_figures: v }),
+        'The model looks at pictures of the figures before it explains them.'),
+      this.npNumber('Text per paper (tokens)', 'token_cap', c, 1000, 64000, '24000 holds a whole paper.')));
   }
 
   async np_library(p) {

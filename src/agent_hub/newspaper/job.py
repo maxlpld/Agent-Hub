@@ -26,10 +26,12 @@ from pathlib import Path
 from . import crew as crewmod
 from . import edition as ed
 from . import feedback as fb
-from . import fulltext, net, printing, profile as prof, rank, render, settings, sources, store as st, verify, write
+from . import fulltext, net, printing, profile as prof, quality, rank, render, settings, sources, store as st, verify, write
 
 STAGES = ('collect', 'rank', 'shortlist', 'slots', 'fulltext', 'write', 'verify', 'publish')
 CATCH_UP_WINDOW_MIN = 20          # without catch-up: run only this close to the set time
+REPLACEMENTS_MAX = 8              # 0.19: other papers tried when a chosen one cannot be read in full
+FIGURES_SENT = 6                  # figure pictures the writer looks at, per paper
 
 
 class Hooks:
@@ -67,6 +69,11 @@ class Hooks:
 
     def chat_texts(self, projects):
         return []
+
+    def consensus(self, query: str) -> str:
+        """0.19: what Consensus answers to ``query`` (its text, with the papers and their DOIs); '' when the user
+        is not signed in to Consensus or it does not answer."""
+        return ''
 
     def install_skills(self, skills: dict):
         """The research crew's skills (0.9.2): the engine writes them into its skill library."""
@@ -278,8 +285,15 @@ class Newspaper:
         log = lambda *a: self._log(*a)                                   # noqa: E731
         # 1. collect
         self._progress(edition, 'collect')
-        candidates = sources.collect(conf, profile, client, self._since(today), log)[:conf['candidates_max']]
+        since = self._since(today)
+        pool: list[dict] = []                               # older published works Consensus found (background)
+        extra = (lambda: self._consensus_candidates(conf, profile, client, since, pool)) \
+            if conf.get('use_consensus', True) else None
+        candidates = sources.collect(conf, profile, client, since, log, extra)[:conf['candidates_max']]
         edition['candidates'] = len(candidates)
+        left = next((e[1] for e in reversed(self.log) if e and e[0] == 'preprints-left-out'), 0)
+        if left:
+            edition['notes'].append(f'{left} preprint(s) left out: only published papers are presented.')
         # 2. rank
         self._progress(edition, 'rank', total=len(candidates))
         corpus = [rank.paper_text(p) for p in candidates] + [t for t, _w in profile.anchors()]
@@ -287,6 +301,8 @@ class Newspaper:
                                       'http://127.0.0.1:11434')
         shown = self.store.shown()
         ranked = rank.score(candidates, profile, embedder, self.feedback.weights(), shown, today)
+        ranked, qnotes = quality.established(ranked, client, conf, self.store, log)
+        edition['notes'] += qnotes
         sources.enrich(ranked[:30], client, conf, log)
         # 3. shortlist (local model only)
         self._progress(edition, 'shortlist', total=min(len(ranked), conf['shortlist_size']))
@@ -304,12 +320,46 @@ class Newspaper:
             for p in retracted:
                 exclude.add(p['id'])
                 edition['notes'].append(f"Left out (retracted): {p.get('title', '')[:120]}")
-        # 5. full text — only for the chosen papers
+        if ed.slot_counts(conf)['background'] and not any(p.get('slot') == 'background' for p in chosen) and chosen:
+            taken = {p['id'] for p in chosen} | exclude
+            old = next((p for p in sorted(pool, key=lambda x: -int(x.get('cited_by') or 0))
+                        if p['id'] not in taken and ed.older(p, today) and not p.get('retracted')), None)
+            if old is not None:                               # an established work on the focus, found by Consensus
+                at = next((i for i, p in enumerate(chosen) if p.get('slot') == 'exploration'), len(chosen))
+                chosen.insert(at, dict(old, slot='background', slot_label=ed.SLOT_LABELS['background'],
+                                       helps=chosen[0].get('title', ''),
+                                       reason='Background: an established work on your focus (found by Consensus)'))
+        # 5. full text — only for the chosen papers; one that cannot be read in full gives way to the next best
         library = fulltext.Library(conf, self.store, client, self.hooks.notify)
         prepared = []
+        used = {p['id'] for p in chosen} | exclude
+        spare = [p for p in ranked if p['id'] not in used]
+        tries = 0
         for i, p in enumerate(chosen):
             self._progress(edition, 'fulltext', i, len(chosen))
-            prepared.append(self._prepare(p, edition['id'], conf, client, library, today))
+            a = self._prepare(p, edition['id'], conf, client, library, today)
+            while a['abstract_only'] and conf.get('require_full_text', True) and p.get('slot') != 'background' \
+                    and spare and tries < REPLACEMENTS_MAX:
+                tries += 1
+                q = spare.pop(0)
+                if q.get('doi') and sources.crossref_retracted(q['doi'], client, conf):
+                    continue
+                b = self._prepare(dict(q, slot=p.get('slot'), slot_label=p.get('slot_label'),
+                                       reason=q.get('reason') or (p.get('reason') if p.get('slot') != 'core' else
+                                                                  ed.reason_for(q, profile))),
+                                  edition['id'], conf, client, library, today)
+                if not b['abstract_only']:
+                    edition['notes'].append(f"No full text could be read for \"{p.get('title', '')[:90]}\": "
+                                            f"\"{q.get('title', '')[:90]}\" is presented instead.")
+                    a = b
+            prepared.append(a)
+        # a paper with neither a readable full text nor an abstract has nothing to present
+        for a in [a for a in prepared if a['abstract_only'] and len((a.get('abstract') or '').split()) < 30]:
+            edition['notes'].append(f"Left out (no full text and no abstract): {a.get('title', '')[:120]}")
+            prepared.remove(a)
+        # what the published literature says on each paper's question (Consensus), for its "In context"
+        for a in prepared:
+            a['_literature'] = self._literature(a, conf) if not a['abstract_only'] else ''
         # 6. write — cached papers are never summarised again
         self._progress(edition, 'write', 0, len(prepared))
         notes = self.feedback.notes()
@@ -328,9 +378,7 @@ class Newspaper:
                 continue
             if a['abstract_only'] and len(a.get('abstract', '').split()) < 30:
                 continue                                          # too little to write from: metadata only
-            jobs.append({'id': a['id'], 'user': write.user_message(dict(a, _refs=a.get('_refs')), a['_source'],
-                                                                     self._profile_text(profile), candidates[:20],
-                                                                     a['abstract_only'])})
+            jobs.append(self._job(a, edition['id'], conf, self._profile_text(profile), candidates[:20]))
         skip_notes: list[str] = []
         writers = self._writers(conf, client, skip_notes)
         edition['notes'] += skip_notes
@@ -348,8 +396,9 @@ class Newspaper:
             res = results.get(a['id'])
             if res is not None:
                 checked, checks = verify.check(res['article'], a['_source'], a['_valid_refs'], a.get('_refs') or [],
-                                               candidates, a.get('_figures'))
+                                               candidates, a.get('_figures'), a.get('_literature', ''))
                 a['text'], a['checks'], a['writer'] = checked, checks, res['writer']
+                a['reviewed'] = bool(res.get('reviewed'))
                 self.store.cache(a['id'], article=checked, checks=checks, writer=res['writer'],
                                  schema=write.SCHEMA_VERSION, basis='abstract' if a['abstract_only'] else 'fulltext',
                                  source_text=a['_source'], figures=a.get('_figures') or [],
@@ -405,6 +454,62 @@ class Newspaper:
             if words:
                 self.suggestions.add(words)
 
+    def _job(self, a: dict, eid: str, conf: dict, profile_text: str, candidates: list[dict]) -> dict:
+        """One writing job: the whole paper as text, pictures of its figures to look at, and — for a full text —
+        the review by the fact checker afterwards."""
+        job = {'id': a['id'], 'user': write.user_message(dict(a, _refs=a.get('_refs')), a['_source'], profile_text,
+                                                         candidates, a['abstract_only'], a.get('_literature', ''))}
+        if a['abstract_only']:
+            return job
+        if conf.get('review_pass', True):
+            job.update(source=a['_source'], review=True)
+        folder = self.store.edition_dir(eid) / 'files'
+        files = [str(folder / a['pdf_file'])] if a.get('pdf_file') and (folder / a['pdf_file']).is_file() else []
+        if conf.get('read_figures', True) and a.get('pdf_file'):
+            images = []
+            for fig in (a.get('_figures') or [])[:FIGURES_SENT]:
+                png = self.figure_png(eid, {'pdf_file': a['pdf_file'], 'figures': a.get('_figures') or []},
+                                      fig['index'])
+                if png and len(png) < 3_000_000:
+                    images.append((fig['index'], png))
+                    files.append(str(folder / f"{a['pdf_file'].rsplit('.', 1)[0]}-fig{int(fig['index'])}.png"))
+            if images:
+                job['images'] = images
+        if files:
+            job['files'] = files
+        return job
+
+    def _consensus_candidates(self, conf: dict, profile, client, since: dt.date, pool: list) -> list[dict]:
+        """0.19: the published papers Consensus finds for the reader's focus. The new ones join today's
+        candidates; the older ones go to ``pool`` (a background work can be chosen from it)."""
+        focus = str(conf.get('focus') or '').strip()
+        queries = ([focus[:300]] if focus else []) + (profile.queries() if profile is not None else [])
+        queries = list(dict.fromkeys(q for q in queries if q.strip()))[:3]
+        dois: list[str] = []
+        for q in queries:
+            text = self.hooks.consensus(q) or ''
+            dois += [sources.norm_doi(m) for m in fulltext.DOI.findall(text)]
+        dois = [d for d in dict.fromkeys(dois) if d]
+        if not dois:
+            return []
+        found = [dict(p, sources=list(dict.fromkeys(list(p.get('sources') or []) + ['consensus'])))
+                 for p in sources.by_dois(dois[:80], client, conf)]
+        pool += [p for p in found if (p.get('date') or '') < since.isoformat() and sources.is_published(p)]
+        return [p for p in found if (p.get('date') or '') >= since.isoformat()]
+
+    def _literature(self, a: dict, conf: dict) -> str:
+        if not conf.get('use_consensus', True):
+            return ''
+        try:
+            text = self.hooks.consensus(a.get('title', '')) or ''
+        except Exception as exc:
+            self._log('source-error', 'consensus', str(exc)[:200])
+            return ''
+        own = (a.get('doi') or '').lower()
+        if own and own in text.lower() and len(fulltext.DOI.findall(text)) <= 1:
+            return ''                                         # only the paper itself: nothing to compare with
+        return text
+
     @staticmethod
     def _profile_text(profile) -> str:
         return '\n'.join(f'- {t}' for t, w in profile.anchors() if w >= 0.2)
@@ -431,6 +536,12 @@ class Newspaper:
             a['_valid_refs'] = set(cached.get('valid_refs') or []) or {'abstract'}
             a['abstract_only'] = False
             a['access'] = cached.get('access', 'open-access')
+            src = self.store.edition_dir(cached.get('pdf_from') or eid) / 'files' / (cached.get('pdf_file') or '-')
+            if cached.get('pdf_file') and src.is_file():           # the kept copy, for the figures of this edition
+                dest = self.store.files_dir(eid) / cached['pdf_file']
+                if not dest.is_file():
+                    dest.write_bytes(src.read_bytes())
+                a['pdf_file'] = cached['pdf_file']
             return a
         try:
             got = fulltext.get_full_text(a, client, conf, library if allow_library else None, today.isoformat())
@@ -444,9 +555,11 @@ class Newspaper:
         if got is not None:
             try:
                 info = fulltext.extract(got['pdf'])
+                if not fulltext.readable(info):
+                    raise ValueError('the PDF holds too little text to read (a scan, or not the paper itself)')
                 path = self.store.files_dir(eid) / (st.cache_key(a['id']) + '.pdf')
                 path.write_bytes(got['pdf'])
-                a['_source'] = fulltext.condense(info, a.get('abstract', ''), conf['token_cap'])
+                a['_source'] = fulltext.full_source(info, a.get('abstract', ''), conf['token_cap'])
                 a['_figures'] = info['figures']
                 a['_refs'] = info['references'] or [{'doi': r.get('doi', ''), 'text': r.get('title', '')}
                                                     for r in a.get('s2_references') or []]
@@ -456,7 +569,8 @@ class Newspaper:
                 a['license'] = got.get('license') or a.get('license', '')
                 a['fulltext_url'] = got.get('url', '')
                 a['pdf_file'] = path.name
-                self.store.cache(a['id'], valid_refs=sorted(a['_valid_refs']), access=a['access'])
+                self.store.cache(a['id'], valid_refs=sorted(a['_valid_refs']), access=a['access'],
+                                 pdf_from=eid, pdf_file=path.name)
                 return a
             except Exception as exc:
                 self._log('extract-error', a.get('title', '')[:80], str(exc)[:200])
@@ -483,7 +597,7 @@ class Newspaper:
     def _public_article(a: dict) -> dict:
         keep = ('id', 'title', 'authors', 'venue', 'date', 'doi', 'arxiv', 'links', 'abstract', 'slot', 'slot_label',
                 'reason', 'helps', 'access', 'abstract_only', 'license', 'text', 'checks', 'writer', 'concepts',
-                'sources', 'fulltext_url', 'pdf_file', 'oa_url', 'why_plain')
+                'sources', 'fulltext_url', 'pdf_file', 'oa_url', 'why_plain', 'reviewed', 'kind')
         out = {k: a.get(k) for k in keep if k in a}
         out['key'] = st.cache_key(a['id'])             # URL-safe id of the article
         out['star'] = False
@@ -661,8 +775,8 @@ class Newspaper:
         prepared = self._from_pdf(dict(a), eid, conf, got)
         profile = prof.Profile(conf, prof.load_state(self.root))
         pre = write.prefix(self.feedback.notes(), conf['language'], conf.get('recap', True))
-        job = {'id': a['id'], 'user': write.user_message(prepared, prepared['_source'], self._profile_text(profile),
-                                                         [], prepared['abstract_only'])}
+        prepared['_literature'] = self._literature(prepared, conf) if not prepared['abstract_only'] else ''
+        job = self._job(prepared, eid, conf, self._profile_text(profile), [])
         skipped: list[str] = []
         writers = self._writers(conf, client, skipped)
         errors: list[str] = []
@@ -683,7 +797,8 @@ class Newspaper:
             self.hooks.publish('newspaper.ready', edition=eid)
             return {'ok': True, 'rewritten': False, 'reason': why}
         checked, checks = verify.check(res['article'], prepared['_source'], prepared['_valid_refs'],
-                                       prepared.get('_refs') or [], [], prepared.get('_figures'))
+                                       prepared.get('_refs') or [], [], prepared.get('_figures'),
+                                       prepared.get('_literature', ''))
         self.store.cache(a['id'], article=checked, checks=checks, writer=res['writer'], schema=write.SCHEMA_VERSION,
                          basis='abstract' if prepared['abstract_only'] else 'fulltext', source_text=prepared['_source'],
                          figures=prepared.get('_figures') or [],
@@ -694,7 +809,8 @@ class Newspaper:
             fig['image_allowed'] = verify.image_allowed(prepared.get('license', ''), private=False)
         public = self._public_article(dict(prepared, text=checked))
         self.store.update_article(eid, a['id'], text=checked, checks=checks, writer=res['writer'], figure=fig,
-                                  figures=public.get('figures') or [], why_plain='', **changes)
+                                  figures=public.get('figures') or [], why_plain='',
+                                  reviewed=bool(res.get('reviewed')), **changes)
         self.hooks.publish('newspaper.ready', edition=eid)
         return {'ok': True, 'rewritten': True}
 
@@ -873,7 +989,8 @@ def render_markdown(a: dict) -> str:
     if not t:
         lines += ['', 'Based on the abstract only.', '', a.get('abstract', '')]
         return '\n'.join(lines)
-    for key, title in (('tldr', 'TL;DR'), ('question', 'The question'), ('approach', 'What they did')):
+    for key, title in (('tldr', 'TL;DR'), ('recap', 'The paper, explained'), ('question', 'The question'),
+                       ('approach', 'What they did')):
         if t.get(key):
             lines += ['', f'*{title}* — {t[key]["long"]}']
     if t.get('results'):

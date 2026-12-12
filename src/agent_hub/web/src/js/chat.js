@@ -78,6 +78,14 @@ export class ChatView {
     let chat, seen;
     try { [chat, seen] = await steadyChat(this.state, chatId); } catch { return; }
     if (this.chatId !== chatId) return;
+    if (this.chat && this.chat.id === chat.id && runEvents(this.state, chatId) !== seen) {
+      // events kept arriving while this copy was fetched: a message they delivered meanwhile is newer than the
+      // copy and stays (0.19: a reply could vanish from the page until the next reload)
+      const last = Math.max(0, ...(chat.messages || []).map((m) => m.ts || 0));
+      for (const m of this.chat.messages || []) {
+        if ((m.ts || 0) > last && !(chat.messages || []).some((x) => sameMessage(x, m))) (chat.messages ||= []).push(m);
+      }
+    }
     this.chat = chat;
     keepRun(this.state, chatId, chat.run, seen);
     this.renderAll();

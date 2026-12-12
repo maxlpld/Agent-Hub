@@ -63,6 +63,16 @@ class EngineHooks:
     def now(self):
         return dt.datetime.now()
 
+    def consensus(self, query):
+        """0.19: Consensus' answer for Purrview, when the user is signed in to it (Settings › Research sources)."""
+        try:
+            from ..research import consensus, tools
+            if not tools.consensus_enabled(dict(self.engine.ai_conf or {})) or not consensus.signed_in():
+                return ''
+            return consensus.search(str(query)[:300])
+        except Exception:
+            return ''
+
     def create_chat(self, title, summary, context):
         """A new chat in "Research & literature" (General when that project was removed): the stored presentation
         as the first message and the extracted text as a file waiting in the composer (no new download)."""

@@ -46,6 +46,7 @@ def is_pdf(data: bytes) -> bool:
 def open_access_urls(p: dict, client, conf: dict) -> list[tuple[str, str, str]]:
     """(url, kind, licence) candidates, best first."""
     out = []
+    published_first = bool(conf.get('published_only', True)) and p.get('kind') != 'preprint'
     arxiv = p.get('arxiv') or ''
     if not arxiv:
         try:
@@ -66,6 +67,10 @@ def open_access_urls(p: dict, client, conf: dict) -> list[tuple[str, str, str]]:
             out.append((u['pdf'], 'unpaywall', u.get('license', '')))
     if p.get('oa_url'):
         out.append((p['oa_url'], 'openalex', p.get('license', '')))
+    for url in p.get('oa_urls') or []:                    # 0.19: every open copy OpenAlex and Semantic Scholar know
+        out.append((url, 'open copy', p.get('license', '')))
+    if published_first:                                   # the journal's own version before the arXiv one
+        out.sort(key=lambda item: item[1] == 'arxiv')
     seen, unique = set(), []
     for item in out:
         if item[0] not in seen:
@@ -82,6 +87,54 @@ def fetch_open_access(p: dict, client, conf: dict) -> dict | None:
             continue
         if is_pdf(r.body):
             return {'pdf': r.body, 'via': 'open-access', 'source': kind, 'url': url, 'license': licence or ''}
+        link = pdf_link(r.body, getattr(r, 'url', '') or url)       # a page about the paper that names its PDF
+        if link and link != url:
+            try:
+                r2 = client.get(link, timeout=60)
+            except Exception:
+                continue
+            if is_pdf(r2.body):
+                return {'pdf': r2.body, 'via': 'open-access', 'source': kind, 'url': link, 'license': licence or ''}
+    return landing_pdf(p, client)
+
+
+PDF_META = re.compile(rb'<meta[^>]+name=["\']citation_pdf_url["\'][^>]+content=["\']([^"\']+)["\']', re.I)
+PDF_META_2 = re.compile(rb'<meta[^>]+content=["\']([^"\']+)["\'][^>]+name=["\']citation_pdf_url["\']', re.I)
+
+
+def pdf_link(body: bytes, base: str) -> str:
+    """The PDF a journal page announces for its article (``citation_pdf_url``, as open-access journals do)."""
+    if not body or is_pdf(body):
+        return ''
+    m = PDF_META.search(body[:200_000]) or PDF_META_2.search(body[:200_000])
+    if not m:
+        return ''
+    import html as _html
+    return urllib.parse.urljoin(base, _html.unescape(m.group(1).decode('utf8', 'replace')))
+
+
+def landing_pdf(p: dict, client) -> dict | None:
+    """0.19: the article's own page (through its DOI): an open-access journal names the PDF there. A paywalled
+    page gives no PDF (a login page is not one), so nothing is taken that is not open."""
+    target = (p.get('links') or {}).get('doi') or (p.get('links') or {}).get('landing')
+    if not target:
+        return None
+    try:
+        r = client.get(target, timeout=45, accept_errors=(401, 403, 404))
+    except Exception:
+        return None
+    if is_pdf(r.body):
+        return {'pdf': r.body, 'via': 'open-access', 'source': 'publisher', 'url': target, 'license': ''}
+    link = pdf_link(r.body, getattr(r, 'url', '') or target)
+    if not link:
+        return None
+    try:
+        r2 = client.get(link, timeout=60, accept_errors=(401, 403, 404))
+    except Exception:
+        return None
+    if is_pdf(r2.body):
+        return {'pdf': r2.body, 'via': 'open-access', 'source': 'publisher', 'url': link,
+                'license': p.get('license', '')}
     return None
 
 
@@ -366,6 +419,69 @@ def condense(info: dict, abstract: str, token_cap: int = 8000) -> str:
     if len(body) > room:
         body = body[:room].rsplit(' ', 1)[0] + ' …'
     return (body + ('\n' + cap_text if cap_text else '')).strip()
+
+
+SKIP_WHEN_LONG = ('methods', 'materials and methods', 'experimental', 'experimental section',
+                  'experimental methods', 'experimental details', 'supplementary information')
+
+
+def full_source(info: dict, abstract: str, token_cap: int = 24000) -> str:
+    """0.19: the whole paper as the writer reads it: every page in order with its page marker (``[p. 3]``) and
+    its section headings (``[p. 3, Results]``), up to the reference list, then every figure caption. Only a paper
+    longer than ``token_cap`` tokens loses text: first its acknowledgements, then its methods sections, and only
+    then the end of the longest pages — never the results, the discussion or the conclusion."""
+    pages = info.get('pages') or []
+    marks = sorted(info.get('sections') or [], key=lambda s: (s['page'], s['line']))
+    stop = next(((s['page'], s['line']) for s in marks if s['title'] in ('references', 'bibliography')), None)
+    blocks: list[dict] = []                               # {'section', 'page', 'text'}
+    section = ''
+    for pi, text in enumerate(pages, start=1):
+        lines = text.splitlines()
+        here = [m for m in marks if m['page'] == pi]
+        cuts = [0] + [m['line'] for m in here] + [len(lines)]
+        names = [section] + [m['title'] for m in here]
+        for k in range(len(cuts) - 1):
+            if stop and (pi, cuts[k]) >= stop:
+                break
+            end = cuts[k + 1]
+            if stop and pi == stop[0]:
+                end = min(end, stop[1])
+            start = cuts[k] + (1 if k else 0)
+            body = ' '.join(' '.join(lines[start:end]).split())
+            if body:
+                blocks.append({'section': names[k], 'page': pi, 'text': body})
+        if here:
+            section = here[-1]['title']
+        if stop and pi >= stop[0]:
+            break
+    captions = '\n'.join(f"[p. {f['page']}, Figure {f['index']}] {f['caption']}" for f in info.get('figures') or [])
+    budget = token_cap * 4 - len(captions) - len(abstract or '') - 40
+
+    def size():
+        return sum(len(b['text']) + 24 for b in blocks)
+    if size() > budget:
+        blocks = [b for b in blocks if not b['section'].startswith('acknowledg')]
+    if size() > budget:
+        blocks = [b for b in blocks if b['section'] not in SKIP_WHEN_LONG]
+    while size() > budget and blocks:
+        longest = max(blocks, key=lambda b: len(b['text']))
+        cut = max(400, len(longest['text']) - (size() - budget) - 2)
+        if cut >= len(longest['text']):
+            break
+        longest['text'] = longest['text'][:cut].rsplit(' ', 1)[0] + ' …'
+    out = [f'[Abstract] {abstract.strip()}'] if abstract and abstract.strip() else []
+    for b in blocks:
+        label = f"p. {b['page']}" + (f", {b['section'].title()}" if b['section'] else '')
+        out.append(f'[{label}] {b["text"]}')
+    return ('\n'.join(out) + ('\n' + captions if captions else '')).strip()
+
+
+def readable(info: dict) -> bool:
+    """Did the extraction give a paper's worth of text (a scanned PDF or a one-page notice does not)?"""
+    if sum(len(t.split()) for t in info.get('pages') or []) >= 600:
+        return True
+    # a short letter is still a paper when it has its results, discussion or conclusion (a preview page has not)
+    return any(s['title'] in KEEP_SECTIONS for s in info.get('sections') or [])
 
 
 def valid_refs(info: dict) -> set[str]:

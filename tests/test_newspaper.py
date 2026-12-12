@@ -100,7 +100,7 @@ def test_preprint_and_journal_version_are_one_item_with_both_links():
 
 def test_collect_uses_every_source_and_skips_a_broken_one(root):
     from agent_hub.newspaper import net, profile, sources
-    conf = write_settings(root, rss_feeds=['https://example.org/feed.rss'])
+    conf = write_settings(root, rss_feeds=['https://example.org/feed.rss'], published_only=False)
     fake = FakeNet()
 
     def flaky(method, url, headers, data, timeout):
@@ -318,14 +318,20 @@ def test_usage_guard_blocks_a_busy_or_unknown_subscription():
     from agent_hub.newspaper import write
     now = 1_800_000_000.0
     conf = {'guard_percent': 50, 'guard_hours': 4, 'writing_backend': 'claude-code', 'fallback': 'chain'}
-    busy = {'windows': {'five_hour': {'used': 0.7, 'resets_at': now + 3600}}}
+    busy = {'windows': {'five_hour': {'used': 0.7, 'resets_at': now + 5 * 3600}}}
     soon = {'windows': {'five_hour': {'used': 0.2, 'resets_at': now + 3600}}}
     far = {'windows': {'weekly': {'used': 0.2, 'resets_at': now + 5 * 86400}}}
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: busy, conf, now)[0] is False
     # 0.16: unknown usage lets the agent write by default; "Unknown usage is fine" off blocks it as before
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: None, conf, now) == (True, '')
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: None, dict(conf, guard_allow_unknown=False), now)[0] is False
-    assert write.usage_guard(CLAUDE_BACKEND, lambda g: far, conf, now)[0] is False
+    # 0.19: a window far from its reset but hardly used (the weekly one) no longer keeps the agent from writing;
+    # one above the guard still does, unless it resets soon (what is left would be lost)
+    assert write.usage_guard(CLAUDE_BACKEND, lambda g: far, conf, now) == (True, '')
+    full_week = {'windows': {'weekly': {'used': 0.8, 'resets_at': now + 5 * 86400}}}
+    assert write.usage_guard(CLAUDE_BACKEND, lambda g: full_week, conf, now)[0] is False
+    ending = {'windows': {'five_hour': {'used': 0.7, 'resets_at': now + 1800}}}
+    assert write.usage_guard(CLAUDE_BACKEND, lambda g: ending, conf, now) == (True, '')
     assert write.usage_guard(CLAUDE_BACKEND, lambda g: soon, conf, now) == (True, '')
     order, notes = write.chain(conf, [CLAUDE_BACKEND, API_BACKEND, LOCAL_BACKEND], lambda g: busy, now)
     assert [b['key'] for b in order] == ['api:c1', 'ollama:small'] and 'skipped' in notes[0]

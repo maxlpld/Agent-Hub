@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout
                                QLineEdit, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
 CHOICES = {
+    'journal_quality': [('established', 'Established journals, and the ones I list'), ('any', 'Any journal')],
     'fallback': [('chain', 'Another API key, then a local model, then the agents, then abstracts only'), ('abstract', 'Abstracts only')],
     'library_signin': [('session', 'Session: sign in once in a window'), ('password', 'Username and password')],
     'paper': [('A4', 'A4'), ('Letter', 'Letter')],
@@ -20,7 +21,7 @@ RANGES = {'papers': (1, 6), 'reading_minutes': (3, 120), 'exploration_max': (0, 
           'focus_half_life_days': (1, 365), 'shortlist_size': (1, 60), 'candidates_max': (20, 2000),
           'daily_token_budget': (0, 10_000_000), 'guard_percent': (0, 100), 'guard_hours': (0, 168),
           'token_cap': (1000, 64000), 'notes_every_days': (1, 60), 'notes_after_comments': (1, 200),
-          'library_daily_max': (0, 10), 'copies': (1, 10), 'max_pages': (1, 20)}
+          'library_daily_max': (0, 10), 'copies': (1, 10), 'max_pages': (1, 20), 'journal_min_h_index': (0, 2000)}
 DAYS = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')
 
 
