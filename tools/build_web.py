@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / 'src' / 'agent_hub'
 SRC = PKG / 'web' / 'src'
 DIST = PKG / 'web' / 'dist'
-ALLOWED_URLS = ('https://github.com/maxlpld/Mona', 'https://github.com/maxlpld/Agent-Hub', 'http://www.w3.org/2000/svg', 'https://tailscale.com',
+ALLOWED_URLS = ('https://github.com/maxlpld/Mona', 'http://www.w3.org/2000/svg', 'https://tailscale.com',
                 'http://127.0.0.1', 'https://login.tailscale.com', 'https://')
 EMOJI = re.compile('[\U0001F300-\U0001FAFF☀-➿⭐⬆⬇⤴⤵▶◀✔✖]')
 

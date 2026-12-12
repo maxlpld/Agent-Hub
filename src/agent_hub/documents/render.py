@@ -83,7 +83,13 @@ def _to_svg(pdf: Path, out: Path) -> bool:
             continue
         if out.is_file() and out.stat().st_size > 0:
             return True
-    return False
+    try:                                                   # 0.20: no converter program: PyMuPDF draws the page
+        import fitz
+        doc = fitz.open(str(pdf))
+        out.write_text(doc[0].get_svg_image(text_as_path=True), encoding='utf8')
+        return out.is_file() and out.stat().st_size > 0
+    except Exception:
+        return False
 
 
 def formula(source: str, color: str = '#000000', width_pt: float = 400.0, align: str = 'center',
@@ -101,7 +107,8 @@ def formula(source: str, color: str = '#000000', width_pt: float = 400.0, align:
             except (OSError, ValueError):
                 pass
         engine = tex.which('pdflatex') or tex.which('lualatex') or tex.which('xelatex')
-        if engine is None:
+        own = None if engine else tex.which('tectonic')    # 0.20: Mona's own engine draws formulas too
+        if engine is None and own is None:
             return {'key': key, 'error': 'No LaTeX installation on the computer where Mona runs', 'no_tex': True}
         with tempfile.TemporaryDirectory(dir=str(_cache_dir())) as tmp:
             folder = Path(tmp)
@@ -109,8 +116,10 @@ def formula(source: str, color: str = '#000000', width_pt: float = 400.0, align:
             import os
             env = dict(os.environ, PATH=tex.search_path())
             try:
-                subprocess.run([engine, '-interaction=nonstopmode', '-halt-on-error', 'f.tex'], cwd=str(folder),
-                               capture_output=True, timeout=TIMEOUT, env=env)
+                command = [own, '--keep-logs', 'f.tex'] if own else \
+                    [engine, '-interaction=nonstopmode', '-halt-on-error', 'f.tex']
+                subprocess.run(command, cwd=str(folder), capture_output=True, timeout=TIMEOUT * (4 if own else 1),
+                               env=env)
             except (OSError, subprocess.SubprocessError) as exc:
                 return {'key': key, 'error': f'LaTeX could not be started ({exc})'}
             pdf = folder / 'f.pdf'

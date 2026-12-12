@@ -78,7 +78,8 @@ export class CodeView {
         h('p', { class: 'muted small-text' }, 'Then reload this page.')));
       return;
     }
-    const wanted = this.folder || load(LAST);
+    const wanted = this.forceHome ? '' : (this.folder || load(LAST));
+    this.forceHome = false;
     if (wanted && (overview.folders.some((f) => f.path === wanted) || overview.projects.some((p) => p.path === wanted) ||
         (overview.host_folders || []).some((f) => f.path === wanted))) {
       await this.openFolder(wanted, true);
@@ -89,9 +90,18 @@ export class CodeView {
     put(this.mainEl, h('div', { class: 'empty' }, icon('code'), h('h2', {}, 'Code'), h('p', {}, text)));
   }
 
+  // 0.20: back to the list of folders and projects, from anywhere in the Code page
+  async goHome() {
+    this.forceHome = false;
+    if (this.folder) { try { await this.save(); } catch {} }
+    try { this.overview = await api.get('/api/v1/code'); } catch {}
+    this.welcome();
+  }
+
   // ------------------------------------------------------------ no folder yet
   welcome() {
     this.folder = '';
+    store(LAST, '');                                     // coming back to Code shows this list, not the last folder
     this.titleEl.textContent = 'Code';
     put(this.subEl, h('span', { class: 'muted' }, 'Open a folder to edit, run and improve its code with Mona.'));
     put(this.actionsEl);
@@ -110,11 +120,16 @@ export class CodeView {
           pathInput, button('Open', { onclick: openTyped })),
         // 0.16: the folders of the application Mona runs in; 0.18: of every linked application (SPM Studio, also
         // from another computer through the server) and Mona's documents, by application and category
+        this.latexBox = h('div', { class: 'code-latex' }),
         ...hostFolderGroups(ov, (f) => this.openFolder(f.path)),
         ov.folders.length ? h('h3', {}, 'Recent') : null,
         ...ov.folders.map((f) => row(f)),
         ov.projects.length ? h('h3', {}, 'Mona projects') : null,
         ...ov.projects.map((p) => row({ path: p.path, name: p.name }, p.path)))));
+    // 0.20: LaTeX projects are part of Code: new, import, open — each opens with its live PDF
+    const box = this.latexBox;
+    const latex = this.hooks.latex && this.hooks.latex();
+    if (latex) latex.codeCard().then((nodes) => { if (box.isConnected) put(box, ...nodes); }).catch(() => {});
   }
 
   async browse(start = '') {
@@ -279,6 +294,7 @@ export class CodeView {
     const runBtn = button(running ? 'Running…' : 'Run', { kind: 'primary', icon: 'run', onclick: () => this.run() });
     runBtn.title = 'Run the open file (F5)' + (this.info && this.info.run_command ? ` · run command: ${this.info.run_command}` : '');
     put(this.actionsEl,
+      button('All folders', { icon: 'arrow-left', kind: 'ghost code-home', title: 'Back to the folders and projects of the Code page', onclick: () => this.goHome() }),
       h('span', { class: 'split-btn' }, runBtn,
         button('Run options', { icon: 'chevron-down', iconOnly: true, kind: 'primary', onclick: (e) => this.runMenu(e.currentTarget) })),
       running ? button('Stop', { icon: 'stop', kind: 'danger', onclick: () => this.stop(this.runJob) }) : null,
@@ -293,7 +309,7 @@ export class CodeView {
   moreMenu(anchor) {
     menu(anchor, [
       { label: 'Open another folder…', icon: 'folder-open', onclick: () => this.browse() },
-      { label: 'Recent folders and projects', icon: 'history', onclick: () => this.welcome() },
+      { label: 'All folders and projects', icon: 'history', onclick: () => this.goHome() },
       '-',
       { label: 'Go to file… (Ctrl+P)', icon: 'search', onclick: () => this.quickOpen() },
       { label: 'Search in the folder (Ctrl+Shift+F)', icon: 'search', onclick: () => { this.sideTab = 'search'; this.renderTree(); } },
@@ -1261,6 +1277,7 @@ function hostFolderGroups(ov, open) {
   const groups = new Map();
   for (const f of ov.host_folders || []) {
     const app = f.app || ov.host || 'This application';
+    if (app === 'Mona' && f.name === 'LaTeX projects') continue;      // 0.20: listed above, with their own editor
     if (!groups.has(app)) groups.set(app, new Map());
     const cats = groups.get(app);
     const cat = f.category || '';

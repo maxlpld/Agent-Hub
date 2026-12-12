@@ -132,7 +132,7 @@
           "fill_color": "#E9ECEF",
           "radius": 8,
           "placeholder": true,
-          "html": "<p align=\"center\" style=\"margin:0; font-family:'Inter'; font-size:14pt; font-weight:400; color:#5E6672;\">Send a scan from SPM Studio (Export › Add to presentation)</p>"
+          "html": "<p align=\"center\" style=\"margin:0; font-family:'Inter'; font-size:14pt; font-weight:400; color:#5E6672;\">Add a picture: Insert › Image, or drop a file here</p>"
         },
         {
           "type": "text",

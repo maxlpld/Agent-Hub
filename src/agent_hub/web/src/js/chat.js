@@ -272,6 +272,14 @@ export class ChatView {
     } else if (run.info && run.state === 'error') {
       this.liveEl.append(h('div', { class: 'msg note' }, h('div', { class: 'body' }, run.info)));
     }
+    // 0.20: what was sent while Mona works joins the task when the current step ends (or now, on request)
+    for (const a of run.added || []) {
+      const act = (body) => api.post(`/api/v1/chats/${this.chatId}/added`, body).catch((e) => toast(e.message, 'error'));
+      this.liveEl.append(h('div', { class: 'msg user added' }, h('div', { class: 'body' }, a.text),
+        h('div', { class: 'added-row small-text' }, h('span', { class: 'muted' }, 'Added to the task: Mona takes it into account when the current step ends.'),
+          button('Send now', { kind: 'ghost small', title: 'Interrupt the current step and give this to Mona at once', onclick: () => act({ now: true }) }),
+          button('Remove', { kind: 'ghost small', onclick: () => act({ drop: a.id }) }))));
+    }
     this.renderCards();
   }
 
@@ -499,7 +507,7 @@ export class ChatView {
     switch (e.type) {
       case 'run.delta': this.renderLive(); break;
       case 'run.state': this.renderHeader(); this.renderLive(); this.syncComposer(); break;
-      case 'run.info': case 'run.model': case 'run.activity': this.renderLive(); this.renderHeader(); break;
+      case 'run.info': case 'run.model': case 'run.activity': case 'run.added': this.renderLive(); this.renderHeader(); break;
       case 'chat.message':
         if (!(this.chat.messages || []).some((m) => sameMessage(m, e.message))) {
           (this.chat.messages ||= []).push(e.message);
@@ -594,14 +602,20 @@ export class ChatView {
 
   syncComposer() {
     this.modelSel.set(this.state.backends, (this.chat && this.chat.backend) || 'auto');
-    const busy = ['running', 'approval', 'queued'].includes(this.run.state);
+    const working = ['running', 'approval', 'queued'].includes(this.run.state);
+    const busy = working && !this.input.value.trim() && !this.attachments.length;    // 0.20: with text, it sends
     put(this.sendBtn, icon(busy ? 'stop' : 'send'));
-    this.sendBtn.title = busy ? 'Stop (Esc)' : 'Send (Enter)';
+    this.sendBtn.title = busy ? 'Stop (Esc)' : working ? 'Add to the running task (Enter)' : 'Send (Enter)';
     this.sendBtn.setAttribute('aria-label', busy ? 'Stop' : 'Send');
-    this.input.placeholder = this.chat && this.chat.mode === 'brainstorm' ? 'Brainstorm — nothing is executed' : 'Message Mona';
+    this.input.placeholder = this.chat && this.chat.mode === 'brainstorm' ? 'Brainstorm — nothing is executed'
+      : working ? 'Add something to the running task' : 'Message Mona';
   }
 
-  autosize() { this.input.style.height = 'auto'; this.input.style.height = Math.min(this.input.scrollHeight, innerHeight * 0.4) + 'px'; }
+  autosize() {
+    this.input.style.height = 'auto'; this.input.style.height = Math.min(this.input.scrollHeight, innerHeight * 0.4) + 'px';
+    const empty = !this.input.value.trim();
+    if (empty !== this._wasEmpty) { this._wasEmpty = empty; this.syncComposer(); }
+  }
 
   composerKeys(e) {
     const pop = this.mention && document.body.contains(this.mention) ? this.mention : null;
@@ -617,8 +631,9 @@ export class ChatView {
 
   sendOrStop(fromKey = false) {
     const busy = ['running', 'approval', 'queued'].includes(this.run.state);
-    if (busy && !fromKey) return this.stop();
-    if (!busy) this.send();
+    const empty = !this.input.value.trim() && !this.attachments.length;
+    if (busy && empty) { if (!fromKey) this.stop(); return; }
+    this.send();                                         // while Mona works: joins the running task
   }
 
   async send() {

@@ -65,6 +65,9 @@ class DocsRoutes:
         r('POST', b + '/latex/install', lambda q: d().latex_install(list(q.get('packages') or []),
                                                                    bool(q.get('update'))))
         r('GET', b + '/latex/install/{id}', lambda q: d().installs[q.params['id']])
+        r('POST', b + '/latex/engine', lambda q: d().engine_install())
+        r('GET', b + '/latex/packages', lambda q: d().package_search(self._dq(q, 'search')))
+        r('POST', b + '/latex/package', lambda q: d().package_install(str(q.get('name', ''))))
         # ---- Overleaf
         r('GET', b + '/overleaf', lambda q: d().overleaf_info())
         r('PUT', b + '/overleaf/token', lambda q: d().overleaf_token(str(q.get('token', ''))))

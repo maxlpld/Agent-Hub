@@ -1,4 +1,4 @@
-# Presentation templates — how to build one for SPM Studio
+# Presentation templates — how to build one
 
 **Read this before creating or changing anything in this folder** (person or AI assistant).
 
@@ -81,7 +81,7 @@ automatically; do not write them.
 * Keep at least 48 pt of margin on every side, titles ≤ 8 words, ≤ 6 bullets per slide.
 * `text_color` must be readable on `background_color` (contrast ≥ 4.5 : 1).
 * Use fonts installed on every computer that will show the talk (Inter is bundled with
-  SPM Studio).
+  Mona).
 
 ## Check
 

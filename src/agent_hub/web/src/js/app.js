@@ -247,8 +247,10 @@ function layout() {
   views.todo = new TodoView(state, { menuButton });
   views.notes = new NotesView(state, { menuButton, newChat: (text) => newChat('', '', { text, send: false }) });
   views.mail = new MailView(state, { menuButton });
-  views.code = new CodeView(state, { menuButton });                // 0.13
-  views.latex = new LatexView(state, { menuButton });              // 0.18: moved from SPM Studio
+  // 0.20: LaTeX is part of the Code page: its projects are listed there and open in the LaTeX editor
+  const codeHome = () => { views.code.forceHome = true; if (location.hash === '#/code') views.code.goHome(); else location.hash = '#/code'; };
+  views.code = new CodeView(state, { menuButton, latex: () => views.latex });                // 0.13
+  views.latex = new LatexView(state, { menuButton, codeHome });    // 0.18: moved from SPM Studio
   views.slides = new SlidesView(state, { menuButton });
   refreshApps();
   views.project = new ProjectView(state, { menuButton, newChat });
@@ -285,15 +287,19 @@ function renderNav() {
   const paper = h('button', { class: 'nav-item' + (state.view === 'paper' ? ' active' : ''), type: 'button', 'data-view': 'paper',
     title: 'Purrview (Ctrl+5)' + (counts.paper ? ' — a new edition' : ''), onclick: () => { location.hash = '#/paper'; } },
   navIcon('newspaper'), h('span', {}, 'Purrview'), counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' }) : null);
-  const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (state.view === view ? ' active' : ''),
-    type: 'button', title: `${label} (${key})`, onclick: () => { location.hash = '#/' + view; } },
+  const here = (view) => state.view === view || (view === 'code' && state.view === 'latex');
+  const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (here(view) ? ' active' : ''),
+    type: 'button', 'data-view': view, title: `${label} (${key})`, onclick: () => {
+      // Code, pressed again while in it (or in its LaTeX editor): back to its list of folders and projects
+      if (view === 'code' && here('code') && views.code) { views.code.forceHome = true; if (location.hash === '#/code') views.code.goHome(); else location.hash = '#/code'; }
+      else location.hash = '#/' + view;
+    } },
     navIcon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
   put(els.nav,
     item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
     item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('notes', 'Notes', 'notes', 'Ctrl+6'),
     item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
-    paper, item('code', 'Code', 'code', 'Ctrl+7'),
-    item('latex', 'LaTeX', 'tex', 'Ctrl+8'), item('slides', 'Presentations', 'slides', 'Ctrl+9'));   // 0.18; 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
+    paper, item('code', 'Code', 'code', 'Ctrl+7'), item('slides', 'Presentations', 'slides', 'Ctrl+8'));   // 0.18; 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
 }
 
 export function renderChatList() {
@@ -501,6 +507,7 @@ function onEvent(e) {
       if (bridge()) call('assistantState', e.state);
     } else if (e.type === 'run.delta') run.partial = e.reset ? (e.text || '') : (run.partial || '') + e.text;
     else if (e.type === 'run.info') run.info = plain(e.text);
+    else if (e.type === 'run.added') run.added = e.added || [];
     else if (e.type === 'run.model') run.model = plain(e.label);
     else if (e.type === 'run.activity') (run.activity ||= []).push(plain(e.text));
   }
@@ -574,7 +581,7 @@ function globalKeys(e) {
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
   else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); els.search.focus(); }
-  else if (mod && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes', 'code', 'latex', 'slides'][+e.key - 1]; }
+  else if (mod && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes', 'code', 'slides', 'slides'][+e.key - 1]; }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }

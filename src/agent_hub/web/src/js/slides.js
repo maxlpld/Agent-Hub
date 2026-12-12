@@ -1,7 +1,7 @@
 // 0.18: the Presentations page, SPM Studio's presentation editor moved into Mona with the same options, so it works
 // on every device and Mona can write slides. Slides on the left, the slide in the middle (text boxes, LaTeX boxes
 // rendered automatically, pictures, animated GIFs, videos, shapes), properties on the right (Format, Slide, Design),
-// speaker notes below; a full-screen slide show; exports to PDF, PowerPoint, PNG images and .zip.
+// speaker notes below; a full-screen slide show; exports to PDF, .pptx, PNG images and .zip.
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put } from './ui.js';
 import { ChatView } from './chat.js';
@@ -266,7 +266,7 @@ export function fittedSlide(deck, index, deckPath, width, opts = {}) {
   return h('div', { class: 'slide-fit', style: { width: width + 'px', height: deck.height * scale + 'px' } }, page);
 }
 
-// ================================================================== drawing a slide (canvas: PNG, PDF, PowerPoint)
+// ================================================================== drawing a slide (canvas: PNG, PDF, .pptx)
 // The page is laid out by the browser (off screen, unrotated) and copied onto a canvas: the same line breaks,
 // fonts and positions as on screen.
 async function waitImages(root) {
@@ -493,19 +493,34 @@ export class SlidesView {
     put(this.mainEl, h('div', { class: 'code-welcome' }, h('div', { class: 'welcome-card' },
       h('h2', {}, 'New presentation'),
       h('div', { class: 'row' }, name, template, size, button('Create', { kind: 'primary', icon: 'plus', onclick: create })),
-      h('div', { class: 'row' }, button('Import a PowerPoint file (.pptx)…', { icon: 'import', onclick: () => this.importFile('pptx') }),
-        button('Import a .zip…', { icon: 'import', onclick: () => this.importFile('zip') })),
-      !ov.tex ? h('p', { class: 'muted small-text' }, 'No LaTeX on the computer where Mona runs: LaTeX boxes are drawn by Mona\'s own formula rendering (formulas only).') : null,
+      h('div', { class: 'row' }, button('Import…', { icon: 'import', title: 'A presentation file (.pptx) or an exported presentation (.zip)', onclick: () => this.importFile() })),
+      !ov.tex ? h('p', { class: 'muted small-text' }, 'LaTeX is not installed on the computer where Mona runs: LaTeX boxes show formulas only. ',
+        button('Install LaTeX', { kind: 'small', icon: 'download', onclick: () => this.installTex() })) : null,
       (ov.decks || []).length ? h('h3', {}, 'Presentations') : null, ...(ov.decks || []).map(row),
       others.length ? h('h3', {}, 'Other folders') : null, ...others.map(row),
       h('p', { class: 'muted small-text' }, 'Presentations are in ', h('code', {}, ov.root || ''), '. Mona can write slides: open one and ask in the Mona panel.'))));
   }
 
-  async importFile(kind) {
-    const [file] = await pickFiles(kind === 'pptx' ? '.pptx' : '.zip');
+  // 0.20: one Import: the page works out what the file is
+  async importFile() {
+    const [file] = await pickFiles('.pptx,.zip,.spmdeck');
     if (!file) return;
+    const kind = /\.pptx$/i.test(file.name) ? 'pptx' : 'zip';
     try { const r = await api.request('POST', `${B}/import${qs({ name: file.name, kind })}`, file); await this.openDeck(r.path); }
     catch (e) { toast(e.message, 'error'); }
+  }
+
+  async installTex() {
+    const t = toast('Installing LaTeX for Mona…');
+    try {
+      let job = await api.post('/api/v1/docs/latex/engine', {});
+      while (job.running) { await new Promise((r) => setTimeout(r, 1200)); job = await api.get(`/api/v1/docs/latex/install/${job.id}`); }
+      if (!job.ok) throw new Error(job.message);
+      toast('LaTeX is installed');
+      this.overview = await api.get(B);
+      if (!this.path) this.welcome();
+    } catch (e) { toast(e.message, 'error'); }
+    if (t && t.remove) t.remove();
   }
 
   // ------------------------------------------------------------------ a presentation is open
@@ -575,6 +590,7 @@ export class SlidesView {
     store(SIZES, this.sizes);
     this.applySizes();
     this.renderTop();
+    if (key === 'chatOpen' && this.sizes.chatOpen) this.startChat();
     requestAnimationFrame(() => this.renderStage());
   }
 
@@ -590,6 +606,7 @@ export class SlidesView {
     this.titleEl.textContent = this.title() + (this.dirty ? ' •' : '');
     put(this.subEl, h('span', { class: 'muted small-text' }, `Slide ${this.index + 1} of ${this.slides().length} · ${this.deck.size}`));
     put(this.actionsEl,
+      button('All', { icon: 'arrow-left', kind: 'ghost', title: 'Back to all presentations', onclick: async () => { await this.save(); store(LAST, ''); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } }),
       button('File', { icon: 'menu', kind: 'ghost', title: 'New, open, import, save as, templates, export', onclick: (e) => this.fileMenu(e.currentTarget) }),
       button('Slides', { icon: 'sidebar', iconOnly: true, kind: this.sizes.thumbsOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('thumbsOpen') }),
       ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Add a figure from ${app.name}`, onclick: (e) => menu(e.currentTarget, [
@@ -610,7 +627,7 @@ export class SlidesView {
     menu(anchor, [
       { label: 'New presentation…', icon: 'plus', onclick: () => this.newDeckDialog() },
       { label: 'Open…', icon: 'folder-open', onclick: async () => { await this.save(); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } },
-      { label: 'Import a PowerPoint file (.pptx)…', icon: 'import', onclick: () => this.importFile('pptx') },
+      { label: 'Import…', icon: 'import', onclick: () => this.importFile() },
       '-',
       { label: 'Save', hint: 'Ctrl+S', icon: 'save', onclick: () => this.save(true) },
       { label: 'Save as… (copy)', onclick: () => this.saveAs() },
@@ -619,7 +636,7 @@ export class SlidesView {
       '-',
       { label: 'Export as PDF…', icon: 'file-pdf', onclick: () => this.exportPdf() },
       { label: 'Print / save as PDF (vector)…', onclick: () => this.printDeck() },
-      { label: 'Export as PowerPoint (.pptx)…', icon: 'file-slides', onclick: () => this.exportPptx() },
+      { label: 'Export as .pptx…', icon: 'file-slides', onclick: () => this.exportPptx() },
       { label: 'Export slides as PNG images…', icon: 'image', onclick: () => this.exportPng() },
       { label: 'Export as .zip (to share)…', icon: 'archive', onclick: () => this.exportZip() },
       '-',
@@ -1635,8 +1652,8 @@ export class SlidesView {
 
   async exportPptx() {
     await this.save();
-    if (this.overview && this.overview.pptx === false) { toast('PowerPoint export needs the python-pptx package on the computer where Mona runs.', 'error'); return; }
-    const t = toast('Exporting the PowerPoint file…');
+    if (this.overview && this.overview.pptx === false) { toast('The .pptx export needs the python-pptx package on the computer where Mona runs.', 'error'); return; }
+    const t = toast('Exporting the .pptx file…');
     try {
       const rasters = {};
       for (const s of this.slides()) {
@@ -1687,6 +1704,7 @@ export class SlidesView {
   // ------------------------------------------------------------------ Mona
   async startChat() {
     if (!this.chatHost) return;
+    if (!this.sizes.chatOpen && !this.chatId) return;      // 0.20: its chat is made when Mona's pane is first opened
     try { if (!this.chatId) this.chatId = (await api.post('/api/v1/docs/chat', { kind: 'slides', path: this.path })).id; }
     catch (e) { put(this.chatHost, h('p', { class: 'muted pad' }, e.message)); return; }
     if (!this.chatView) {

@@ -55,6 +55,10 @@ def configure(data_root) -> None:
     """The engine's data folder (called by the engine before anything else here)."""
     global _root
     _root = Path(data_root)
+    from . import tex
+    tools = str(_root / 'tools')                           # 0.20: Mona's own LaTeX engine, when it installed one
+    if tools not in tex.EXTRA_DIRS:
+        tex.EXTRA_DIRS.insert(0, tools)
 
 
 def data_root() -> Path:

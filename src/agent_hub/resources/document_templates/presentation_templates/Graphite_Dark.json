@@ -1,7 +1,7 @@
 {
   "format": "spm-slides-template-v1",
   "name": "Graphite dark",
-  "description": "Dark slides matching SPM Studio's Graphite theme; scans stand out.",
+  "description": "Dark slides; images stand out.",
   "size": "16:9",
   "theme": {
     "background_color": "#121417",

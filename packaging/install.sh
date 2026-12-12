@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Agent Hub server installer (Linux with systemd). One command does everything; read it before running it.
 #
-#   curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+#   curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
 #
 #   sudo bash install.sh                 # install version @VERSION@ as a system service
 #   sudo bash install.sh --docker        # the same in Docker (folder /srv/agent-hub; --dir another folder)
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 VERSION="@VERSION@"
-REPO="maxlpld/Agent-Hub"
+REPO="maxlpld/Mona"
 PORT=8765
 WHEEL=""
 UPDATE=0

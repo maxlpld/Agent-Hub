@@ -30,7 +30,7 @@ services:
         # The doubled dollar signs hand the variable to Docker's build (a single one would be filled in by Compose
         # from the host's shell); pip needs the wheel's real file name.
         RUN curl -fsSL -o /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
-              "https://github.com/maxlpld/Agent-Hub/releases/download/v$${AGENT_HUB_VERSION}/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl" \
+              "https://github.com/maxlpld/Mona/releases/download/v$${AGENT_HUB_VERSION}/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl" \
             && /opt/agent-hub/bin/pip install --no-deps /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl \
             && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" \
             && /opt/agent-hub/bin/pip install "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" "python-pptx>=0.6.21" \

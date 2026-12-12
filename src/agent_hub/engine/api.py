@@ -75,6 +75,7 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         r('PATCH', '/api/v1/chats/{id}', self.update_chat)
         r('DELETE', '/api/v1/chats/{id}', self.delete_chat)
         r('POST', '/api/v1/chats/{id}/send', self.send)
+        r('POST', '/api/v1/chats/{id}/added', self.added)
         r('POST', '/api/v1/chats/{id}/stop', lambda q: self.run_action(q, 'stop'))
         r('POST', '/api/v1/chats/{id}/regenerate', lambda q: self.run_action(q, 'regenerate'))
         r('POST', '/api/v1/chats/{id}/resume', lambda q: self.run_action(q, 'resume'))
@@ -411,8 +412,28 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
             run = self.engine.run_for(cid)
             if run.state == 'interrupted':
                 run.set_state('idle')
+            if run.busy or run.state == 'queued':             # 0.20: joins the running task, nothing is cancelled
+                run.add(text, backend, meta)
+                if q.get('now'):
+                    run.deliver_now()
+                return run.snapshot()
             if not run.send(text, backend, meta=meta):
                 raise RuntimeError('this chat is busy: wait for the reply or stop it')
+            return run.snapshot()
+        return self.call(go)
+
+    def added(self, q):
+        """0.20: the messages waiting for the running task: ``{now: true}`` interrupts the step and gives them to
+        the agent at once; ``{drop: id}`` (or ``{drop: '*'}``) takes one (or all) back."""
+        cid = q.params['id']
+
+        def go():
+            self.chat_or_404(cid)
+            run = self.engine.run_for(cid)
+            if q.get('drop'):
+                run.drop_added('' if q.get('drop') == '*' else str(q.get('drop')))
+            if q.get('now'):
+                run.deliver_now()
             return run.snapshot()
         return self.call(go)
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.20.0 — LaTeX inside Code, LaTeX that installs itself, messages that join a running task
+
+- **A message sent while Mona works joins the task.** It used to be refused. Now it waits beside the reply
+  ("Added to the task") and goes to the agent as soon as the current step ends, with the instruction to adapt what
+  it did, not to start over; *Send now* interrupts the step and gives it at once; *Remove* takes it back; Stop
+  drops it. Chats still run side by side, each on its own.
+- **LaTeX is part of the Code page.** The separate LaTeX entry is gone from the sidebar: the Code page lists your
+  LaTeX projects (new, import, open) and a project opens in the LaTeX editor with its **PDF compiled live** beside
+  the source. Presentations keeps its own page (Ctrl+8).
+- **No more dead ends.** Code and the LaTeX editor have a back arrow to the list of folders and projects, pressing
+  **Code** in the sidebar again goes there too, and coming back to Code shows that list instead of reopening the
+  last folder. Presentations has the same back arrow.
+- **LaTeX without an administrator.** Where the computer Mona runs on has no LaTeX (a server, a container), the
+  page offers **Install LaTeX**: Mona downloads its own engine into its data folder (about 15 MB) and uses it for
+  documents and for the formulas of slides; it fetches packages when a document needs them. More places are
+  searched for an existing installation.
+- **Packages by name.** *Packages* in the LaTeX editor: type a name or what the package does, tick it, and it is
+  added to the preamble and installed where LaTeX looks for it.
+- **One Import.** LaTeX: an archive of a project or its files, Mona works out which. Presentations: one *Import…*
+  for every file it can read. The separate import buttons are gone.
+- **No other product named** on the document pages and in the templates (the sync menu, exports, messages).
+- The chat of a LaTeX project or a presentation is created when you first open Mona's pane, not when the project
+  opens; the editing ribbon stays on one line.
+
 ## 0.19.0 — Purrview reads the papers; smarter Auto; settings you can take in
 
 - **Purrview reads whole papers and explains them.** Until now the writer got a selection of the paper (for many

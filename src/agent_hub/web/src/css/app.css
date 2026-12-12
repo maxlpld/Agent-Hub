@@ -1359,3 +1359,21 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .setup-check b { font-weight: 600; }
 .setup-check a { margin-left: 6px; }
 .fold-row { justify-content: flex-end; margin: -6px 0 6px; }
+
+/* 0.20: a message added to the running task */
+.msg.user.added .body { opacity: .75; border-style: dashed; }
+.msg.user.added .added-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 2px; }
+
+/* 0.20: packages by name; LaTeX not installed yet */
+.package-dialog { min-width: min(560px, 86vw); }
+.package-list { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.package-list:empty { display: none; }
+.package-row { display: flex; gap: 8px; align-items: baseline; padding: 7px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.package-row:last-child { border-bottom: 0; }
+.package-row:hover { background: var(--surface-alt); }
+.no-tex { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface-alt); margin: 8px 0; }
+.code-home { margin-right: 4px; }
+
+/* 0.20: the editing ribbon stays on one line (it scrolls sideways when the pane is narrow) */
+.latex-page .doc-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.latex-page .doc-ribbon > * { flex: none; }

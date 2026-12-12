@@ -52,7 +52,7 @@ def project_id_from_url(text: str) -> str:
     m = re.search(r'/project/([0-9a-fA-F]{24})\b', text) or re.search(r'git\.[^/]+/([0-9a-fA-F]{24})\b', text) \
         or re.search(r'/git/([0-9a-fA-F]{24})\b', text) or re.fullmatch(r'([0-9a-fA-F]{24})', text)
     if not m:
-        raise OverleafError('Paste the address of the Overleaf project, e.g. '
+        raise OverleafError('Paste the address of the online project, e.g. '
                             'https://www.overleaf.com/project/0123456789abcdef01234567')
     return m.group(1).lower()
 
@@ -131,7 +131,7 @@ class OverleafClient:
             result = subprocess.run(command, cwd=str(cwd) if cwd else None, env=self._env(), capture_output=True,
                                     text=True, encoding='utf8', errors='replace', timeout=timeout, **kwargs)
         except subprocess.TimeoutExpired as exc:
-            raise OverleafError('Overleaf did not answer in time (network?)') from exc
+            raise OverleafError('The online LaTeX service did not answer in time (network?)') from exc
         if result.returncode != 0:
             raise OverleafError(self._explain(result.stderr or result.stdout))
         return result.stdout
@@ -142,15 +142,15 @@ class OverleafClient:
             text = text.replace(self.token, '[token]')
         low = text.lower()
         if 'authentication failed' in low or '401' in low or '403' in low or 'could not read username' in low:
-            return ('Overleaf refused the Git token. Create a new one in Overleaf › Account Settings › Git '
-                    'integration and paste it in Mona › LaTeX › Overleaf › Overleaf settings. (Git integration needs an '
-                    'Overleaf plan that includes it, or Overleaf Server Pro.)')
+            return ('The online LaTeX service refused the Git token. Create a new one in the online LaTeX service › Account Settings › Git '
+                    'integration and paste it in Mona › Code › LaTeX › Sync › Sync settings. (Git integration needs an '
+                    'plan that includes it.)')
         if 'not found' in low or '404' in low or 'does not appear to be a git repository' in low:
-            return 'Overleaf does not know this project, or this account cannot open it. Check the project address.'
+            return 'The online LaTeX service does not know this project, or this account cannot open it. Check the project address.'
         if 'could not resolve host' in low or 'unable to access' in low:
-            return 'Cannot reach Overleaf: check the network connection (and the server address in Settings).'
+            return 'Cannot reach the online LaTeX service: check the network connection (and the server address in Settings).'
         if 'rejected' in low or 'non-fast-forward' in low:
-            return 'Overleaf has newer changes; Mona will merge them first. ' + text[-300:]
+            return 'The online project has newer changes; Mona will merge them first. ' + text[-300:]
         return text[-800:] or 'git failed'
 
     def _exclude(self, repo: Path):
@@ -286,9 +286,9 @@ class OverleafClient:
                 self._run(['rebase', '--abort'], cwd=folder)
             except OverleafError:
                 pass
-            raise OverleafError('The same lines were changed on Overleaf and here. Nothing was lost; '
-                                'resolve it on Overleaf or push from one side only.')
-        return 'Up to date with Overleaf'
+            raise OverleafError('The same lines were changed online and here. Nothing was lost; '
+                                'resolve it online or push from one side only.')
+        return 'Up to date with the online project'
 
     def push_project(self, folder, message: str = '') -> str:
         folder = Path(folder)
@@ -309,9 +309,9 @@ class OverleafClient:
                         self._run(['rebase', '--abort'], cwd=folder)
                     except OverleafError:
                         pass
-                    raise OverleafError('Overleaf has changes to the same lines. Pull, check, then push again.')
+                    raise OverleafError('The online project has changes to the same lines. Pull, check, then push again.')
         self._run(['push', '--quiet', 'origin', f'HEAD:{branch}'], cwd=folder)
-        return 'Pushed to Overleaf'
+        return 'Pushed to the online project'
 
     def _commit_all(self, folder: Path, message: str):
         self._exclude(folder)
