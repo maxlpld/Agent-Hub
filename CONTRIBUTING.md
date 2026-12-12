@@ -5,7 +5,7 @@ Thank you for helping. Small, focused pull requests are easiest to review.
 ## Setting up
 
 ```bash
-git clone https://github.com/maxlpld/Agent-Hub && cd Agent-Hub
+git clone https://github.com/maxlpld/Mona && cd Mona
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[test,server]" numpy && python -m playwright install chromium
 python tools/build_web.py

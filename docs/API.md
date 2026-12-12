@@ -349,6 +349,7 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 | Method | Path | |
 |---|---|---|
 | GET | `/api/v1/newspaper/status` | `{running, edition, progress, unread, next, renderer, enabled}` |
+| GET | `/api/v1/newspaper/check` | is Purrview set up to read and explain papers: `{checks: [{level: ok|warn|bad, title, text, page}]}` |
 | GET | `/api/v1/newspaper/editions` | editions, newest first (`id, date, number, status, reading_minutes, read, titles, has_pdf`) and `unread` |
 | GET | `/api/v1/newspaper/editions/{id}` | one edition: masthead fields, `articles` (with each one's `feedback`), `sources`, `usage`, `notes`, `progress`; `?read=1` marks it read |
 | GET | `/api/v1/newspaper/editions/{id}/html` | the private copy as one HTML page (figure images allowed) |

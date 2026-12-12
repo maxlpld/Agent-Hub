@@ -63,11 +63,18 @@ class EngineHooks:
     def now(self):
         return dt.datetime.now()
 
+    def consensus_ready(self):
+        try:
+            from ..research import consensus, tools
+            return bool(tools.consensus_enabled(dict(self.engine.conf or {})) and consensus.signed_in())
+        except Exception:
+            return False
+
     def consensus(self, query):
         """0.19: Consensus' answer for Purrview, when the user is signed in to it (Settings › Research sources)."""
         try:
             from ..research import consensus, tools
-            if not tools.consensus_enabled(dict(self.engine.ai_conf or {})) or not consensus.signed_in():
+            if not tools.consensus_enabled(dict(self.engine.conf or {})) or not consensus.signed_in():
                 return ''
             return consensus.search(str(query)[:300])
         except Exception:
@@ -155,6 +162,7 @@ class NewspaperRoutes:
         base = '/api/v1/newspaper'
         art = base + '/editions/{id}/articles/{article}'
         r('GET', base + '/status', lambda q: self.paper.status())
+        r('GET', base + '/check', lambda q: {'checks': self.paper.check()})
         r('GET', base + '/editions', lambda q: {'editions': self.paper.editions(), 'unread': self.paper.store.unread()})
         r('GET', base + '/editions/{id}', lambda q: self.paper.edition(q.params['id'], mark_read=q.q('read') == '1'))
         r('GET', base + '/editions/{id}/html', self.np_html)

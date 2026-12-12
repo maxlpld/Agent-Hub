@@ -2,132 +2,136 @@
 
 <img src="docs/mona-wordmark.svg" alt="Mona" height="56">
 
-Mona is your AI assistant on your own engine, with a black cat as its mascot (technical name: Agent Hub — the
-`agent-hub` command and package).
+Mona is your own AI assistant: one app for your AI agents and the work you do with them — chats and projects,
+code, LaTeX, presentations, a daily newspaper of the papers that matter to you, calendar, to-do list, notes and
+e-mail. It runs on your computer or on your own server, and you use it from the PC, a browser or the phone.
+Nothing leaves on your behalf without your click.
 
-Your AI agents on your own engine: Claude Code, Codex, Pi, cloud APIs and local models, with chats and projects,
-several agents at the same time, approval cards, economical brainstorming, skills, a git worktree per chat, voice
-input, honest usage figures, a calendar, a to-do list and e-mail where nothing is ever sent without your click.
-One interface everywhere: the Mona app, a browser, the iPhone (installable web app) and SPM Studio's docked
-panel. Linux, macOS, Windows.
-
-## The look
-
-Quiet, black and white, with Mona the cat. The colours of the Mona theme (Settings › Personalisation also has
-Mona Night and every SPM Studio theme):
-
-| | Mona | Mona Night |
-|---|---|---|
-| Background | `#FFFFFF` | `#0E0E0E` |
-| Surfaces, buttons, chips | `#F5F4F2` | `#1E1E1D` |
-| Text and the accent | `#141414` | `#F5F4F2` |
-| Secondary text | `#5F5E5A` | `#A3A19C` |
-| Lines | `#E9E7E3` | `#2A2A28` |
-
-Usage is shown as the fish (Claude), the kibble bowl (ChatGPT) and the yarn (other cloud accounts), each emptying
-as its limit is used; the cat thinks while Mona prepares a reply. The logo, icons and mascot come from the Mona brand
-board (`src/agent_hub/web/src/img/`).
-
-## Three ways to use it
-
-![The three modes side by side](docs/img/modes.svg)
-
-1. **Cloud only (no agents)** — chat with a cloud API or a local model. Simple setup, no agents or file tools.
-2. **This computer** — the full setup on your PC: Pi, Claude Code and Codex, cloud and local models, routing,
-   approvals, skills, worktrees.
-3. **My server** — exactly the same, with the engine on your home server or a VPS; your PC and your iPhone are
-   its devices.
-
-## Server mode
-
-![How the server setup fits together](docs/img/server-overview.svg)
-
-The engine runs on the server: the agents, your chats and your skills live there, and the server talks to the
-cloud AIs with your own accounts. Closing your PC changes nothing: runs continue on the server, and you can follow
-them and approve from the iPhone. Nothing is exposed to the internet: the engine listens only on the server itself,
-and your devices reach it through Tailscale, a private network that only your own paired devices can join.
-
-Step by step (home server or VPS, Docker or not): [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — the same guide is in
-the app (Settings › Mode & server), with a *Test connection* button.
-
-## What it does
-
-| | |
-|---|---|
-| Chats & projects | New / rename / pin / archive / delete / search / export; projects with a working folder and instructions; new chats proposed to the matching project |
-| Files | Attach any file type (PDF with its form fields, ODS / XLSX / CSV, ODT / DOCX, slides, e-mails, archives, images); a card shows each file was received and read; paste a file path, or let the assistant find a file by name |
-| Files from the agents | The files an agent makes in a turn are listed under its reply and shown right there: Markdown as a document, code, CSV tables, pictures, PDFs, web pages, audio, video, and the text of Word / Excel / PowerPoint files; one click opens a file beside the chat |
-| Code page | A light VS Code: the folder's files, tabs, an editor that indents as you type and wraps long lines, Run (F5) in the folder's `.venv` (found by itself, created with one click), packages, the output and a terminal below, Mona on the right working in the folder — her changes show live in green and red, each one accepted or rejected — [docs/CODE.md](docs/CODE.md) |
-| LaTeX | Overleaf-like LaTeX projects on any device: files and outline, completion, a ribbon, Recompile and Auto-compile with the PDF beside the source, logs with one-click package installs, templates, Overleaf link/push/pull — and Mona writing and fixing it with you |
-| Presentations | Slides with LaTeX formulas, pictures, GIFs, videos and shapes, themes, speaker notes and a full-screen slide show; export to PDF, PowerPoint and PNG — Mona builds slides with you |
-| Linked applications | Programs that work together with Mona (SPM Studio): their folders on the Code page by category, kept in step with your server, and Mona acting in the open application (contract 1.7, [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md)) |
-| Project files | `instructions.md`, playbooks the assistant writes the first time it does a task with you, templates it fills (PDF forms, spreadsheet cells, document placeholders), your private values kept apart; share a project as .zip without the private values |
-| Several agents at once | Each chat runs on its own; live status (working, waiting for you, ready, error, queued, interrupted); runs continue when every window is closed and resume after a restart |
-| Agents and models | Pi (with its router), Claude Code, Codex, Ollama, LM Studio, llama.cpp, OpenAI / Anthropic / Gemini / OpenRouter / Mistral / DeepSeek API keys, OpenAI-compatible endpoints — [docs/PROVIDERS.md](docs/PROVIDERS.md) |
-| Routing | Profiles Eco · Balanced · Performance · Local only · Manual, chosen in the model picker of the message box; on Auto a short request gets a small model (Haiku, low effort) and a development task the strongest; Auto can also hand every message to Pi's router; per-account concurrency; busy model → ask / switch / queue |
-| Pi's router | Settings › Agents checks Pi's router setup (a judge that is not running, models Pi does not list) and proposes one built from the accounts signed in to Pi; nothing changes until you click *Use this setup*, and the old file is kept |
-| Commands | Type `/` in the message box: `/claude`, `/codex`, `/pi`, `/local`, `/auto`, `/quick`, `/deep`, `/research`, `/zotero`, `/consensus`, `/note`, `/todo`, `/new`, `/brainstorm`, `/profile`, `/help`; all listed in Settings › Commands — [docs/COMMANDS.md](docs/COMMANDS.md) |
-| Research sources | Your Zotero library (database file, the Zotero app, or zotero.org for a server) and Consensus (your own account, signed in from any device) for the research crew: the agents search them first and cite exactly — [docs/RESEARCH.md](docs/RESEARCH.md) |
-| Approvals | Allowed folders or full access; otherwise Allow / Always allow / Deny cards, answerable from any paired device. Anything that would leave on your behalf (e-mail, push, upload, post) always asks, also with full access |
-| Worktrees | A chat that changes a git repository works in its own worktree and branch; *Review changes* shows the diff and the local CI result; Merge only when green, or Open PR / Keep working / Discard |
-| Skills | One library in the open Agent Skills format for Claude Code, Codex and Pi (and matching instructions for chat models); add from a folder, a .zip / .skill file, a GitHub URL or by asking in a chat — always after an approval card that lists the files, pinned to the approved content |
-| Brainstorming | Economical model, execution blocked by the engine, running specification, budget, *Generate final prompt*, *Start execution* |
-| Voice | Hold F11 or press the microphone, also on the iPhone; offline (Vosk, en / fr / de) or a cloud service you allowed |
-| Usage | One ring per cloud account (Claude, ChatGPT, API keys; Pi has none, its use counts in the account it used): share of the limit window and reset time only as reported by the provider, otherwise "not reported yet" with the reason and a Refresh button |
-| Calendar | Day / week / month / schedule, several calendars, recurrence, reminders (also as iPhone notifications), .ics, subscriptions, Google / Microsoft / iCloud sync |
-| To-do | Lists, tags, priority, deadlines, subtasks, smart views, quick add in plain language; dated tasks in the calendar |
-| E-mail | IMAP / SMTP or OAuth; the assistant reads and drafts; **every message waits in the outbox for your Send click** — [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
-| Purrview | Every morning a short newspaper of new papers chosen for your interests: ranked on your own computer, presented clearly without changing what they say (numbers checked against the paper), open access first; ratings and comments teach it; optional printing and a Magic Mirror feed — [docs/NEWSPAPER.md](docs/NEWSPAPER.md) |
-| Keyboard | Everything (F1 lists the shortcuts) |
+Linux, macOS, Windows · iPhone and Android as an installable web app · MIT licence.
 
 ## Install
 
-One command, then the app asks at its first start how to work (your server, cloud AI accounts or local models):
+One command; at its first start Mona asks how you want to work.
 
 ```bash
-# PC (Linux, macOS): the app with its icon in the applications menu and on the desktop
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install-desktop.sh | bash
+# PC (Linux, macOS): the app, with its icon in the applications menu
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install-desktop.sh | bash
+
 # Server (Linux with systemd; add "-s -- --docker" after bash for Docker)
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
 ```
 
-iPhone: open your server's address in Safari, Share › Add to Home Screen: Mona gets its icon like an app.
-Updates: Settings › Updates, one button, from any device; the update is installed where the engine runs.
+* **Phone**: open your server's address in the browser, then *Add to Home Screen*.
+* **Updates**: Settings › Updates, one button, from any device.
+* Windows, pipx, uninstall, rollback, data folders: [docs/INSTALL.md](docs/INSTALL.md).
 
-Desktop step by step (the app window, with the engine inside):
+## Three ways to run it
 
-```bash
-pipx install https://github.com/maxlpld/Agent-Hub/releases/download/v0.5.0/agent_hub-0.5.0-py3-none-any.whl
-agent-hub install-desktop      # applications-menu entry and icon (Linux)
-agent-hub
-```
+![The three modes side by side](docs/img/modes.svg)
 
-Server: `install.sh` (systemd service, its own user and venv) or `docker-compose.yml`, both on the releases page.
-Everything — update, uninstall, rollback, data folders — in [docs/INSTALL.md](docs/INSTALL.md).
+| Mode | What you get |
+|---|---|
+| **Cloud only** | Chat with a cloud API or a local model. The simplest setup; no agents or file tools. |
+| **This computer** | Everything, on your PC: agents, routing, approvals, skills, all the pages. |
+| **My server** | The same, with the engine on a home server or a VPS. It keeps working when your PC is off, and your PC and phone are its devices. Nothing is open to the internet: devices reach it through Tailscale, a private network. Guide: [docs/SERVER_MODE.md](docs/SERVER_MODE.md) (also in the app). |
+
+![How the server setup fits together](docs/img/server-overview.svg)
+
+## The pages
+
+| Page | What it is for |
+|---|---|
+| **Chats** | Talk to your agents. Projects with a folder and instructions, several chats running at once, files in and out (PDF, spreadsheets, documents, pictures), voice input, `/` commands. A brainstorming mode plans without executing anything. |
+| **Calendar** | Day, week, month and schedule; several calendars, repeats, reminders, .ics, sync with Google, Microsoft and iCloud. |
+| **To-do** | Lists, tags, priorities, deadlines, subtasks; quick add in plain language; dated tasks show in the calendar. |
+| **Notes** | Your notes, and files Mona can read and write with you. |
+| **Email** | IMAP / SMTP or OAuth. Mona reads and drafts; **every message waits in the outbox for your Send click**. |
+| **Purrview** | A short daily newspaper of newly *published* papers on your subject. Mona reads each paper in full, figures included, and explains it faithfully. See below. |
+| **Code** | A light editor: files, tabs, Run in the folder's `.venv`, packages, a terminal — and Mona working in the folder, each change shown in green and red for you to accept or reject. |
+| **LaTeX** | Overleaf-like projects on any device: completion, Recompile and Auto-compile with the PDF beside the source, logs with one-click package installs, templates, Overleaf push and pull. Mona writes and fixes with you. |
+| **Presentations** | Slides with LaTeX formulas, pictures, videos and shapes, themes, speaker notes, a full-screen slide show; export to PDF, PowerPoint and PNG. Mona builds slides with you. |
+
+Everything works with the keyboard (F1 lists the shortcuts).
+
+## The agents
+
+Mona works with the AI you already have:
+
+* **Agents** that use tools and work on your files: Claude Code, Codex, Pi (with its router).
+* **Models** for chat: OpenAI, Anthropic, Gemini, OpenRouter, Mistral and DeepSeek keys, any OpenAI-compatible
+  endpoint, and local models (Ollama, LM Studio, llama.cpp). Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
+
+What Mona adds on top:
+
+| | |
+|---|---|
+| **Auto** | Picks the agent and its strength for each message: a quick model for a small request, the strongest for development and for questions that need reasoning — and a short follow-up ("yes, do it") stays with the strong one. Profiles: Eco, Balanced, Performance, Local only, Manual. |
+| **One working method** | Every agent and model gets the same rules: understand first, look before changing, plan, change only what was asked, check the work, answer with the result first, never invent a fact. |
+| **Approvals** | Agents work freely in the folders you allow; anything else shows an Allow / Always allow / Deny card, answerable from any device. Whatever would leave on your behalf (e-mail, push, upload) always asks. |
+| **Worktrees** | A chat that changes a git repository works in its own branch; *Review changes* shows the diff and the test result before you merge. |
+| **Skills** | One library in the open Agent Skills format for every agent; each skill is shown and approved before it is installed. |
+| **Research sources** | Your Zotero library and Consensus: the agents search them first and cite exactly. [docs/RESEARCH.md](docs/RESEARCH.md) |
+| **Usage** | One ring per account, with the share of the limit and the reset time as the provider reports them — never guessed. |
+
+## Purrview: papers read, not skimmed
+
+Every morning, a few papers chosen for what you work on:
+
+1. **Published work only.** Preprints are left out; a paper counts once a journal has published it. By default only
+   established journals pass (by their citation record, or because you listed them); retracted papers never do.
+2. **Read in full.** Mona gets a legal full text (open access first, your library if you set it up) and sends the
+   whole paper and pictures of its figures to the writing model. A paper that cannot be read in full gives way to
+   the next best one that can.
+3. **Explained, not reworded.** Each article gives the finding, the paper explained step by step, its figures and
+   what to look at, the main results with where they are in the paper — and, with Consensus, how it stands next
+   to the published literature.
+4. **Checked twice.** A second call reads the paper again and corrects the article; then every number is compared
+   with the source on your computer, and what is not in the paper is removed.
+
+Settings › Purrview shows at a glance whether everything is ready (who writes, where full texts come from).
+Optional: printing every morning, a feed for a Magic Mirror. Guide: [docs/NEWSPAPER.md](docs/NEWSPAPER.md).
+
+## Works with SPM Studio
+
+[SPM Studio](https://github.com/maxlpld/SPM-Studio) (scanning-probe microscopy) and Mona are two separate
+programs; each works alone. With both, SPM Studio's scripts and results appear on Mona's Code page by category,
+stay in step with your server (patch a script from the phone, find it in SPM Studio), and Mona can act in the open
+SPM Studio. Any application can link the same way: [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md).
+
+## The look
+
+Quiet, black and white, with Mona the cat; a night theme and more in Settings › Personalisation. Usage shows as
+the fish (Claude), the kibble bowl (ChatGPT) and the yarn (other accounts), each emptying as its limit is used.
 
 ## Documentation
 
-* [docs/SERVER_MODE.md](docs/SERVER_MODE.md) — home server or VPS with Tailscale, pairing the PC and the iPhone
-* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — engine, devices, events, security, storage, the web stack
-* [docs/API.md](docs/API.md) — the engine API (`/api/v1`, WebSocket events)
-* [docs/FEATURES.md](docs/FEATURES.md) — every feature and its status in each interface
-* [docs/NEWSPAPER.md](docs/NEWSPAPER.md) — Purrview: setup on a server, model and budget, library access,
-  printing, the Magic Mirror feed, privacy
-* [docs/COMMANDS.md](docs/COMMANDS.md) — the chat commands (`/research`, `/claude`, `/note` …)
-* [docs/RESEARCH.md](docs/RESEARCH.md) — Zotero and Consensus for the research agents, on a desktop or a server
-* [docs/CODE.md](docs/CODE.md) — the Code page: editing, running, packages, the terminal, reviewing Mona's changes
-* [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) — how a host embeds Mona (pinned version + hash)
-* [docs/PROVIDERS.md](docs/PROVIDERS.md) · [docs/INSTALL.md](docs/INSTALL.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
+| | |
+|---|---|
+| Install, update, uninstall | [docs/INSTALL.md](docs/INSTALL.md) |
+| Server mode, pairing devices | [docs/SERVER_MODE.md](docs/SERVER_MODE.md) |
+| Every feature and where it is | [docs/FEATURES.md](docs/FEATURES.md) |
+| Purrview | [docs/NEWSPAPER.md](docs/NEWSPAPER.md) |
+| Code page | [docs/CODE.md](docs/CODE.md) |
+| Chat commands | [docs/COMMANDS.md](docs/COMMANDS.md) |
+| Zotero and Consensus | [docs/RESEARCH.md](docs/RESEARCH.md) |
+| E-mail and calendar accounts | [docs/EMAIL_CALENDAR_OAUTH.md](docs/EMAIL_CALENDAR_OAUTH.md) |
+| Models and providers | [docs/PROVIDERS.md](docs/PROVIDERS.md) |
+| Architecture, API | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API.md](docs/API.md) |
+| Linking another application | [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) |
+| Security, contributing | [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Development
 
 ```bash
 python -m pip install -e ".[test,server]" numpy && python -m playwright install chromium
-python tools/build_web.py           # icons, dist/ for the wheel, offline / emoji checks
+python tools/build_web.py           # icons, dist/ for the wheel, offline and emoji checks
 QT_QPA_PLATFORM=offscreen python -m pytest -q
-python tools/privacy_scan.py        # no personal data in the repository (also a pre-push check)
-python tools/screenshots.py         # interface screenshots with sample data
-python tools/build_dist.py          # wheel, pin file, install.sh, docker-compose.yml, SHA256SUMS.txt
+python tools/privacy_scan.py        # no personal data in the repository
+python tools/build_dist.py          # wheel, pin file, install scripts, docker-compose.yml, SHA256SUMS.txt
 ```
+
+A release needs only a merge: when `main` gets a new version (`src/agent_hub/__init__.py` and a `CHANGELOG.md`
+section), the Release workflow tests it, tags it and publishes. The command and the Python package are still
+called `agent-hub` / `agent_hub`, from the project's first name.
 
 MIT licence.

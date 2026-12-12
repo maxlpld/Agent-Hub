@@ -49,6 +49,15 @@ const SECTIONS = {
   updates: [['', 'page_updates']],
   about: [['', 'page_about']],
 };
+// 0.19: the settings pages in groups (a page not named here, such as a host's page, goes to "Pages")
+const NAV_GROUPS = [
+  ['Basics', ['general', 'personalization', 'voice']],
+  ['AI', ['accounts', 'agents', 'routing', 'permissions', 'skills', 'commands', 'research']],
+  ['Pages', null],
+  ['System', ['mode', 'devices', 'updates', 'about']],
+];
+// pages whose sections fold (the first one open): long pages become a short list of what can be set
+const FOLD_FROM = 4;
 const AGENT_CARDS = [
   ['pi', 'Pi', 'ai', 'Routes each request to the best model and splits big tasks.', 'npm install -g @earendil-works/pi-coding-agent', 'pi'],
   ['claude', 'Claude Code', 'prompt', "Anthropic's coding agent, uses your Claude subscription.", 'npm install -g @anthropic-ai/claude-code', 'claude auth login'],
@@ -93,8 +102,19 @@ export class SettingsView {
       oninput: () => this.filter() });
     this.navItems = layout.pages.map((p) => h('button', { class: 'nav-item' + (p.key === this.page ? ' active' : ''), type: 'button',
       'data-page': p.key, title: p.intro, onclick: () => { location.hash = '#/settings/' + p.key; } }, icon(p.icon), h('span', {}, p.title)));
+    // 0.19: the pages in four groups (the same pages as before), so the list reads at a glance
+    const grouped = [];
+    this.navGroups = [];
+    for (const [name, keys] of NAV_GROUPS) {
+      const items = this.navItems.filter((b) => (keys ? keys.includes(b.dataset.page) : !NAV_GROUPS.some(([, k]) => k && k.includes(b.dataset.page))));
+      items.sort((a, b) => (keys ? keys.indexOf(a.dataset.page) - keys.indexOf(b.dataset.page) : 0));
+      if (!items.length) continue;
+      const label = h('div', { class: 'nav-group' }, name);
+      this.navGroups.push([label, items]);
+      grouped.push(label, ...items);
+    }
     this.nav = h('nav', { class: 'settings-nav', 'aria-label': 'Settings pages' }, h('div', { class: 'side-section' }, 'Settings'),
-      h('div', { class: 'settings-search-row' }, this.search), this.navItems);
+      h('div', { class: 'settings-search-row' }, this.search), grouped);
     this.body = h('div', { class: 'settings-page' });
     container.append(h('div', { class: 'chat' }, h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' },
       h('h1', {}, 'Settings'))), h('div', { class: 'settings', style: { flex: 1, minHeight: 0 } }, this.nav, this.body)));
@@ -110,10 +130,12 @@ export class SettingsView {
       words.every((w) => [e.label, e.help, e.section, titles[e.page], e.key].join(' ').toLowerCase().includes(w))) : [];
     const pagesHit = new Set(hits.map((e) => e.page));
     for (const b of this.navItems) b.hidden = words.length > 0 && !pagesHit.has(b.dataset.page);
+    for (const [label, items] of this.navGroups || []) label.hidden = items.every((b) => b.hidden);
     if (!words.length) { this.render(); return; }
     put(this.body, h('div', {}, h('h2', {}, 'Search'),
       hits.length ? h('div', { class: 'section search-results' }, hits.map((e) => h('button', { class: 'list-row result', type: 'button',
-        onclick: () => { this.search.value = ''; for (const b of this.navItems) b.hidden = false; location.hash = '#/settings/' + e.page; if (this.page === e.page) this.render(); } },
+        onclick: () => { this.search.value = ''; for (const b of this.navItems) b.hidden = false; for (const [label] of this.navGroups || []) label.hidden = false;
+          this.openSection = e.section; location.hash = '#/settings/' + e.page; if (this.page === e.page) this.render(); } },
         h('div', { class: 'grow' }, e.label, h('small', {}, `${titles[e.page]} › ${e.section}${e.help ? ' — ' + e.help : ''}`)))))
         : h('p', { class: 'muted' }, 'No setting matches.')));
   }
@@ -139,11 +161,37 @@ export class SettingsView {
     // 0.13.1: every section starts at once, in its own place: a slow check (Pi's router) no longer holds back the
     // sections below it
     const drawing = [];
-    for (const [title, name] of (spec.host ? [['', 'page_host']] : SECTIONS[spec.key]) || []) {
-      const box = h('div', { class: 'settings-section' });
-      if (title) box.append(h('h3', { class: 'section-title' }, title));
+    const sections = (spec.host ? [['', 'page_host']] : SECTIONS[spec.key]) || [];
+    const fold = sections.filter(([t]) => t).length >= FOLD_FROM;
+    let firstTitled = true;
+    if (fold) {
+      const all = button('Show all sections', { kind: 'ghost small fold-all', onclick: () => {
+        const folds = [...page.querySelectorAll('details.settings-fold')];
+        const open = folds.some((d) => !d.open);
+        for (const d of folds) d.open = open;
+        all.querySelector('span').textContent = open ? 'Close all sections' : 'Show all sections';
+      } });
+      page.append(h('div', { class: 'row fold-row' }, all));
+    }
+    const wanted = this.openSection;                    // a search result: its section is opened
+    this.openSection = '';
+    for (const [title, name] of sections) {
       const inner = h('div', {});
-      box.append(inner);
+      let box;
+      if (fold && title) {
+        const key = `mona-settings-open:${spec.key}:${title}`;
+        let open = firstTitled;
+        try { const kept = localStorage.getItem(key); if (kept !== null) open = kept === '1'; } catch {}
+        if (wanted) open = wanted === title;
+        firstTitled = false;
+        box = h('details', { class: 'settings-section settings-fold', open, 'data-section': title },
+          h('summary', {}, icon('chevron-down', 'chev'), h('span', {}, title)), h('div', { class: 'fold-body' }, inner));
+        box.addEventListener('toggle', () => { try { localStorage.setItem(key, box.open ? '1' : '0'); } catch {} });
+      } else {
+        box = h('div', { class: 'settings-section' });
+        if (title) box.append(h('h3', { class: 'section-title' }, title));
+        box.append(inner);
+      }
       page.append(box);
       drawing.push((async () => {
         try {
@@ -619,7 +667,7 @@ export class SettingsView {
         toggle('Local for short questions', c.local_for_small, (v) => this.save({ local_for_small: v }), 'Use a local model for short questions when one is installed. Saves tokens.'),
         toggle('Model by request', c.auto_tiers !== false, (v) => this.save({ auto_tiers: v }),
           'Auto uses a faster, cheaper model for short requests and the strongest for development tasks.'),
-        h('div', { class: 'grid2' },
+        collapsible('Advanced: models by request, requests at once, brainstorming', h('div', { class: 'grid2' },
           field('Claude Code, short requests', h('input', { value: c.fast_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ fast_model_claude: e.target.value.trim() }) })),
           field('Claude Code, development', h('input', { value: c.smart_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ smart_model_claude: e.target.value.trim() }) })),
           field('Codex, short requests', select([['', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], c.fast_effort_codex || '', (v) => this.save({ fast_effort_codex: v }))),
@@ -630,11 +678,11 @@ export class SettingsView {
         Object.entries(c.limits || {}).map(([g, n]) => h('div', { class: 'list-row' }, h('div', { class: 'grow' },
           { anthropic: 'Claude subscription', openai: 'ChatGPT subscription', pi: 'Pi accounts', local: 'This computer', api: 'API keys' }[g] || g),
         h('input', { type: 'number', min: 1, max: 8, value: n, style: { width: '80px' }, 'aria-label': 'Parallel requests',
-          onchange: (e) => this.save({ limits: { ...c.limits, [g]: Number(e.target.value) } }) })))),
-      h('h3', {}, 'Brainstorming'), h('div', { class: 'section' },
+          onchange: (e) => this.save({ limits: { ...c.limits, [g]: Number(e.target.value) } }) }))),
+        h('h3', {}, 'Brainstorming'),
         toggle('Web research (read-only)', c.brainstorm_research, (v) => this.save({ brainstorm_research: v })),
         field('Token budget (0 = no limit)', h('input', { type: 'number', min: 0, step: 1000, value: c.brainstorm_budget_tokens,
-          onchange: (e) => this.save({ brainstorm_budget_tokens: Number(e.target.value) }) }))));
+          onchange: (e) => this.save({ brainstorm_budget_tokens: Number(e.target.value) }) })))));
   }
 
   // ------------------------------------------------------------ 0.12: Pi's router
@@ -1016,9 +1064,17 @@ export class SettingsView {
 
   async np_intro(p) {
     const c = await this.npConf(true);
-    p.append(h('p', { class: 'muted' }, 'Every day the engine finds new papers, ranks them against your interests on this ' +
-      'computer, and writes a clear presentation of a few of them without changing what they say. Only that last step uses a ' +
-      'cloud model, within your budget.'), c.enabled ? null : h('p', { class: 'small-text muted' }, 'It is off until you turn it on below.'));
+    let checks = [];
+    try { checks = (await api.get('/api/v1/newspaper/check')).checks || []; } catch {}
+    p.append(h('p', { class: 'muted' }, 'Every day Mona finds newly published papers, reads the few that fit your interests in full ' +
+      '(figures included) and explains each one faithfully, so you know what it is about and can decide whether to read it.'),
+    checks.length ? h('div', { class: 'section' }, h('div', { class: 'setup-check', role: 'list', 'aria-label': 'Is Purrview ready' },
+      checks.map((x) => [h('span', { class: 'dot ' + x.level, title: { ok: 'Ready', warn: 'Could be better', bad: 'Needs your attention' }[x.level] }),
+        h('div', { role: 'listitem' }, h('b', {}, x.title + ': '), x.text,
+          x.page ? h('a', { href: '#/settings/' + x.page }, 'Open') : null)])),
+    h('div', { class: 'row', style: { marginTop: '10px' } }, button('Prepare an edition now', { icon: 'refresh', kind: 'primary', onclick: async () => {
+      try { await api.post('/api/v1/newspaper/run'); toast('Preparing an edition'); location.hash = '#/paper'; } catch (e) { toast(e.message, 'error'); } } })))
+      : (c.enabled ? null : h('p', { class: 'small-text muted' }, 'It is off until you turn it on below.')));
   }
 
   async np_schedule(p) {
@@ -1487,7 +1543,7 @@ export class SettingsView {
     p.append(h('h2', {}, 'About'), h('div', { class: 'section' },
       h('p', {}, `Mona ${hello.version || ''} · API v${hello.api || 1} · host contract ${(hello.contract || []).join('.')}`),
       h('p', { class: 'muted' }, 'MIT licence. Your data stays in the data folder of the engine; secrets in the keyring.'),
-      h('p', {}, h('a', { href: 'https://github.com/maxlpld/Agent-Hub', target: '_blank', rel: 'noopener noreferrer' }, 'Project page')),
+      h('p', {}, h('a', { href: 'https://github.com/maxlpld/Mona', target: '_blank', rel: 'noopener noreferrer' }, 'Project page')),
       button('Keyboard shortcuts (F1)', { icon: 'keyboard', onclick: () => import('./keys.js').then((k) => k.shortcutsHelp()) }),
       this.state.device && this.state.device.kind !== 'local' ? button('Forget this device', { kind: 'danger', onclick: () => {
         api.setToken(''); location.reload();

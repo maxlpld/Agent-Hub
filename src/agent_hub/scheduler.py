@@ -207,9 +207,37 @@ _SMALL = re.compile(r'\b(what is|what\'s|define|translate|summari[sz]e|reply|rew
                     r'when|where|tell me|test)\b', re.I)
 
 
-def task_size(text: str, conf=None) -> tuple[str, str]:
-    """('small' | 'large', why). Uses the local Judge when one is configured, else simple rules."""
+# 0.19: requests that need reasoning, not only development ones, go to the strong setting
+_THINK = re.compile(r'\b(analy[sz]e|analysis|compare|comparison|derive|derivation|prove|proof|calculate|compute|estimate|'
+                    r'design|review|evaluate|assess|diagnos\w*|interpret\w*|optimi[sz]e|investigate|research|literature|'
+                    r'paper|manuscript|report|proposal|strategy|step[- ]by[- ]step|in detail|pros and cons|trade-?offs?|'
+                    r'explain (?:why|how)|why (?:do|does|did|is|are|was|were|can|can\'t|cannot|would|should)|'
+                    r'how (?:do|does|did|can|could|should|would) |what (?:causes|explains|would happen)|'
+                    r'plan (?:a|an|the|my|our)\b|latex|slides?|presentation|'
+                    r'analyse|compar\w+|démontre|calcule|pourquoi|comment (?:faire|est-ce)|explique)\b', re.I)
+# a short message that carries on the work in hand ("yes", "continue", "do it", "and the second one?")
+_TRIVIAL = re.compile(r'^\s*(hi|hello|hey|thanks?|thank you|merci|bonjour|salut|ok thanks|good (?:morning|evening|night))\b'
+                      r'|\b(translate|traduis|define|what time|weather)\b', re.I)
+FOLLOW_UP_MAX = 240
+
+
+def task_size(text: str, conf=None, earlier: list[str] | None = None) -> tuple[str, str]:
+    """('small' | 'large', why). Uses the local Judge when one is configured, else simple rules. ``earlier``: the
+    user's previous messages in this chat, oldest first — a short message that carries on a demanding task
+    ("yes, do it", "continue") stays with the strong setting instead of dropping to the quick one."""
     text = str(text or '')
+    size, why = _size_of(text, conf)
+    if size == 'small' and earlier and len(text) <= FOLLOW_UP_MAX and not _TRIVIAL.search(text):
+        for prev in reversed([str(x or '') for x in earlier][-6:]):
+            prev_size, _w = _size_of(prev, None)
+            if prev_size == 'large':
+                return 'large', 'rules: carries on a demanding task'
+            if len(prev) > FOLLOW_UP_MAX or _TRIVIAL.search(prev):
+                break                                     # the chat had moved on to small talk
+    return size, why
+
+
+def _size_of(text: str, conf=None) -> tuple[str, str]:
     try:
         conf = conf or {}
         if conf.get('judge') == 'local' and conf.get('judge_model'):
@@ -220,6 +248,8 @@ def task_size(text: str, conf=None) -> tuple[str, str]:
         pass
     if _LARGE.search(text) or _FIX_CODE.search(text) or len(text) > 1200 or '```' in text:
         return 'large', 'rules: development task'
+    if _THINK.search(text):
+        return 'large', 'rules: needs reasoning'
     if _SMALL.search(text) or len(text) < 160:
         return 'small', 'rules: short request'
     return 'large', 'rules: long request'

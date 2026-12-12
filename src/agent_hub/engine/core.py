@@ -1274,7 +1274,9 @@ class Engine:
             requested = brainstorm.choose_backend(self.backends, self.conf, self.running_counts()) or 'auto'
             size, need_tools = 'small', False
         else:
-            size, _why = scheduler.task_size(text, self.ai_conf)
+            earlier = [m.get('prompt') or m.get('content', '') for m in (chat.get('messages') or [])[:-1]
+                       if m.get('role') == 'user']
+            size, _why = scheduler.task_size(text, self.ai_conf, earlier)
             if force_size in ('small', 'large'):        # 0.12: /quick, /deep, /research
                 size = force_size
             need_tools = requested == 'auto' and size == 'large'

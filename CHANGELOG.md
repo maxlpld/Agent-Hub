@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.19.0 — Purrview reads the papers; smarter Auto; settings you can take in
+
+- **Purrview reads whole papers and explains them.** Until now the writer got a selection of the paper (for many
+  papers, little more than the abstract and the captions). Now it gets the whole text, page by page, and pictures
+  of the figures to look at; Claude Code opens the PDF itself. A second call, the fact checker, reads the paper
+  again and corrects the article before the local number checks. The article starts with the finding, the paper
+  explained and its figures; the rest is under *More about this paper*.
+- **Published papers only, from established journals.** Preprints (arXiv and other servers) are left out; a paper
+  counts once a journal has published it. By default only established journals pass (h-index and citedness from
+  OpenAlex, or a journal you listed). Settings › Purrview › Sources.
+- **Papers that can be read.** A paper whose full text cannot be read gives way to the next best one that can; a
+  paper with neither full text nor abstract is no longer shown. More routes to an open copy (every copy OpenAlex
+  and Semantic Scholar know, the PDF an open-access journal names on its page).
+- **Consensus takes part.** Signed in to Consensus, Purrview asks it for published papers on your focus (new ones
+  join the candidates, an established one can be the background paper) and for the literature on each paper's
+  question: the article gets an *In context* section that names only works Consensus returned.
+- **Claude Code and Codex were kept from writing.** The usage guard skipped a subscription whenever one of its
+  windows reset in more than four hours — the weekly window nearly always does — so editions fell back to
+  abstracts. Now only a window used above the guard blocks.
+- **Is Purrview ready?** Settings › Purrview starts with a check: schedule, interests, sources, who writes, where
+  full texts come from, Consensus, the last edition — each with what to do.
+- **Auto reasons better.** Questions that need reasoning (why, how, compare, analyse, plan, review …) get the
+  strong setting, not the quick one; a short follow-up ("yes, do it", "continue") stays with the strong setting
+  of the task it carries on. Every agent and model gets the same working method: understand, look first, plan,
+  change only what was asked, check, result first, never invent.
+- **Settings in groups, sections that fold.** The settings pages are in four groups (Basics, AI, Pages, System);
+  long pages show their sections as a short list that opens on a click (and remembers it); the advanced routing
+  options are folded. Nothing was removed; the search opens the right section.
+- **Fixed**: a reply could vanish from the chat page until the next reload (it arrived while the page fetched
+  the chat); text boxes without a type were unstyled; the GitHub line in Settings repeated the command-line
+  tool's whole message.
+- **Releases by themselves**: merging a new version to `main` tests, tags and publishes it. The repository is
+  now called **Mona**.
+
 ## 0.18.0 — LaTeX and Presentations pages, and applications that work together with Mona
 
 - **LaTeX page.** The LaTeX editor that was in SPM Studio is now a page of Mona, with the same options, on every

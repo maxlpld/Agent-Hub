@@ -70,6 +70,9 @@ class Hooks:
     def chat_texts(self, projects):
         return []
 
+    def consensus_ready(self) -> bool:
+        return False
+
     def consensus(self, query: str) -> str:
         """0.19: what Consensus answers to ``query`` (its text, with the papers and their DOIs); '' when the user
         is not signed in to Consensus or it does not answer."""
@@ -676,6 +679,82 @@ class Newspaper:
         return {'running': preparing, 'edition': self.current if preparing else '', 'progress': cur,
                 'unread': self.store.unread(),
                 'next': self.next_run(), 'renderer': render.renderer_name(), 'enabled': self.conf['enabled']}
+
+    def check(self) -> list[dict]:
+        """0.19: is Purrview set up to read papers and explain them? One line per point, each ``ok`` / ``warn`` /
+        ``bad`` with what to do — so an edition of abstracts never comes as a surprise."""
+        conf = self.conf
+        out = []
+
+        def add(level, title, text, page=''):
+            out.append({'level': level, 'title': title, 'text': text, 'page': page})
+        if conf['enabled']:
+            add('ok', 'Schedule', f"An edition every day at {conf['time']}." if len(conf['days']) == 7 else
+                f"An edition at {conf['time']} on {len(conf['days'])} day(s) a week.")
+        else:
+            add('warn', 'Schedule', 'Off: no edition is prepared by itself. Turn on "Prepare every day".')
+        if conf.get('focus') or conf.get('keywords') or conf.get('interests'):
+            add('ok', 'Interests', 'Your focus is set: papers are ranked against it.')
+        else:
+            add('bad', 'Interests', 'Nothing says what you work on: write your focus or a few keywords.')
+        if not (conf.get('journals') or conf.get('keywords') or conf.get('interests') or conf.get('rss_feeds')
+                or conf.get('arxiv_categories')):
+            add('bad', 'Sources', 'No journal, keyword or feed to search: add journals or keywords.')
+        elif conf.get('published_only', True) and conf.get('arxiv_categories') and not (
+                conf.get('journals') or conf.get('keywords') or conf.get('interests') or conf.get('rss_feeds')):
+            add('warn', 'Sources', 'Only arXiv categories are set, and preprints are left out: add journals or '
+                'keywords so published papers are found.')
+        else:
+            add('ok', 'Sources', 'Published papers' + (' from established journals' if conf.get(
+                'journal_quality') == 'established' else '') + (' only.' if conf.get('published_only', True) else
+                                                                 ' and preprints.'))
+        skipped: list[str] = []
+        try:
+            writers = self._writers(conf, self.hooks.client(conf.get('contact_email', '')), skipped)
+        except Exception as exc:
+            writers, skipped = [], [str(exc)[:200]]
+        if writers:
+            add('ok', 'Writer', f'{writers[0].name} reads each paper and writes its article'
+                + (', then checks it against the paper.' if conf.get('review_pass', True) else '.'))
+        else:
+            add('bad', 'Writer', 'No model can write: the edition would show abstracts only. '
+                + ('; '.join(skipped) + '. ' if skipped else '')
+                + 'Add an API key or a local model (Settings › AI accounts), or sign in to Claude Code or Codex '
+                  '(Settings › Agents).', 'accounts')
+        library = bool(conf.get('library_enabled') and conf.get('library_proxy'))
+        if conf.get('contact_email') and library:
+            add('ok', 'Full texts', 'Open access first (Unpaywall included), then your library.')
+        elif conf.get('contact_email'):
+            add('ok', 'Full texts', 'Open-access copies (Unpaywall included). Papers behind a paywall give way to '
+                'readable ones; library access would reach them too.')
+        else:
+            add('warn', 'Full texts', 'No contact e-mail: Unpaywall, the best finder of open-access copies, is not '
+                'used. Add it under Sources.')
+        try:
+            signed = bool(self.hooks.consensus_ready())
+        except Exception:
+            signed = False
+        if not conf.get('use_consensus', True):
+            add('warn', 'Consensus', 'Off: articles get no "In context" section.')
+        elif signed:
+            add('ok', 'Consensus', 'Signed in: it finds published papers on your focus and gives each article its context.')
+        else:
+            add('warn', 'Consensus', 'Not signed in: sign in under Settings › Research sources to get each paper '
+                'placed in the published literature.', 'research')
+        last = next((e for e in self.store.editions() if e.get('status') in ('ready', 'failed')), None)
+        if last and last.get('status') == 'failed':
+            add('bad', 'Last edition', 'Failed: ' + str(last.get('error') or '')[:200])
+        elif last:
+            try:
+                arts = self.store.edition(last['id']).get('articles') or []
+            except KeyError:
+                arts = []
+            full = sum(1 for a in arts if a.get('text') and not a.get('abstract_only'))
+            plain = sum(1 for a in arts if not a.get('text'))
+            add('ok' if arts and not plain and full == len(arts) else 'warn', 'Last edition',
+                f"{last.get('date', '')}: {full} of {len(arts)} article(s) written from the whole paper"
+                + (f', {plain} shown as abstract only' if plain else '') + '.')
+        return out
 
     def next_run(self, now: dt.datetime | None = None) -> str:
         now = now or self.hooks.now()

@@ -112,8 +112,9 @@ def test_settings_page_saves_and_reloads(served):
         ctx, page, errors = _page(browser, handle, api)
         page.goto(handle.url + '/#/settings/newspaper')
         page.wait_for_selector('.settings-page h2 >> text=Purrview')
-        page.wait_for_selector('.settings-page .section-title:has-text("Writing notes")')   # the last section
-        assert page.locator('.settings-page .section-title:has-text("Library access")').count() == 1
+        page.wait_for_selector('.settings-page .settings-fold[data-section="Writing notes"]')   # 0.19: sections fold
+        page.click('.settings-page .fold-all')                                              # show all of them
+        assert page.locator('.settings-page .settings-fold[data-section="Library access"]').count() == 1
         # 0.13.1: the sections load side by side (no longer one after the other), so wait for this one's text
         page.wait_for_selector('.settings-page :text("terms of use")', timeout=15000)
         assert 'terms of use' in page.inner_text('.settings-page')

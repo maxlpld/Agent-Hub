@@ -12,6 +12,35 @@ PC is on or not.
 
 ![](screenshots/desktop-light-daily-paper.png)
 
+## Since 0.19: papers are read, not skimmed
+
+* **Published papers only.** Preprints (arXiv, bioRxiv and other servers) are left out; an arXiv entry appears once
+  it carries the DOI of its journal version. *Settings › Purrview › Sources › Published papers only.*
+* **Established journals.** By default a paper passes when its journal has an h-index of 100 or more (or, for a
+  young journal, a two-year mean citedness of 6 or more — figures from OpenAlex, looked up once a month per
+  journal), or when you listed the journal yourself. *Journals accepted › Any journal* turns this off.
+* **The whole paper.** The writer receives the paper page by page up to its reference list (about 24 000 tokens
+  hold a whole paper; a longer one loses its acknowledgements and methods first, never its results), and pictures
+  of up to six figures to look at. Claude Code works in the folder of the PDF and opens it itself.
+* **Fact-checked.** A second call receives the paper and the article, corrects what the paper does not support,
+  brings overstated claims back to the authors' words and rewrites a recap that only reworded the abstract. Then
+  the local checks compare every number with the source, as before.
+* **Readable papers first.** When no full text can be read for a chosen paper, the next best candidates are tried
+  (up to eight) and the first that can be read takes its place; the edition says so. A paper with neither a full
+  text nor an abstract is not shown.
+* **Consensus.** When you are signed in (Settings › Research sources), Purrview asks Consensus for published
+  papers on your focus — new ones join the candidates, an established older one can fill the *Background* slot —
+  and for the literature on each chosen paper's question. The article then has **In context**: how the finding
+  stands next to that work, naming only works Consensus returned (anything else is removed by the checks).
+* **Is it ready?** Settings › Purrview starts with a check of the schedule, your interests, the sources, who
+  writes, where full texts come from, Consensus and the last edition. `GET /api/v1/newspaper/check`.
+* **The page.** An article starts with the finding, **The paper, explained**, its **figures** and the **main
+  results**; question, method, equations, limits, glossary, further reading and the corrections made by the
+  checks are under *More about this paper*.
+* **Budget.** Reading whole papers and checking them takes more tokens: the default daily budget is 300 000
+  (an earlier default of 60 000 is raised once; a value you chose is kept). The usage guard no longer skips a
+  subscription only because one of its windows resets in more than four hours.
+
 ## What happens every day
 
 | Step | Where | Model |
@@ -20,7 +49,7 @@ PC is on or not.
 | 2. **Rank**: similarity to your interests (a local embedding model through Ollama, or word statistics in pure Python when none is set) + what your ratings taught it (topics, sources, venues, kinds of article) + quality signals (venue, citation speed, authors you follow) − papers already shown; muted topics never appear. The top is diversified (Maximal Marginal Relevance). | engine | none |
 | 3. **Shortlist**: a local model reads the best 20 titles and abstracts and gives each a score with a one-line reason. Without a local model this step is skipped. | engine | local only |
 | 4. **Choose** the edition: new papers closest to your focus, a *Background* paper (an older work cited by several of today's papers, that you have never been shown), and an *Exploration* paper (outside your focus, close in method). | engine | none |
-| 5. **Full text**: a legal copy (open access first, your library only if you allow it, see below), read on the engine: sections, figure captions, references, trimmed to about 8 000 tokens. | engine | none |
+| 5. **Full text**: a legal copy (open access first, your library only if you allow it, see below), read on the engine: the whole text page by page, figure captions and pictures, references. | engine | none |
 | 6. **Write**: one request per paper to the writing model, strict JSON, both a long and a short version of every part. | engine → your model | cloud (or local) |
 | 7. **Check**: every number with its unit must appear in the paper; every result must point to a real section or page; "read next" items must come from the paper's references or today's candidates. Anything failing is removed or flagged — never kept silently. A retracted paper is never chosen. | engine | none |
 | 8. **Publish**: the edition in the app, a print PDF, the feed, and a notification "Today's paper is ready". | engine | none |
@@ -96,9 +125,9 @@ Your interests, your contact e-mail, your proxy and your printer are settings in
 * **Fallback order** when that model is unavailable or over budget: another API key, then a local model, then
   "abstract only" (the article shows the abstract and metadata, with no generated text).
 * **Subscriptions** (Claude Code, Codex) are used only if you pick one explicitly, and then only under the **usage
-  guard**: at most 50 % of its usage window used and a reset within 4 hours (both settings). When its usage is not
-  reported, the guard keeps it free.
-* **Daily budget** in tokens (60 000 by default) and an optional **cost cap**. Before writing, the engine estimates
+  guard**: at most 50 % of each usage window used (above it, only when the window resets within 4 hours; both are
+  settings).
+* **Daily budget** in tokens (300 000 by default) and an optional **cost cap**. Before writing, the engine estimates
   the cost; over the budget it writes fewer papers, then falls back as above. With a cost cap and a model whose
   price it does not know, it does not use that model.
 * **Saving tokens**: the batch API when the account offers it (Anthropic message batches: results are needed only
@@ -209,7 +238,7 @@ The container uses the server's own printing service through its socket (`/run/c
 ```bash
 sudo apt install cups cups-client      # most network printers are found by themselves
 sudo lpadmin -d <printer>              # optional: a default printer (Mona can also use a chosen one without it)
-curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install.sh | sudo bash -s -- --docker
+curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker
 ```
 
 The last line installs or updates Mona in Docker with this setup and keeps your data (the volume, settings, sign-ins,
