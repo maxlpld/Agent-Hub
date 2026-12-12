@@ -21,7 +21,7 @@ from pathlib import Path
 
 from ..agents.security import atomic_json, private_dir
 
-CONTACT = 'https://github.com/maxlpld/Agent-Hub'     # the product page (VAPID "sub"); never a personal address
+CONTACT = 'https://github.com/maxlpld/Mona'     # the product page (VAPID "sub"); never a personal address
 
 
 def b64u(data: bytes) -> str:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Agent Hub desktop installer (Linux and macOS, no sudo). One command; read it before running it.
 #
-#   curl -fsSL https://github.com/maxlpld/Agent-Hub/releases/latest/download/install-desktop.sh | bash
+#   curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install-desktop.sh | bash
 #
 #   bash install-desktop.sh                       # install version @VERSION@ for this user, with the app icon
 #   bash install-desktop.sh --server URL          # and open your Agent Hub server (its https address on your tailnet)
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 VERSION="@VERSION@"
-REPO="maxlpld/Agent-Hub"
+REPO="maxlpld/Mona"
 WHEEL=""
 SERVER=""
 SHORTCUT=1

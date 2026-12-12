@@ -18,7 +18,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-REPO = 'maxlpld/Agent-Hub'
+REPO = 'maxlpld/Mona'
 API = os.environ.get('AGENT_HUB_RELEASES_API', f'https://api.github.com/repos/{REPO}/releases/latest')
 USER_AGENT = 'agent-hub-updater'
 
