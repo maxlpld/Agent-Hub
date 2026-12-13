@@ -70,7 +70,7 @@ OLD_GUIDE_MARKS = ('like an Overleaf project', "on Mona's LaTeX page (computer o
 def _outdated(guide: Path) -> bool:
     """A guide Mona wrote in an earlier version (recognised by a sentence only Mona's old text had)."""
     try:
-        text = guide.read_text(encoding='utf8')
+        text = guide.read_text(encoding='utf8', errors='replace')
     except OSError:
         return False
     return any(mark in text for mark in OLD_GUIDE_MARKS)

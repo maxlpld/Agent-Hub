@@ -186,17 +186,17 @@ def test_guides_and_templates_of_an_earlier_version_are_brought_up_to_date(docs)
     from agent_hub.documents import settings, store, templates
     roots = store.ensure()
     guide = roots['latex'] / 'README.md'
-    guide.write_text('# LaTeX projects of Mona\n\nEach folder here is one LaTeX project, like an Overleaf project: …')
+    guide.write_text('# LaTeX projects of Mona\n\nEach folder here is one LaTeX project, like an Overleaf project: …', encoding='utf8')
     store.ensure()
-    assert 'Overleaf' not in guide.read_text() and "Mona's Code page" in guide.read_text()
+    assert 'Overleaf' not in guide.read_text(encoding='utf8') and "Mona's Code page" in guide.read_text(encoding='utf8')
     guide.write_text('My own notes')                       # a guide the user wrote stays
     store.ensure()
-    assert guide.read_text() == 'My own notes'
+    assert guide.read_text(encoding='utf8') == 'My own notes'
     folder = templates.folder('latex')
-    (folder / 'README.md').write_text('# LaTeX templates — how to build one for SPM Studio')
+    (folder / 'README.md').write_text('# LaTeX templates — how to build one for SPM Studio', encoding='utf8')
     (folder / 'mine.tex').write_text('my own template')
     templates.folder('latex')
-    assert 'SPM Studio' not in (folder / 'README.md').read_text() and (folder / 'mine.tex').read_text() == 'my own template'
+    assert 'SPM Studio' not in (folder / 'README.md').read_text(encoding='utf8') and (folder / 'mine.tex').read_text() == 'my own template'
 
 
 def test_a_virtual_environment_is_only_asked_for_python_code(tmp_path):
