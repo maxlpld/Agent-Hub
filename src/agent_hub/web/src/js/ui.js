@@ -85,6 +85,26 @@ export function toast(text, kind = '') {
   return t;
 }
 
+// 0.20.1: a notice in the app's own look: it says one thing, offers one action, and leaves by itself. Clicking the
+// text shows the details (when there are some); the cross dismisses it at once.
+export function notice(text, { detail = '', label = '', onclick = null, iconName = 'info', seconds = 9 } = {}) {
+  const box = document.getElementById('toasts');
+  let timer = 0;
+  const close = () => { clearTimeout(timer); t.classList.add('out'); setTimeout(() => t.remove(), 500); };
+  const more = detail ? h('div', { class: 'notice-detail small-text muted', hidden: true }, detail) : null;
+  const main = h('button', { type: 'button', class: 'notice-text', title: detail ? 'Show the details' : '',
+    onclick: () => { if (more) { more.hidden = !more.hidden; clearTimeout(timer); } } }, text);
+  const t = h('div', { class: 'toast notice', role: 'status' },
+    h('div', { class: 'notice-row' }, icon(iconName), main,
+      label ? button(label, { kind: 'small', onclick: () => { close(); if (onclick) onclick(); } }) : null,
+      button('Dismiss', { icon: 'close', iconOnly: true, kind: 'ghost small', onclick: close })), more);
+  box.append(t);
+  timer = setTimeout(close, seconds * 1000);
+  t.addEventListener('mouseenter', () => clearTimeout(timer));
+  t.addEventListener('mouseleave', () => { timer = setTimeout(close, 4000); });
+  return t;
+}
+
 // A toast with one action (Undo): stays 10 s, the button removes it.
 export function actionToast(text, label, onclick, iconName = '') {
   const box = document.getElementById('toasts');

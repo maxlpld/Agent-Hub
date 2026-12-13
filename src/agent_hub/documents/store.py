@@ -9,7 +9,7 @@ LATEX_GUIDE = """# LaTeX projects of Mona
 
 Each folder here is one LaTeX project: a root `.tex` file with `\\documentclass`
 (usually `main.tex`), other `.tex` files it `\\input`s or `\\include`s, a `.bib` bibliography and `figures/`.
-The user edits them on Mona's LaTeX page (computer or phone) and compiles them there.
+The user edits them in the LaTeX editor of Mona's Code page (computer or phone) and compiles them there.
 
 Rules for agents:
 - Read the files you change first, and change only what was asked. Keep the user's text, numbers and references
@@ -64,6 +64,18 @@ New projects are made from them on the LaTeX and Presentations pages.
 """
 
 
+OLD_GUIDE_MARKS = ('like an Overleaf project', "on Mona's LaTeX page (computer or phone)")
+
+
+def _outdated(guide: Path) -> bool:
+    """A guide Mona wrote in an earlier version (recognised by a sentence only Mona's old text had)."""
+    try:
+        text = guide.read_text(encoding='utf8')
+    except OSError:
+        return False
+    return any(mark in text for mark in OLD_GUIDE_MARKS)
+
+
 def ensure(conf: dict | None = None) -> dict:
     """Create the folders and their guides (never overwriting a guide the user changed)."""
     roots = {'latex': settings.latex_root(conf), 'slides': settings.slides_root(conf),
@@ -73,7 +85,7 @@ def ensure(conf: dict | None = None) -> dict:
         try:
             folder.mkdir(parents=True, exist_ok=True)
             guide = folder / 'README.md'
-            if not guide.exists():
+            if not guide.exists() or _outdated(guide):
                 guide.write_text(text, encoding='utf8')
         except OSError:
             pass

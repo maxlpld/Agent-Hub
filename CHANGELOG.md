@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.20.1 — Purrview writes with your subscription; a Code page that reads at a glance
+
+- **Purrview: Claude Code and Codex were refused "for the budget".** The daily token budget and the cost cap are
+  for pay-per-use keys; they were applied to subscriptions too, so whole papers no longer fitted and articles came
+  out unwritten. A subscription is now limited by its usage guard only. *Write it now* is your own request for one
+  article and is never stopped by the daily budget.
+- **Purrview: never a title alone.** When the metadata has no abstract, the abstract is read from the paper's first
+  page; an article that could be neither written nor shown with an abstract is left out, and the edition says why.
+- **Code page, start screen.** Three cards on the whole width: your folders, LaTeX, and each linked application
+  with its folders by category (Scripts, Personalisation, Results). Mona's own Presentations and Templates folders
+  are no longer listed there.
+- **Code, LaTeX and Presentations: one tool row.** A round back arrow beside the title on all three; buttons of one
+  height, text buttons for actions, one group for showing and hiding panes.
+- **Notices that leave by themselves.** The orange "No virtual environment" label is gone: a folder of Python code
+  without one gets a notice in the app's look (with *Create .venv*) that fades after a few seconds — a folder of
+  notes or LaTeX gets none. All messages now use the app's colours and type.
+- Guides and template texts written by an earlier version are brought up to date.
+
 ## 0.20.0 — LaTeX inside Code, LaTeX that installs itself, messages that join a running task
 
 - **A message sent while Mona works joins the task.** It used to be refused. Now it waits beside the reply

@@ -90,7 +90,33 @@ def info(folder, conf: dict | None = None) -> dict:
            (Path(folder) / 'requirements.txt').is_file(), 'has_pyproject': (Path(folder) / 'pyproject.toml').is_file()}
     if venv:
         out.update(venv=venv.name, python=str(venv_python(venv)), version=venv_version(venv))
+    out['has_python'] = out['has_requirements'] or out['has_pyproject'] or has_python_files(folder)
     return out
+
+
+def has_python_files(folder, depth: int = 2, limit: int = 400) -> bool:
+    """0.20.1: is this a folder of Python code (a .py file in it or one or two levels down)? A folder of notes,
+    LaTeX or data is not asked for a virtual environment."""
+    seen = 0
+    todo = [(Path(folder), 0)]
+    while todo:
+        here, level = todo.pop()
+        try:
+            entries = list(here.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            seen += 1
+            if seen > limit:
+                return False
+            name = entry.name
+            if name.startswith('.') or name in ('node_modules', '__pycache__', 'venv', 'env', 'build', 'dist'):
+                continue
+            if name.endswith('.py') and entry.is_file():
+                return True
+            if level < depth and entry.is_dir():
+                todo.append((entry, level + 1))
+    return False
 
 
 def create_command(folder, conf: dict | None = None, name: str = '.venv') -> list[str]:

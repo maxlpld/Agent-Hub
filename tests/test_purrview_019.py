@@ -266,3 +266,57 @@ def test_older_settings_get_the_new_reading_defaults_once(root):
     settings.save(root, {'token_cap': 8000})                        # chosen now: kept
     assert settings.load(root)['token_cap'] == 8000
     assert conf['published_only'] and conf['journal_quality'] == 'established' and conf['review_pass']
+
+
+# ------------------------------------------------------------------ 0.20.1
+def test_a_subscription_is_not_stopped_by_the_token_budget_or_the_cost_cap():
+    from agent_hub.newspaper import write
+    big = [{'id': str(i), 'user': 'x' * 200000, 'source': 'y' * 100000, 'review': True} for i in range(5)]
+    agent = write.CliWriter(CLAUDE_BACKEND, run=lambda *a, **k: None)
+    allowed, _est = write.plan(big, agent, 'pre', {'daily_token_budget': 60000, 'cost_cap_usd': 0.5})
+    assert len(allowed) == 5
+    from agent_hub.newspaper import net
+    api = write.ApiWriter(API_BACKEND, net.Client('', transport=lambda *a: (200, {}, b'{}')), 'k')
+    assert write.plan(big, api, 'pre', {'daily_token_budget': 60000})[0] == []        # a paid key still is
+
+
+def test_the_abstract_is_read_from_the_paper_when_the_metadata_has_none():
+    from agent_hub.newspaper import fulltext
+    body = ('We show that photon correlations measure critical fluctuations in a correlated electron system. '
+            'The second-order correlation function changes at the transition, and its width follows the '
+            'correlation time of the electrons, which grows near the critical point. ') * 2
+    with_heading = fulltext.analyse(['A title\nA. Author, B. Author\nUniversity of Somewhere\nAbstract\n' + body
+                                     + '\nI. INTRODUCTION\nText of the introduction.'])
+    assert fulltext.abstract_of(with_heading).startswith('We show that photon correlations')
+    assert 'INTRODUCTION' not in fulltext.abstract_of(with_heading)
+    lines = [body[i:i + 90] for i in range(0, len(body), 90)]
+    no_heading = fulltext.analyse(['Photon correlation spectroscopy\nN. Kiper,1 B. Evrard1\n1Institute for Quantum '
+                                   'Electronics, ETH\n(Received 1 July 2026; published 12 December 2026)\n'
+                                   + '\n'.join(lines) + '\nDOI: 10.1103/xyz\nI. INTRODUCTION\nMore text here.'])
+    got = fulltext.abstract_of(no_heading)
+    assert got.startswith('We show that photon') and 'Institute' not in got and 'DOI' not in got
+    assert fulltext.abstract_of(fulltext.analyse(['Title only\nA. Author'])) == ''
+
+
+def test_an_article_is_never_a_title_alone(root, monkeypatch):
+    from agent_hub.newspaper import sources
+    paper, _hooks, fake = _paper(root, monkeypatch, backends=[], papers=2, background_slot=False,
+                                 exploration_slot=False)
+    real = sources.collect
+
+    def without_abstracts(*a, **k):
+        found = real(*a, **k)
+        for p in found:
+            p['abstract'] = ''
+        return found
+    monkeypatch.setattr(sources, 'collect', without_abstracts)
+    monkeypatch.setattr(sources, 'parse_crossref', lambda data: [])
+    from agent_hub.newspaper import fulltext
+    monkeypatch.setattr(fulltext, 'abstract_of', lambda info: '')
+    e = paper.edition(paper.start(wait=True))
+    assert e['articles'] == [] and any('Left out (not written, and no abstract to show)' in n for n in e['notes'])
+    # with the abstract read from the paper itself, it is shown (and says why it was not written)
+    monkeypatch.setattr(fulltext, 'abstract_of', lambda info: 'word ' * 60)
+    paper.store.update_state(shown=[])
+    e2 = paper.edition(paper.start(wait=True))
+    assert e2['articles'] and all(len(a['abstract'].split()) >= 30 and a['why_plain'] for a in e2['articles'])

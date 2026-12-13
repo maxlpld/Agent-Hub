@@ -1377,3 +1377,40 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 /* 0.20: the editing ribbon stays on one line (it scrolls sideways when the pane is narrow) */
 .latex-page .doc-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .latex-page .doc-ribbon > * { flex: none; }
+
+/* 0.20.1: one look for the tool rows of Code, LaTeX and Presentations; the Code start screen in cards; notices */
+.btn.back-btn { flex: none; border-radius: 50%; width: 32px; height: 32px; justify-content: center; }
+.btn.back-btn[hidden] { display: none; }
+.topbar .code-actions, .topbar .doc-actions { gap: 6px; align-items: center; }
+.topbar .code-actions > .btn, .topbar .doc-actions > .btn, .topbar .tool-group > .btn { height: 32px; }
+.btn.tool { background: transparent; border-color: var(--border); padding: 0 10px; font-weight: 500; }
+.btn.tool:hover { background: var(--surface-alt); }
+.topbar .code-actions > .btn.ghost, .topbar .doc-actions > .btn.ghost, .topbar .tool-group > .btn { width: 32px; padding: 0; justify-content: center; }
+.tool-group { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.tool-group > .btn { border: 0; border-radius: 0; }
+.tool-group > .btn + .btn { border-left: 1px solid var(--border); }
+.tool-group > .btn.active, .btn.ghost.active { background: var(--selection); color: var(--text); }
+.topbar .split-btn > .btn { height: 32px; }
+.welcome-card.code-home { max-width: 1120px; gap: 16px; }
+.code-welcome { padding: 28px 24px; }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 16px; align-items: start; }
+.home-card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.home-card h2, .home-card .code-latex h3 { font-size: 16px; margin: 0; }
+.home-card .code-latex { display: flex; flex-direction: column; gap: 10px; }
+.home-card p { margin: 0; }
+.home-label { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.home-list { display: flex; flex-direction: column; gap: 6px; }
+.home-card .recent-folder { background: transparent; }
+.home-card .host-folders { margin-bottom: 0; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.home-card .host-folder { background: var(--window); }
+.home-hint { text-align: center; margin: 4px 0 0; }
+.home-card .no-tex { margin: 0; background: var(--window); }
+.toast { background: var(--surface); color: var(--text); border: 1px solid var(--border); font: inherit; font-size: 13px; }
+.toast.error { background: var(--surface); color: var(--text); border-color: var(--error); box-shadow: inset 3px 0 0 var(--error), var(--shadow); }
+.toast.with-action .btn { color: var(--text); border-color: var(--border); }
+.toast.notice { padding: 8px 8px 8px 12px; max-width: min(560px, 92vw); }
+.notice-row { display: flex; align-items: center; gap: 8px; }
+.notice-row > .icon { color: var(--muted); flex: none; }
+.notice-text { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; flex: 1; }
+.notice-detail { margin: 6px 4px 2px 26px; line-height: 1.45; }

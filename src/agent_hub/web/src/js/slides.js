@@ -460,7 +460,9 @@ export class SlidesView {
     this.titleEl = h('h1', {}, 'Presentations');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row doc-actions' });
-    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
+    this.backEl = button('All presentations', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn',
+      onclick: async () => { await this.save(); store(LAST, ''); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } });
+    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'doc-main slides-main' });
     this.page = h('div', { class: 'doc-page slides-page' }, top, this.mainEl);
     container.append(this.page);
@@ -474,6 +476,7 @@ export class SlidesView {
   welcome() {
     this.path = '';
     this.deck = null;
+    this.backEl.hidden = true;
     this.titleEl.textContent = 'Presentations';
     put(this.subEl, h('span', { class: 'muted' }, 'Talks and slides with LaTeX formulas, made and presented here — from the computer or the phone.'));
     put(this.actionsEl);
@@ -605,9 +608,9 @@ export class SlidesView {
     if (!this.deck) return;
     this.titleEl.textContent = this.title() + (this.dirty ? ' •' : '');
     put(this.subEl, h('span', { class: 'muted small-text' }, `Slide ${this.index + 1} of ${this.slides().length} · ${this.deck.size}`));
+    this.backEl.hidden = false;
     put(this.actionsEl,
-      button('All', { icon: 'arrow-left', kind: 'ghost', title: 'Back to all presentations', onclick: async () => { await this.save(); store(LAST, ''); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } }),
-      button('File', { icon: 'menu', kind: 'ghost', title: 'New, open, import, save as, templates, export', onclick: (e) => this.fileMenu(e.currentTarget) }),
+      button('File', { icon: 'menu', kind: 'tool', title: 'New, open, import, save as, templates, export', onclick: (e) => this.fileMenu(e.currentTarget) }),
       button('Slides', { icon: 'sidebar', iconOnly: true, kind: this.sizes.thumbsOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('thumbsOpen') }),
       ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Add a figure from ${app.name}`, onclick: (e) => menu(e.currentTarget, [
         { label: 'Export the open scan onto a new slide…', onclick: () => this.exportFromScan(app, 'new') },

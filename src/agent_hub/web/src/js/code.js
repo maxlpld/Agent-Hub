@@ -4,7 +4,7 @@
 // change accepted or rejected on its own. Run starts the open file in the folder's .venv; when it fails, one click
 // asks Mona to look at the error.
 import { api } from './api.js';
-import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put } from './ui.js';
+import { h, icon, button, clear, toast, notice, menu, dialog, confirmDialog, promptDialog, put } from './ui.js';
 import { Editor } from './editor.js';
 import { highlightLines, languageOf } from './highlight.js';
 import { renderPreview, codeSource, previewKind, documentMarkdown, kindIcon, download } from './preview.js';
@@ -35,6 +35,7 @@ export class CodeView {
     this.expanded = new Set(['']);
     this.dirs = {};
     this.changes = [];
+    this.venvSaid = new Set();                          // folders already told they have no .venv (this session)
     this.jobs = {};
     this.runJob = '';
     this.termJob = '';
@@ -60,7 +61,8 @@ export class CodeView {
     this.titleEl = h('h1', {}, 'Code');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row code-actions' });
-    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
+    this.backEl = button('All folders and projects', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn', onclick: () => this.goHome() });
+    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'code-main' });
     this.page = h('div', { class: 'code-page' }, top, this.mainEl);
     container.append(this.page);
@@ -102,8 +104,9 @@ export class CodeView {
   welcome() {
     this.folder = '';
     store(LAST, '');                                     // coming back to Code shows this list, not the last folder
+    this.backEl.hidden = true;
     this.titleEl.textContent = 'Code';
-    put(this.subEl, h('span', { class: 'muted' }, 'Open a folder to edit, run and improve its code with Mona.'));
+    put(this.subEl, h('span', { class: 'muted' }, 'Folders of code, LaTeX projects and the folders of linked applications.'));
     put(this.actionsEl);
     const ov = this.overview || { folders: [], projects: [] };
     const pathInput = h('input', { type: 'text', placeholder: (ov.home || '~') + '/my-project', 'aria-label': 'Folder path' });
@@ -112,20 +115,23 @@ export class CodeView {
     const row = (f, sub) => h('button', { type: 'button', class: 'recent-folder', title: f.path, onclick: () => this.openFolder(f.path) },
       icon('folder'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, f.name || baseName(f.path)),
         h('span', { class: 'muted small-text recent-path' }, sub || f.path)));
+    const recent = [...ov.folders.map((f) => row(f)), ...ov.projects.filter((p) => !ov.folders.some((f) => f.path === p.path)).map((p) => row({ path: p.path, name: p.name }, 'Mona project · ' + p.path))];
+    // 0.20.1: one screen, three kinds of things: your folders, LaTeX, and the folders of linked applications by
+    // category. Mona's own documents are not listed here (presentations have their page).
+    const linked = hostFolderGroups(ov, (f) => this.openFolder(f.path));
     put(this.mainEl, h('div', { class: 'code-welcome' },
-      h('div', { class: 'welcome-card' },
-        h('h2', {}, 'Open a folder'),
-        h('p', { class: 'muted' }, 'Its files appear on the left. Run Python in the folder\'s .venv (found by itself), install packages, and ask Mona to write, fix or improve the code: you see every change and accept or reject it.'),
-        h('div', { class: 'row' }, button('Browse…', { kind: 'primary', icon: 'folder-open', onclick: () => this.browse() }),
-          pathInput, button('Open', { onclick: openTyped })),
-        // 0.16: the folders of the application Mona runs in; 0.18: of every linked application (SPM Studio, also
-        // from another computer through the server) and Mona's documents, by application and category
-        this.latexBox = h('div', { class: 'code-latex' }),
-        ...hostFolderGroups(ov, (f) => this.openFolder(f.path)),
-        ov.folders.length ? h('h3', {}, 'Recent') : null,
-        ...ov.folders.map((f) => row(f)),
-        ov.projects.length ? h('h3', {}, 'Mona projects') : null,
-        ...ov.projects.map((p) => row({ path: p.path, name: p.name }, p.path)))));
+      h('div', { class: 'welcome-card code-home' },
+        h('div', { class: 'home-grid' },
+          h('section', { class: 'home-card' },
+            h('h2', {}, 'Folders'),
+            h('p', { class: 'muted small-text' }, 'Edit, run and improve code with Mona: you see every change and accept or reject it.'),
+            h('div', { class: 'row' }, button('Browse…', { kind: 'primary', icon: 'folder-open', onclick: () => this.browse() }),
+              pathInput, button('Open', { onclick: openTyped })),
+            recent.length ? h('div', { class: 'home-label' }, 'Recent') : null,
+            h('div', { class: 'home-list' }, recent.slice(0, 8))),
+          h('section', { class: 'home-card' }, this.latexBox = h('div', { class: 'code-latex' }))),
+        ...linked,
+        linked.length ? null : h('p', { class: 'muted small-text home-hint' }, 'An application linked with Mona lists its folders here, by category, once it has been opened on a computer where this Mona is set up.'))));
     // 0.20: LaTeX projects are part of Code: new, import, open — each opens with its live PDF
     const box = this.latexBox;
     const latex = this.hooks.latex && this.hooks.latex();
@@ -279,30 +285,36 @@ export class CodeView {
   renderTop() {
     if (!this.folder) return;
     const py = (this.info && this.info.python) || {};
+    this.backEl.hidden = false;
     this.titleEl.textContent = baseName(this.folder);
     this.titleEl.title = this.folder;
     const pending = this.changes.length;
     put(this.subEl,
-      py.venv ? h('button', { type: 'button', class: 'pill', title: py.python, onclick: () => this.packages() }, icon('check'),
-        `${py.venv}${py.version ? ' · Python ' + py.version : ''}`)
-        : h('button', { type: 'button', class: 'pill warn-pill', title: 'Create a virtual environment for this folder', onclick: () => this.createVenv() },
-          icon('plus'), 'No virtual environment: create .venv'),
+      h('span', { class: 'muted small-text code-folder-path', title: this.folder }, this.folder),
+      py.venv ? h('button', { type: 'button', class: 'pill', title: py.python, onclick: () => this.packages() },
+        `${py.venv}${py.version ? ' · Python ' + py.version : ''}`) : null,
       pending ? h('button', { type: 'button', class: 'pill review-pill', onclick: () => { this.sideTab = 'changes'; this.renderTree(); } },
-        icon('merge'), `${pending} file${pending > 1 ? 's' : ''} changed by Mona`) : null,
-      h('span', { class: 'muted small-text code-folder-path', title: this.folder }, this.folder));
+        icon('merge'), `${pending} file${pending > 1 ? 's' : ''} changed by Mona`) : null);
+    // 0.20.1: a folder of Python code without a virtual environment: said once, as a notice that leaves by itself
+    // (a folder of notes or LaTeX is not asked for one)
+    if (!py.venv && py.has_python && !this.venvSaid.has(this.folder)) {
+      this.venvSaid.add(this.folder);
+      notice('This folder has no virtual environment yet.', { label: 'Create .venv', onclick: () => this.createVenv(),
+        detail: 'Run and Packages use the folder\'s own environment (.venv). Without one they use the Python of the computer where Mona runs.' });
+    }
     const running = this.runJob && this.jobs[this.runJob] && this.jobs[this.runJob].state === 'running';
     const runBtn = button(running ? 'Running…' : 'Run', { kind: 'primary', icon: 'run', onclick: () => this.run() });
     runBtn.title = 'Run the open file (F5)' + (this.info && this.info.run_command ? ` · run command: ${this.info.run_command}` : '');
+    const toggle = (key, label, ic) => button((this.sizes[key] ? 'Hide ' : 'Show ') + label, { icon: ic, iconOnly: true,
+      kind: this.sizes[key] ? 'ghost active' : 'ghost', onclick: () => this.toggle(key) });
     put(this.actionsEl,
-      button('All folders', { icon: 'arrow-left', kind: 'ghost code-home', title: 'Back to the folders and projects of the Code page', onclick: () => this.goHome() }),
       h('span', { class: 'split-btn' }, runBtn,
         button('Run options', { icon: 'chevron-down', iconOnly: true, kind: 'primary', onclick: (e) => this.runMenu(e.currentTarget) })),
       running ? button('Stop', { icon: 'stop', kind: 'danger', onclick: () => this.stop(this.runJob) }) : null,
-      button(this.sizes.sideOpen ? 'Hide the files' : 'Show the files', { icon: 'sidebar', iconOnly: true, kind: 'ghost', onclick: () => this.toggle('sideOpen') }),
-      button('Packages', { icon: 'download', kind: 'ghost', onclick: () => this.packages() }),
-      button('Format', { icon: 'sparkle', iconOnly: true, kind: 'ghost', onclick: () => this.format() }),
-      button(this.sizes.panelOpen ? 'Hide the output (Ctrl+`)' : 'Show the output (Ctrl+`)', { icon: 'layout-single', iconOnly: true, kind: 'ghost', onclick: () => this.toggle('panelOpen') }),
-      button(this.sizes.chatOpen ? 'Hide Mona' : 'Show Mona', { icon: 'chat', iconOnly: true, kind: this.sizes.chatOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('chatOpen') }),
+      button('Packages', { icon: 'download', kind: 'tool', onclick: () => this.packages() }),
+      button('Format', { icon: 'sparkle', kind: 'tool', title: 'Format the open file', onclick: () => this.format() }),
+      h('span', { class: 'tool-group', role: 'group', 'aria-label': 'Panes' },
+        toggle('sideOpen', 'the files', 'sidebar'), toggle('panelOpen', 'the output (Ctrl+`)', 'layout-single'), toggle('chatOpen', 'Mona', 'chat')),
       button('More', { icon: 'more', iconOnly: true, kind: 'ghost', onclick: (e) => this.moreMenu(e.currentTarget) }));
   }
 
@@ -1277,7 +1289,7 @@ function hostFolderGroups(ov, open) {
   const groups = new Map();
   for (const f of ov.host_folders || []) {
     const app = f.app || ov.host || 'This application';
-    if (app === 'Mona' && f.name === 'LaTeX projects') continue;      // 0.20: listed above, with their own editor
+    if (app === 'Mona') continue;      // 0.20.1: Mona's own documents have their pages (LaTeX above, Presentations)
     if (!groups.has(app)) groups.set(app, new Map());
     const cats = groups.get(app);
     const cat = f.category || '';
@@ -1286,15 +1298,17 @@ function hostFolderGroups(ov, open) {
   }
   const out = [];
   for (const [app, cats] of groups) {
-    out.push(h('h3', {}, app));
+    const synced = [...cats.values()].some((list) => list.some((f) => f.synced));
+    const card = h('section', { class: 'home-card linked-app' },
+      h('div', { class: 'row' }, h('h2', { class: 'grow' }, app), synced ? h('span', { class: 'pill' }, 'kept in step with ' + app) : null));
     for (const [cat, list] of cats) {
-      if (cat) out.push(h('div', { class: 'host-category muted small-text' }, cat));
-      out.push(h('div', { class: 'host-folders' }, list.map((f) =>
+      if (cat) card.append(h('div', { class: 'home-label host-category' }, cat));
+      card.append(h('div', { class: 'host-folders' }, list.map((f) =>
         h('button', { type: 'button', class: 'host-folder', title: f.path + (f.guide ? '\nGuide: ' + f.guide : ''), onclick: () => open(f) },
           icon('folder'), h('span', { class: 'recent-name' }, f.name),
-          f.hint ? h('span', { class: 'muted small-text' }, f.hint) : null,
-          f.synced ? h('span', { class: 'muted small-text' }, 'synced with ' + app) : null))));
+          f.hint ? h('span', { class: 'muted small-text' }, f.hint) : null))));
     }
+    out.push(card);
   }
   return out;
 }

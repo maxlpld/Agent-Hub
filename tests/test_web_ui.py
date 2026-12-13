@@ -351,7 +351,7 @@ def test_latex_and_presentations_pages_in_the_browser(served):
             assert starts == [], 'the page keeps starting compilations'
             page.click('button:has-text("Logs")')
             _wait(page, api, '.log-head')
-        page.click('.doc-actions button:has-text("Code")')      # the way back to the list
+        page.click('.topbar .back-btn')                         # the way back to the list
         _wait(page, api, '.code-latex .recent-folder')
         page.goto(handle.url + '/#/slides')
         _wait(page, api, '.welcome-card h2')
