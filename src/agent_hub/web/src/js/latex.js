@@ -86,7 +86,8 @@ export class LatexView {
     this.titleEl = h('h1', {}, 'LaTeX');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row doc-actions' });
-    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
+    this.backEl = button('All folders and projects (Code)', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn', onclick: () => this.welcomeAgain() });
+    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'doc-main' });
     this.page = h('div', { class: 'doc-page latex-page' }, top, this.mainEl);
     container.append(this.page);
@@ -317,12 +318,11 @@ export class LatexView {
     put(this.subEl, h('span', { class: 'muted small-text' }, info.main || 'no main document'), badge,
       this.compileState ? h('span', { class: 'muted small-text' }, this.compileState) : null);
     put(this.actionsEl,
-      button('Code', { icon: 'arrow-left', kind: 'ghost', title: 'Back to the folders and projects of the Code page', onclick: () => this.welcomeAgain() }),
-      button('Menu', { icon: 'menu', kind: 'ghost', title: 'Project: new, import, save as, templates, download', onclick: (e) => this.projectMenu(e.currentTarget) }),
+      button('Menu', { icon: 'menu', kind: 'tool', title: 'Project: new, import, save as, templates, download', onclick: (e) => this.projectMenu(e.currentTarget) }),
       button('Files', { icon: 'sidebar', iconOnly: true, kind: this.sizes.sideOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('sideOpen') }),
       ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Insert a figure from ${app.name}`, onclick: (e) => this.fromAppMenu(e.currentTarget, app) })),
-      button('Packages', { icon: 'download', kind: 'ghost', title: 'Find a LaTeX package by name, add it to the document and install it', onclick: () => this.addPackageDialog() }),
-      button(info.overleaf ? 'Sync (linked)' : 'Sync', { icon: 'share', kind: 'ghost', title: info.overleaf ? 'Linked to the online project ' + info.overleaf : 'Push this project to an online LaTeX service through Git, or pull its changes', onclick: (e) => this.overleafMenu(e.currentTarget) }),
+      button('Packages', { icon: 'download', kind: 'tool', title: 'Find a LaTeX package by name, add it to the document and install it', onclick: () => this.addPackageDialog() }),
+      button(info.overleaf ? 'Sync (linked)' : 'Sync', { icon: 'share', kind: 'tool', title: info.overleaf ? 'Linked to the online project ' + info.overleaf : 'Push this project to an online LaTeX service through Git, or pull its changes', onclick: (e) => this.overleafMenu(e.currentTarget) }),
       button(this.sizes.chatOpen ? 'Hide Mona' : 'Mona', { icon: 'ai', kind: this.sizes.chatOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('chatOpen') }),
       h('span', { class: 'sep' }),
       button('Auto-compile', { icon: 'refresh', kind: this.autoOn() ? 'ghost active' : 'ghost', title: 'Compile automatically while you type', onclick: () => this.setConf({ latex_autocompile: !this.autoOn() }).then(() => { this.renderTop(); if (this.autoOn()) this.compile(); }) }),

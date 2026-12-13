@@ -163,9 +163,9 @@ def test_latex_is_part_of_the_code_page():
     assert "item('latex'" not in app and "item('slides', 'Presentations', 'slides', 'Ctrl+8')" in app
     assert "view === 'code' && state.view === 'latex'" in app            # Code stays lit in the LaTeX editor
     code = (JS / 'code.js').read_text(encoding='utf8')
-    assert 'latex.codeCard()' in code and "button('All folders'" in code and "store(LAST, '');" in code
+    assert 'latex.codeCard()' in code and "kind: 'ghost back-btn'" in code and "store(LAST, '');" in code
     latex = (JS / 'latex.js').read_text(encoding='utf8')
-    assert "button('Code', { icon: 'arrow-left'" in latex and 'importAny()' in latex and "button('Install LaTeX'" in latex
+    assert "kind: 'ghost back-btn'" in latex and 'importAny()' in latex and "button('Install LaTeX'" in latex
 
 
 def test_no_other_product_is_named_on_the_document_pages():
@@ -179,3 +179,42 @@ def test_no_other_product_is_named_on_the_document_pages():
     for f in (ROOT / 'src' / 'agent_hub' / 'resources' / 'document_templates').rglob('*'):
         if f.is_file() and f.suffix in ('.tex', '.md', '.json'):
             assert 'SPM Studio' not in f.read_text(encoding='utf8') and 'Overleaf' not in f.read_text(encoding='utf8'), f
+
+
+# ------------------------------------------------------------------ 0.20.1
+def test_guides_and_templates_of_an_earlier_version_are_brought_up_to_date(docs):
+    from agent_hub.documents import settings, store, templates
+    roots = store.ensure()
+    guide = roots['latex'] / 'README.md'
+    guide.write_text('# LaTeX projects of Mona\n\nEach folder here is one LaTeX project, like an Overleaf project: …', encoding='utf8')
+    store.ensure()
+    assert 'Overleaf' not in guide.read_text(encoding='utf8') and "Mona's Code page" in guide.read_text(encoding='utf8')
+    guide.write_text('My own notes')                       # a guide the user wrote stays
+    store.ensure()
+    assert guide.read_text(encoding='utf8') == 'My own notes'
+    folder = templates.folder('latex')
+    (folder / 'README.md').write_text('# LaTeX templates — how to build one for SPM Studio', encoding='utf8')
+    (folder / 'mine.tex').write_text('my own template')
+    templates.folder('latex')
+    assert 'SPM Studio' not in (folder / 'README.md').read_text(encoding='utf8') and (folder / 'mine.tex').read_text() == 'my own template'
+
+
+def test_a_virtual_environment_is_only_asked_for_python_code(tmp_path):
+    from agent_hub.code import pyenv
+    notes = tmp_path / 'notes'
+    notes.mkdir()
+    (notes / 'README.md').write_text('# hi')
+    assert pyenv.info(notes)['has_python'] is False
+    code = tmp_path / 'code'
+    (code / 'pkg').mkdir(parents=True)
+    (code / 'pkg' / 'mod.py').write_text('x = 1')
+    assert pyenv.info(code)['has_python'] is True
+    js = (JS / 'code.js').read_text(encoding='utf8')
+    assert 'warn-pill' not in js and '!py.venv && py.has_python' in js and "notice('This folder has no virtual environment yet.'" in js
+
+
+def test_the_code_start_screen_shows_linked_applications_not_monas_own_documents():
+    js = (JS / 'code.js').read_text(encoding='utf8')
+    assert "if (app === 'Mona') continue;" in js and "class: 'home-card linked-app'" in js
+    for name in ('code.js', 'latex.js', 'slides.js'):
+        assert "kind: 'ghost back-btn'" in (JS / name).read_text(encoding='utf8'), name

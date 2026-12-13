@@ -436,6 +436,7 @@ class LocalWriter(Writer):
 
 class CliWriter(Writer):
     """A subscription agent (Claude Code or Codex) in print mode — only when the user chose it explicitly."""
+    metered = False        # 0.20.1: prepaid: the token budget and the cost cap do not apply (the usage guard does)
 
     def __init__(self, backend: dict, model: str = '', run=None):
         self.backend, self.run = backend, run or subprocess.run
@@ -574,7 +575,9 @@ def make_writer(backend: dict, client, conf: dict, api_key_for=None):
 def plan(jobs: list[dict], writer: Writer, pre: str, conf: dict, spent: int = 0) -> tuple[list[dict], dict]:
     """The jobs this writer may do within the daily budget (fewer papers when over), and their estimate.
     Local models are not limited by the budget."""
-    if not writer.cloud:
+    if not writer.cloud or not getattr(writer, 'metered', True):
+        # 0.20.1: a subscription (Claude Code, Codex) is not billed by the token: the daily token budget and the
+        # cost cap are for pay-per-use keys. Its own limit is the usage guard.
         return jobs, estimate(jobs, pre, '', False)
     budget = int(conf.get('daily_token_budget') or 0)
     cap = float(conf.get('cost_cap_usd') or 0)
@@ -620,7 +623,7 @@ def write_all(jobs: list[dict], writers: list[Writer], pre: str, conf: dict, dea
                 continue
             results[j['id']] = {'article': art, 'writer': w.name, 'usage': usage, 'model': w.model, 'key': w.key}
             rows.append(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud))
-            if w.cloud:
+            if w.cloud and getattr(w, 'metered', True):
                 spent += int(usage.get('input_tokens') or 0) + int(usage.get('output_tokens') or 0)
         # 0.19: the fact checker reads the source again and corrects each article (the same model, a second call)
         review = [{'id': j['id'], 'user': review_message(j['source'], results[j['id']]['article'])}
@@ -636,7 +639,7 @@ def write_all(jobs: list[dict], writers: list[Writer], pre: str, conf: dict, dea
                     continue
                 text, usage = checked[r['id']]
                 rows.append(dict(usage, backend=w.key, group=w.group, model=w.model, cloud=w.cloud, step='review'))
-                if w.cloud:
+                if w.cloud and getattr(w, 'metered', True):
                     spent += int(usage.get('input_tokens') or 0) + int(usage.get('output_tokens') or 0)
                 try:
                     art = validate(text)

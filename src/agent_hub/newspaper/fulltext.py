@@ -476,6 +476,51 @@ def full_source(info: dict, abstract: str, token_cap: int = 24000) -> str:
     return ('\n'.join(out) + ('\n' + captions if captions else '')).strip()
 
 
+_NOT_ABSTRACT = re.compile(r'(?i)(university|universit|institut|department|laborator|@|\bet al\b|received|accepted|'
+                           r'published|copyright|©|licen[cs]e|\bdoi\b|https?://|^\s*\d+\s*$|creative commons)')
+
+
+def abstract_of(info: dict) -> str:
+    """0.20.1: the paper's own abstract, read from its first page, for the papers whose metadata has none (an
+    article is never shown with a title alone). With an "Abstract" heading: what follows it. Without one (many
+    journals print none): the first long run of sentences after the title, the authors and their addresses, up to
+    the first section heading. At most about 300 words; '' when nothing convincing is found."""
+    pages = info.get('pages') or []
+    if not pages:
+        return ''
+    first = pages[0]
+    m = re.search(r'(?is)(?:^|\n)\s*abstract\b[\s:.—–-]*(.+?)(?=\n\s*(?:keywords?|(?:[1I][.\s]+)?introduction|'
+                  r'pacs|doi)\b|\Z)', first)
+    text = ''
+    if m and len(m.group(1).split()) >= 40:
+        text = m.group(1)
+    else:
+        lines = first.splitlines()
+        stop = min([s['line'] for s in info.get('sections') or [] if s['page'] == 1] or [len(lines)])
+        run, best = [], []
+        for line in lines[:stop] if stop > 8 else lines:
+            words = line.split()
+            if len(words) >= 7 and not _NOT_ABSTRACT.search(line):
+                run.append(line.strip())
+            else:
+                if sum(len(x.split()) for x in run) > sum(len(x.split()) for x in best):
+                    best = run
+                run = []
+                if best and sum(len(x.split()) for x in best) >= 60:
+                    break
+        if sum(len(x.split()) for x in run) > sum(len(x.split()) for x in best):
+            best = run
+        if sum(len(x.split()) for x in best) >= 50:
+            text = ' '.join(best)
+    words = ' '.join(text.split()).split()
+    if len(words) < 40:
+        return ''
+    out = ' '.join(words[:320])
+    if len(words) > 320:
+        out = out.rsplit('. ', 1)[0] + '.'
+    return out
+
+
 def readable(info: dict) -> bool:
     """Did the extraction give a paper's worth of text (a scanned PDF or a one-page notice does not)?"""
     if sum(len(t.split()) for t in info.get('pages') or []) >= 600:

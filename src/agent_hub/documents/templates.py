@@ -62,6 +62,21 @@ def folder(kind: str) -> Path:
                     shutil.copytree(entry, target, dirs_exist_ok=True)
                 else:
                     shutil.copy2(entry, target)
+    else:
+        # 0.20.1: the guide and the template texts of an earlier version named other products: the copies Mona
+        # made are brought up to date (a file the user wrote does not carry these sentences)
+        source = BUNDLED / (LATEX_FOLDER if kind == 'latex' else SLIDES_FOLDER)
+        host = 'SPM' + ' Studio'                           # (searched for, never shown)
+        marks = ('for ' + host, 'from ' + host, 'Over' + 'leaf', host + "'s Graphite", '(' + host + ')')
+        try:
+            for bundled in source.rglob('*'):
+                if not bundled.is_file() or bundled.suffix not in ('.md', '.tex', '.json'):
+                    continue
+                target = d / bundled.relative_to(source)
+                if target.is_file() and any(m in target.read_text(encoding='utf8', errors='replace') for m in marks):
+                    shutil.copy2(bundled, target)
+        except OSError:
+            pass
     return d
 
 

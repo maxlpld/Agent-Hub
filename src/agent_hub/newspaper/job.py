@@ -412,6 +412,12 @@ class Newspaper:
                 a['why_plain'] = self._why_plain(a, a['id'] in job_ids, writers, skip_notes, errors)
                 self.store.cache(a['id'], source_text=a['_source'], figures=a.get('_figures') or [],
                                  references=a.get('_refs') or [], title=a.get('title', ''))
+        # 0.20.1: an article is never a title alone: what could be neither written nor shown with its abstract is
+        # left out, and the edition says why
+        for a in [a for a in prepared if not a.get('text') and len((a.get('abstract') or '').split()) < 30]:
+            edition['notes'].append(f"Left out (not written, and no abstract to show): {a.get('title', '')[:110]} — "
+                                    + (a.get('why_plain') or 'no model could write it'))
+            prepared.remove(a)
         # 8. publish
         self._progress(edition, 'publish')
         for row in rows:
@@ -562,6 +568,8 @@ class Newspaper:
                     raise ValueError('the PDF holds too little text to read (a scan, or not the paper itself)')
                 path = self.store.files_dir(eid) / (st.cache_key(a['id']) + '.pdf')
                 path.write_bytes(got['pdf'])
+                if len((a.get('abstract') or '').split()) < 30:       # 0.20.1: no abstract in the metadata:
+                    a['abstract'] = fulltext.abstract_of(info) or a.get('abstract', '')   # the paper's own
                 a['_source'] = fulltext.full_source(info, a.get('abstract', ''), conf['token_cap'])
                 a['_figures'] = info['figures']
                 a['_refs'] = info['references'] or [{'doi': r.get('doi', ''), 'text': r.get('title', '')}
@@ -864,7 +872,9 @@ class Newspaper:
             if x and x[0] in ('writer-error', 'schema', 'budget'):
                 errors.append(f'{x[1]}: {x[0].replace("-", " ")}' + (f' ({str(x[2])[:160]})' if len(x) > 2 and x[0] != 'budget' else ''))
             self._log(*x)
-        results, rows = write.write_all([job], writers, pre, conf, None, wlog)
+        # "Write it now" is the reader's own request for this one article: the daily budget does not stop it
+        results, rows = write.write_all([job], writers, pre, dict(conf, daily_token_budget=0, cost_cap_usd=0), None,
+                                        wlog)
         for row in rows:
             self.hooks.record_usage(dict(row, edition=eid))
         res = results.get(a['id'])
