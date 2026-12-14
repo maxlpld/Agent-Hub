@@ -18,7 +18,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from .settings import SLIDE_SIZES
+from .settings import ALL_SIZES, POSTER_SIZES, SLIDE_SIZES  # noqa: F401  (SLIDE_SIZES: used by importers)
 
 FORMAT = 'spm-deck-v1'
 SUFFIX = '.spmdeck'
@@ -49,7 +49,7 @@ def new_id() -> str:
 
 
 def slide_size(size: str) -> tuple[float, float]:
-    return SLIDE_SIZES.get(size, SLIDE_SIZES['16:9'])
+    return ALL_SIZES.get(size, SLIDE_SIZES['16:9'])
 
 
 def text_html(text: str, *, size: float, color: str, font: str, bold: bool = False, align: str = 'left') -> str:
@@ -217,7 +217,7 @@ def validate(deck: dict) -> dict:
     if not isinstance(deck, dict) or deck.get('format') != FORMAT:
         raise DeckError('Not a presentation (format spm-deck-v1)')
     size = deck.get('size', '16:9')
-    if size not in SLIDE_SIZES:
+    if size not in ALL_SIZES:                             # 0.21: a poster is a deck of a poster size
         size = '16:9'
     w, h = slide_size(size)
     out = {'format': FORMAT, 'title': str(deck.get('title', 'Presentation')), 'size': size, 'width': w,

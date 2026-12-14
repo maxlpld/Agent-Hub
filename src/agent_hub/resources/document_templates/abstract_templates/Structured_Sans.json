@@ -1,0 +1,40 @@
+{
+  "format": "mona-abstract-template-v1",
+  "name": "Structured abstract (sans serif)",
+  "description": "A4, one page, Arial 11 pt, left aligned: Background, Methods, Results, Conclusion.",
+  "page": {
+    "size": "A4",
+    "orientation": "portrait",
+    "margins_mm": [
+      20,
+      20,
+      20,
+      20
+    ]
+  },
+  "page_limit": 1,
+  "styles": {
+    "base": {
+      "font-family": "Arial",
+      "font-size": "11pt"
+    },
+    "body": {
+      "text-align": "left",
+      "margin-bottom": "6pt"
+    },
+    "title": {
+      "text-align": "left",
+      "font-size": "14pt"
+    },
+    "authors": {
+      "text-align": "left",
+      "font-size": "11pt"
+    },
+    "affiliation": {
+      "text-align": "left",
+      "font-size": "10pt",
+      "margin-bottom": "10pt"
+    }
+  },
+  "html": "<p data-role=\"title\">Title of the abstract</p><p data-role=\"authors\"><u>Presenting Author</u>, Second Author</p><p data-role=\"affiliation\">Affiliation, City, Country</p><p data-role=\"body\"><b>Background.</b> The question and why it matters.</p><p data-role=\"body\"><b>Methods.</b> What you did, with what.</p><p data-role=\"body\"><b>Results.</b> What you found, with the numbers that matter.</p><p data-role=\"body\"><b>Conclusion.</b> What it means.</p>"
+}

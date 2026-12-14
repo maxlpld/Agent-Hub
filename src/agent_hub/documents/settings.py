@@ -3,7 +3,8 @@
 Stored as JSON in ``<data>/documents/settings.json`` of the engine, so every device (computer, phone) sees the same
 ones. Secrets (the Overleaf Git token) go to the keyring or the engine's vault, never to this file.
 
-Projects live in ``<documents>/LaTeX/<Project>/`` and ``<documents>/Presentations/<Deck>/``; ``<documents>`` is
+Projects live in ``<documents>/LaTeX/<Project>/``, ``<documents>/Presentations/<Deck>/`` and (0.21)
+``<documents>/Posters/<Project>/``; ``<documents>`` is
 ``~/Documents/Mona`` on a computer with a Documents folder, else ``<data>/documents`` (the server).
 """
 from __future__ import annotations
@@ -18,6 +19,12 @@ ENGINE_LABELS = {'latexmk': 'latexmk (pdfLaTeX, runs BibTeX/Biber automatically)
                  'pdflatex': 'pdfLaTeX', 'xelatex': 'XeLaTeX', 'lualatex': 'LuaLaTeX',
                  'tectonic': 'Tectonic'}
 SLIDE_SIZES = {'16:9': (960.0, 540.0), '4:3': (960.0, 720.0), '16:10': (960.0, 600.0)}
+# 0.21: posters are one-page decks. Their paper (millimetres) decides the page of the PDF; on the page a poster is
+# 960 points wide like a slide, so the same editor, items and templates work.
+POSTER_PAPER = {'A0 portrait': (841.0, 1189.0), 'A0 landscape': (1189.0, 841.0), 'A1 portrait': (594.0, 841.0),
+                'A1 landscape': (841.0, 594.0), '36 x 48 in': (914.4, 1219.2), '48 x 36 in': (1219.2, 914.4)}
+POSTER_SIZES = {name: (960.0, round(960.0 * h / w, 2)) for name, (w, h) in POSTER_PAPER.items()}
+ALL_SIZES = {**SLIDE_SIZES, **POSTER_SIZES}
 
 DEFAULTS = {
     'documents_root': '',           # '' → ~/Documents/Mona, or <data>/documents without a Documents folder
@@ -33,6 +40,9 @@ DEFAULTS = {
     'slides_default_template': 'Clean_Light',
     'slides_size': '16:9',
     'slides_autosave': True,
+    'abstract_default_template': 'Conference_Abstract',   # 0.21: the Poster page
+    'poster_default_template': 'Clean',
+    'poster_size': 'A0 portrait',
     'formula_preamble': '\\usepackage{amsmath,amssymb,bm}\n\\usepackage{siunitx}',
     'formula_autorender': True,
     'overleaf_server': 'https://www.overleaf.com',
@@ -88,6 +98,8 @@ def load() -> dict:
         data['latex_engine'] = 'latexmk'
     if data['slides_size'] not in SLIDE_SIZES:
         data['slides_size'] = '16:9'
+    if data['poster_size'] not in POSTER_SIZES:
+        data['poster_size'] = 'A0 portrait'
     return data
 
 
@@ -125,6 +137,10 @@ def latex_root(conf: dict | None = None) -> Path:
 
 def slides_root(conf: dict | None = None) -> Path:
     return documents_home(conf) / 'Presentations'
+
+
+def posters_root(conf: dict | None = None) -> Path:
+    return documents_home(conf) / 'Posters'
 
 
 def templates_root(conf: dict | None = None) -> Path:

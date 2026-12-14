@@ -1,0 +1,18 @@
+{
+  "format": "mona-abstract-template-v1",
+  "name": "Extended abstract (two pages)",
+  "description": "A4, two pages, with section headings and a centred figure.",
+  "page": {
+    "size": "A4",
+    "orientation": "portrait",
+    "margins_mm": [
+      25,
+      25,
+      25,
+      25
+    ]
+  },
+  "page_limit": 2,
+  "styles": {},
+  "html": "<p data-role=\"title\">Title of the extended abstract</p><p data-role=\"authors\"><u>Presenting Author</u>, Second Author</p><p data-role=\"affiliation\">Affiliation, City, Country</p><p data-role=\"heading\">Introduction</p><p data-role=\"body\">The question and why it matters.</p><p data-role=\"heading\">Methods</p><p data-role=\"body\">What you did, with what.</p><p data-role=\"heading\">Results</p><p data-role=\"body\">What you found, with the numbers that matter.</p><figure class=\"ab-fig placeholder\" data-wrap=\"center\" style=\"width: 60%\"><div class=\"ab-ph\">Figure place holder</div><figcaption><b>Figure 1.</b> Caption of the figure.</figcaption></figure><p data-role=\"heading\">Conclusions</p><p data-role=\"body\">What it means and what comes next.</p><p data-role=\"heading\">References</p><p data-role=\"references\">[1] A. Author, B. Author, <i>Journal Name</i> <b>12</b>, 345 (2026).</p>"
+}

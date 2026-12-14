@@ -256,7 +256,26 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 | POST | `/api/v1/docs/slides/png` | PNG images of the slides drawn by the page, in a zip |
 | POST | `/api/v1/docs/formula` | a LaTeX box as SVG `{source, color, width_pt, align, preamble}` |
 
-Event: `docs.changed {kind, path, by: you | agent | compile | overleaf, …}`.
+### Posters (0.21)
+
+A project is a folder of `<documents>/Posters/`: `project.json`, `abstract.json` (the abstract, its text as cleaned HTML), `poster.spmdeck` (the poster: a presentation with one page of a poster size, opened with the `slides` routes above) and `media/`. `project` is the folder's name.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET / POST | `/api/v1/docs/poster` | projects, templates (abstract, poster), poster sizes, export formats, fonts / a new project `{title, event, deadline, abstract: template or "(none)", poster: bool, size, template}` |
+| GET / PATCH / DELETE | `/api/v1/docs/poster/project` | one project (`?project=`) / `{project, title, event, deadline, status, notes}` / delete (the folder moves to `.trash`) |
+| POST | `/api/v1/docs/poster/copy` | duplicate `{project, title}` |
+| GET | `/api/v1/docs/poster/zip` | the project as a zip (`?project=`) |
+| GET / POST / PUT | `/api/v1/docs/poster/abstract` | the abstract, its stylesheet (`{scope}` = the page) / create it `{project, template}` / save `{project, abstract, base_mtime}` (answers `conflict` when it changed) |
+| POST | `/api/v1/docs/poster/styles` | the stylesheet of an abstract being edited `{abstract}` (page setup, fonts) |
+| GET / POST | `/api/v1/docs/poster/media` | a figure (`?project=&file=media/…`) / add one (`?project=&name=`; a PDF becomes PNG) |
+| POST | `/api/v1/docs/poster/export` | the abstract as a file `{project, format: pdf, docx, odt, rtf, html, md, tex, txt}` → `{name, mime, data (base64), pages, page_limit}` |
+| POST | `/api/v1/docs/poster/import` | a file (`?name=&as=project|template&project=`): .docx, .html, .md, .txt become an abstract, .pptx, .zip, .spmdeck a poster, .json a template |
+| POST / DELETE | `/api/v1/docs/poster/template` | save a project's abstract or poster as a template `{project, kind, name}` / delete one (`?kind=&name=`) |
+| POST | `/api/v1/docs/poster/poster` | create the poster `{project, size, template, from_abstract}`: title, authors, text and figures of the abstract are placed on it |
+| POST | `/api/v1/docs/poster/sync` | bring the poster up to date with the abstract `{project}` → `{changed, added}` |
+
+Event: `docs.changed {kind: latex | slides | poster | settings, path, by: you | agent | compile | overleaf | abstract, …}`.
 
 ## Skills and tool servers
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.21.0 — Posters: the abstract to submit, and its poster
+
+- **A new page, Posters** (after Presentations, Ctrl+9). It opens on two choices — **New abstract** and **New
+  poster** — and on your **projects**: one per conference, each showing what it holds (abstract, poster), its
+  deadline and its status (draft, submitted, accepted, presented). A project opens on its abstract and its poster,
+  side by side, with a small picture of each.
+- **The abstract editor: a page like a text document.** Paragraph styles (title, authors, affiliation, heading,
+  text, caption, references), fonts and sizes, bold, italic, underline, strike, sub- and superscript, colours and
+  highlight, alignment, line and paragraph spacing, lists, indents, tables, links, symbols, formulas written in
+  LaTeX, lines and page breaks, find and replace, undo, zoom, word count. **Figures the text flows around** (left,
+  right or centred) with their caption; drag the corner to resize. It saves by itself.
+- **The page limit is watched.** The page shows where a page ends and turns the rest red beyond the limit of the
+  conference; the exported PDF says how many pages it really has. Paper, margins and the font of the whole text are
+  in *File › Page setup*.
+- **Export in the format the conference wants**: PDF, .docx, .odt, .rtf, HTML, Markdown, LaTeX, plain text. In the
+  .docx and .odt files the figure still has the text around it and the styles keep their names.
+- **Templates, yours included.** Four abstract templates and four poster templates come with Mona. *Import…* reads
+  the document a conference hands out (.docx, with its fonts, sizes, margins and figure) as a template or as a new
+  project; .html, .md and .txt work too, .pptx for posters. *Save as template…* keeps one of yours.
+- **From the abstract to the poster with one button.** *To poster* places the title, authors, affiliations, text,
+  figures with captions and references on a poster (A0, A1 or 36 × 48 in, portrait or landscape), with the
+  sections still to write. The poster opens in the presentation editor; *From the abstract* later brings it up to
+  date without moving your boxes. Its PDF has the size of the paper.
+- **Mona helps there too**: her pane in the abstract editor works in the project folder.
+- Servers get fonts with the widths of Times New Roman and Arial, so the PDF breaks its lines as the page does.
+
 ## 0.20.1 — Purrview writes with your subscription; a Code page that reads at a glance
 
 - **Purrview: Claude Code and Codex were refused "for the budget".** The daily token budget and the cost cap are

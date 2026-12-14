@@ -26,6 +26,9 @@ services:
         RUN apt-get update && apt-get install -y --no-install-recommends texlive-latex-recommended texlive-latex-extra \
               texlive-science texlive-fonts-recommended latexmk poppler-utils \
             && rm -rf /var/lib/apt/lists/*
+        # 0.21: the Poster page: fonts with the widths of Times New Roman and Arial for the PDF of an abstract
+        RUN apt-get update && apt-get install -y --no-install-recommends fonts-liberation \
+            && rm -rf /var/lib/apt/lists/*
         RUN useradd --create-home --shell /bin/bash agenthub && python3 -m venv /opt/agent-hub
         # The doubled dollar signs hand the variable to Docker's build (a single one would be filled in by Compose
         # from the host's shell); pip needs the wheel's real file name.

@@ -168,6 +168,25 @@ ICONS = {
     'zoom-out': '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/><path d="M8 11h6"/>',  # 0.18: LaTeX and Presentations
     'fit': '<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>',  # 0.18: LaTeX and Presentations
     'slides': '<rect x="3.5" y="4.5" width="17" height="11.5" rx="1.5"/><path d="M12 16v3.5"/><path d="M8 19.5h8"/>',  # 0.18: LaTeX and Presentations
+    # 0.21: the Poster page and its abstract editor
+    'poster': '<rect x="5.5" y="3" width="13" height="18" rx="1.5"/><path d="M8.5 7h7"/><path d="M8.5 10.5h2.5M8.5 13.5h2.5M8.5 16.5h2.5"/><rect x="13.5" y="10.5" width="2" height="6" rx=".5"/>',
+    'strike': '<path d="M5 12h14"/><path d="M16 7.6c-.6-1.5-2-2.6-4-2.6-2.4 0-4 1.3-4 3.1 0 .7.2 1.3.7 1.9"/><path d="M8 16.4c.6 1.5 2 2.6 4 2.6 2.4 0 4-1.3 4-3.2 0-.3 0-.6-.1-.8"/>',
+    'subscript': '<path d="M5 7l7 9M12 7l-7 9"/><path d="M15.5 15.6a1.8 1.8 0 0 1 3.5.5c0 1.6-3.5 2.3-3.5 3.9H19"/>',
+    'superscript': '<path d="M5 9l7 9M12 9l-7 9"/><path d="M15.5 5.6a1.8 1.8 0 0 1 3.5.5c0 1.6-3.5 2.3-3.5 3.9H19"/>',
+    'align-justify': '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
+    'indent': '<path d="M4 6h16M11 10h9M11 14h9M4 18h16"/><path d="M4.5 9.5l3 2.5-3 2.5"/>',
+    'outdent': '<path d="M4 6h16M11 10h9M11 14h9M4 18h16"/><path d="M7.5 9.5l-3 2.5 3 2.5"/>',
+    'line-spacing': '<path d="M11 6h9M11 12h9M11 18h9"/><path d="M5.5 5v14"/><path d="M3.5 7l2-2 2 2M3.5 17l2 2 2-2"/>',
+    'clear-format': '<path d="M7 5h11"/><path d="M12.5 5l-3 14"/><path d="M15 15l5 5M20 15l-5 5"/>',
+    'page-break': '<path d="M6 3.5v5h12v-5"/><path d="M6 20.5v-5h12v5"/><path d="M3.5 12h2M8 12h2M12.5 12h2M17 12h3.5"/>',
+    'omega': '<path d="M5 19h4.5v-2.3a6.3 6.3 0 1 1 5 0V19H19"/>',
+    'print': '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>',
+    'wrap-left': '<rect x="4" y="7.5" width="7" height="7" rx="1"/><path d="M14 8h6M14 11h6M14 14h6M4 18.5h16M4 4h16"/>',
+    'wrap-right': '<rect x="13" y="7.5" width="7" height="7" rx="1"/><path d="M4 8h6M4 11h6M4 14h6M4 18.5h16M4 4h16"/>',
+    'wrap-none': '<rect x="8.5" y="8" width="7" height="6.5" rx="1"/><path d="M4 4.5h16M4 18.5h16"/>',
+    'template': '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M9.5 9.5V20"/>',
+    'arrow-up': '<path d="M12 19V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>',
+    'arrow-down': '<path d="M12 5v14"/><path d="M6.5 13.5L12 19l5.5-5.5"/>',
     'tex': '<path d="M4 7h7"/><path d="M7.5 7v10"/><path d="M12 12h5"/><path d="M12 12v6h5"/><path d="M12 15h4"/><path d="M15 6l5 5M20 6l-5 5"/>',  # 0.18: LaTeX and Presentations
     'image': '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8.5 8"/>',  # 0.18: LaTeX and Presentations
     'gif': '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M10 10H8a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h2v-2H9"/><path d="M12.5 10v4"/><path d="M15 14v-4h2.5M15 12h2"/>',  # 0.18: LaTeX and Presentations

@@ -118,7 +118,7 @@ def display_text(role: str, content: str) -> str:
     return content
 
 
-def agent_context(latex_root: str, slides_root: str, open_text: str = '') -> str:
+def agent_context(latex_root: str, slides_root: str, open_text: str = '', posters_root: str = '') -> str:
     """Instructions added to every chat: Mona's documents, where they are and how to act on them."""
     lines = ['## Mona\'s documents (LaTeX page, Presentations page)',
              'The user writes papers, reports and talks on Mona\'s LaTeX and Presentations pages (on the computer or '
@@ -126,6 +126,8 @@ def agent_context(latex_root: str, slides_root: str, open_text: str = '') -> str
              'restructure. Figures sent from a linked application land in the project (`figures/` or `media/`).',
              f'- LaTeX projects: `{latex_root}` (read its README.md before changing a project)',
              f'- Presentations: `{slides_root}` (read its README.md before changing a deck)',
+             *([f'- Abstracts and posters for conferences: `{posters_root}` (one folder per project; read its '
+                'README.md before changing an abstract or a poster)'] if posters_root else []),
              '',
              '### Acting on a document without file tools (works with every model)',
              f'Write requests on their own lines, exactly in this form, then END YOUR MESSAGE:',

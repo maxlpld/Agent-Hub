@@ -9,6 +9,7 @@ import { NotesView } from './notes.js';
 import { CodeView } from './code.js';
 import { LatexView } from './latex.js';
 import { SlidesView } from './slides.js';
+import { PosterView } from './poster.js';
 import { refreshApps } from './linked.js';
 import { WORDMARK, MODULE_ICONS } from './mona.js';
 import { applyTheme, applyCachedTheme, themeChoice, onHostThemeNeeded, useAppSystemDark } from './themes.js';
@@ -252,6 +253,7 @@ function layout() {
   views.code = new CodeView(state, { menuButton, latex: () => views.latex });                // 0.13
   views.latex = new LatexView(state, { menuButton, codeHome });    // 0.18: moved from SPM Studio
   views.slides = new SlidesView(state, { menuButton });
+  views.poster = new PosterView(state, { menuButton });     // 0.21: abstracts and posters, one project per conference
   refreshApps();
   views.project = new ProjectView(state, { menuButton, newChat });
   views.paper = new NewspaperView(state, { menuButton, refreshBadges: loadBadges });
@@ -299,7 +301,8 @@ function renderNav() {
     item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
     item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('notes', 'Notes', 'notes', 'Ctrl+6'),
     item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
-    paper, item('code', 'Code', 'code', 'Ctrl+7'), item('slides', 'Presentations', 'slides', 'Ctrl+8'));   // 0.18; 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
+    paper, item('code', 'Code', 'code', 'Ctrl+7'), item('slides', 'Presentations', 'slides', 'Ctrl+8'),
+    item('poster', 'Posters', 'poster', 'Ctrl+9'));   // 0.18; 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
 }
 
 export function renderChatList() {
@@ -431,11 +434,12 @@ export function openChat(id) {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides'].includes(parts[0]) ? parts[0] : 'chat';
+  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides'].includes(parts[0]) || parts[0] === 'poster' ? parts[0] : 'chat';   // 0.21: poster
   state.view = view;
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
-  state.page = view === 'settings' || view === 'project' ? (parts[1] || '') : view === 'paper' || view === 'notes' ? (parts[1] || '') : '';
+  state.page = view === 'settings' || view === 'project' ? (parts[1] || '') : view === 'paper' || view === 'notes' ? (parts[1] || '')
+    : view === 'poster' ? parts.slice(1).join('/') : '';      // 0.21: #/poster/<project>/abstract | poster
   els.app.classList.remove('drawer');
   document.querySelectorAll('.popover, .menu').forEach((p) => (p.close ? p.close() : p.remove()));   // nothing stays over the new page
   renderNav();
@@ -576,12 +580,12 @@ function renderBanner() {
 function globalKeys(e) {
   if (document.querySelector('.overlay')) return;
   if (state.view === 'code' && views.code && views.code.onKey(e)) return;
-  if ((state.view === 'latex' || state.view === 'slides') && views[state.view].onKey(e)) return;   // 0.18
+  if ((state.view === 'latex' || state.view === 'slides' || state.view === 'poster') && views[state.view].onKey(e)) return;   // 0.18, 0.21
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
   else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); els.search.focus(); }
-  else if (mod && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes', 'code', 'slides', 'slides'][+e.key - 1]; }
+  else if (mod && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes', 'code', 'slides', 'poster'][+e.key - 1]; }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }
@@ -593,7 +597,7 @@ function globalKeys(e) {
     const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
     if (next) openChat(next.dataset.chat);
   } else if (e.key === 'F1') { e.preventDefault(); shortcutsHelp(); }
-  else if (!['code', 'latex', 'slides'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
+  else if (!['code', 'latex', 'slides', 'poster'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
 }
 
 // ---------------------------------------------------------------- offline shell, notifications

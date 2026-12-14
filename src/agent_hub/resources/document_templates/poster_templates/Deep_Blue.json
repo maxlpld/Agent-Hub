@@ -1,0 +1,20 @@
+{
+  "format": "spm-slides-template-v1",
+  "name": "Deep blue",
+  "description": "White poster with a deep blue header, for a university look.",
+  "size": "A0 portrait",
+  "theme": {
+    "title_font": "Inter",
+    "body_font": "Inter",
+    "title_size": 30,
+    "body_size": 11,
+    "title_bar": false,
+    "footer": "",
+    "slide_numbers": false,
+    "background_color": "#FFFFFF",
+    "text_color": "#14213D",
+    "muted_color": "#5B6577",
+    "accent_color": "#1D4E89",
+    "title_bar_color": "#14213D"
+  }
+}

@@ -1,4 +1,5 @@
-"""Routes of the LaTeX and Presentations pages (0.18), mixed into ``engine.api.Api``. Documented in docs/API.md."""
+"""Routes of the LaTeX and Presentations pages (0.18) and of the Poster page (0.21), mixed into ``engine.api.Api``.
+Documented in docs/API.md."""
 from __future__ import annotations
 
 
@@ -103,6 +104,38 @@ class DocsRoutes:
         r('POST', b + '/slides/png', lambda q: (200, d().slides_png_zip(str(q.get('path', '')), list(q.get('pages') or [])),
                                                 'application/zip'))
         r('POST', b + '/formula', lambda q: d().formula(q.body or {}))
+        # ---- posters (0.21): conference projects with an abstract and its poster
+        p = b + '/poster'
+        r('GET', p, lambda q: d().poster_overview())
+        r('POST', p, lambda q: d().poster_create(str(q.get('title', '')), str(q.get('event', '')),
+                                                 str(q.get('deadline', '')), str(q.get('abstract', '')),
+                                                 bool(q.get('poster')), str(q.get('size', '')),
+                                                 str(q.get('template', ''))))
+        r('GET', p + '/project', lambda q: d().poster_project(self._dq(q, 'project')))
+        r('PATCH', p + '/project', lambda q: d().poster_update(str(q.get('project', '')), q.body or {}))
+        r('DELETE', p + '/project', lambda q: d().poster_delete(self._dq(q, 'project')))
+        r('POST', p + '/copy', lambda q: d().poster_duplicate(str(q.get('project', '')), str(q.get('title', ''))))
+        r('GET', p + '/zip', lambda q: (200, d().poster_zip(self._dq(q, 'project')), 'application/zip'))
+        r('GET', p + '/abstract', lambda q: d().poster_abstract_get(self._dq(q, 'project')))
+        r('POST', p + '/abstract', lambda q: d().poster_abstract_new(str(q.get('project', '')),
+                                                                     str(q.get('template', ''))))
+        r('PUT', p + '/abstract', lambda q: d().poster_abstract_save(str(q.get('project', '')),
+                                                                     q.get('abstract') or {}, q.get('base_mtime')))
+        r('POST', p + '/styles', lambda q: d().poster_styles(q.get('abstract') or {}))
+        r('GET', p + '/media', self.docs_poster_media)
+        r('POST', p + '/media', lambda q: d().poster_add_media(self._dq(q, 'project'), self._dq(q, 'name'), _raw(q)))
+        r('POST', p + '/export', lambda q: d().poster_export(str(q.get('project', '')), str(q.get('format', ''))))
+        r('POST', p + '/import', lambda q: d().poster_import(_raw(q), self._dq(q, 'name'),
+                                                             self._dq(q, 'as') or 'project', self._dq(q, 'project')))
+        r('POST', p + '/template', lambda q: d().poster_save_template(str(q.get('project', '')),
+                                                                      str(q.get('kind', 'abstract')),
+                                                                      str(q.get('name', '')),
+                                                                      str(q.get('description', ''))))
+        r('DELETE', p + '/template', lambda q: d().poster_delete_template(self._dq(q, 'kind'), self._dq(q, 'name')))
+        r('POST', p + '/poster', lambda q: d().poster_make(str(q.get('project', '')), str(q.get('size', '')),
+                                                           str(q.get('template', '')),
+                                                           q.get('from_abstract') is not False))
+        r('POST', p + '/sync', lambda q: d().poster_sync(str(q.get('project', ''))))
 
     @staticmethod
     def _dq(q, name) -> str:
@@ -110,6 +143,10 @@ class DocsRoutes:
 
     def docs_latex_raw(self, q):
         data, ctype = self.engine.documents.latex_raw(self._dq(q, 'path'), self._dq(q, 'file'))
+        return 200, data, ctype
+
+    def docs_poster_media(self, q):
+        data, ctype = self.engine.documents.poster_media(self._dq(q, 'project'), self._dq(q, 'file'))
         return 200, data, ctype
 
     def docs_slides_media(self, q):

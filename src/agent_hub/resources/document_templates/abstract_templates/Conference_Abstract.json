@@ -1,0 +1,18 @@
+{
+  "format": "mona-abstract-template-v1",
+  "name": "One page with a figure",
+  "description": "A4, one page: title, authors (presenting author underlined), affiliations, a figure with the text around it, references.",
+  "page": {
+    "size": "A4",
+    "orientation": "portrait",
+    "margins_mm": [
+      25,
+      25,
+      25,
+      25
+    ]
+  },
+  "page_limit": 1,
+  "styles": {},
+  "html": "<p data-role=\"title\">Title of the abstract</p><p data-role=\"authors\"><u>Presenting Author</u>, Second Author, Third Author</p><p data-role=\"affiliation\">First affiliation, City, Country</p><p data-role=\"authors\">Fourth Author, Fifth Author</p><p data-role=\"affiliation\">Second affiliation, City, Country</p><figure class=\"ab-fig placeholder\" data-wrap=\"left\" style=\"width: 48%\"><div class=\"ab-ph\">Figure place holder</div><figcaption><b>Figure 1.</b> Caption of the figure (9 pt).</figcaption></figure><p data-role=\"body\">Write the abstract here. The text is 11 pt and justified, and it flows around the figure. Say in a few sentences what the question is, what you did and what you found; give the numbers that matter and one figure that shows the main result.</p><p data-role=\"body\">Click the figure box to put your picture in it; its caption stays below it. Symbols, formulas, sub- and superscripts are in the tool row above the page. The bar under the page shows when the text gets longer than the page limit.</p><p data-role=\"references\">[1] A. Author, B. Author, <i>Journal Name</i> <b>12</b>, 345 (2026).</p>"
+}

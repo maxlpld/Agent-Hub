@@ -188,6 +188,23 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Sidebar entry with a dot while an edition is unread | n/a | ✓ | ✓ | |
 | Settings › Purrview, every option in the settings search | ✓ | ✓ | ✓ | secrets write-only |
 
+## Posters (0.21)
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Conference projects: one folder with the abstract, the poster and their figures; conference, deadline, status, notes | ✓ | ✓ | `<documents>/Posters/<Project>/` |
+| All projects at a glance (what each holds, deadline, status), search and sort; rename, duplicate, download, delete to `.trash` | ✓ | ✓ | |
+| Abstract editor, a page like a text document: paragraph styles (title, authors, affiliation, heading, text, caption, references), fonts and sizes, bold, italic, underline, strike, sub- and superscript, colours, highlight, alignment, line and paragraph spacing, lists, indents | ✓ | ✓ | saved by itself |
+| Figures the text flows around (left, right, centred), with caption, width and drag to resize; tables; formulas written in LaTeX; symbols; links; lines and page breaks | ✓ | ✓ | figures: PNG, JPG, SVG, GIF, PDF |
+| Page setup (paper, margins, font of the whole text) and a page limit: the page shows where a page ends and warns beyond the limit | ✓ | ✓ | the exported PDF reports its real page count |
+| Find and replace, undo and redo, word and character count, zoom, print | n/a | ✓ | |
+| Export the abstract: PDF, .docx, .odt, .rtf, HTML, Markdown, LaTeX, plain text | ✓ | ✓ | PDF needs WeasyPrint on the engine computer (else: print to PDF) |
+| Import a document as an abstract or as a template: .docx (styles, fonts, figures with text wrap, page setup), .html, .md, .txt | ✓ | ✓ | one Import, the file says what it is |
+| Templates for abstracts and posters (those that come with Mona, imported ones, saved from a project) | ✓ | ✓ | `<documents>/Templates/Abstracts`, `…/Posters` |
+| One button from abstract to poster: title, authors, affiliations, text, figures with captions and references placed on a poster; "From the abstract" later updates them where the boxes are | ✓ | ✓ | |
+| Posters edited with the presentation editor on one page of a poster size (A0, A1, 36 × 48 in; portrait or landscape); PDF at the size of the paper | ✓ | ✓ | import from .pptx |
+| Mona's pane in the abstract editor: the chat works in the project folder | ✓ | ✓ | |
+
 ## Interface and host
 
 | Feature | Engine | Web | Native | Note |

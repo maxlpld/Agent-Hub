@@ -460,15 +460,30 @@ export class SlidesView {
     this.titleEl = h('h1', {}, 'Presentations');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row doc-actions' });
-    this.backEl = button('All presentations', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn',
-      onclick: async () => { await this.save(); store(LAST, ''); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } });
+    // 0.21: the Poster page edits a poster with this editor (hooks.poster): the arrow goes back to its project
+    this.backEl = button(this.hooks.poster ? 'Back to the project' : 'All presentations', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn',
+      onclick: () => this.leave() });
     const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'doc-main slides-main' });
-    this.page = h('div', { class: 'doc-page slides-page' }, top, this.mainEl);
+    this.page = h('div', { class: 'doc-page slides-page' + (this.hooks.poster ? ' poster-mode' : '') }, top, this.mainEl);
     container.append(this.page);
     try { this.overview = await api.get(B); } catch (e) { put(this.mainEl, h('div', { class: 'empty' }, h('p', {}, e.message))); return; }
+    if (this.hooks.poster) {
+      try { await this.openDeck(this.path, false); } catch { this.hooks.poster.back(); }
+      return;
+    }
     const wanted = this.path || load(LAST);
     if (wanted) { try { await this.openDeck(wanted, true); return; } catch { /* the list */ } }
+    this.welcome();
+  }
+
+  isPoster() { return !!(this.overview && this.overview.poster_sizes && this.deck && this.overview.poster_sizes[this.deck.size]); }
+
+  async leave() {
+    await this.save();
+    if (this.hooks.poster) { this.hooks.poster.back(); return; }
+    store(LAST, '');
+    this.overview = await api.get(B).catch(() => this.overview);
     this.welcome();
   }
 
@@ -541,7 +556,7 @@ export class SlidesView {
     if (!quiet) this.index = 0;
     this.selected.clear();
     this.chatId = '';
-    store(LAST, this.path);
+    if (!this.hooks.poster) store(LAST, this.path);
     this.layout();
     this.renderAll();
     this.startChat();
@@ -607,11 +622,13 @@ export class SlidesView {
   renderTop() {
     if (!this.deck) return;
     this.titleEl.textContent = this.title() + (this.dirty ? ' •' : '');
-    put(this.subEl, h('span', { class: 'muted small-text' }, `Slide ${this.index + 1} of ${this.slides().length} · ${this.deck.size}`));
+    put(this.subEl, h('span', { class: 'muted small-text' }, this.hooks.poster ? `Poster · ${this.deck.size}` : `Slide ${this.index + 1} of ${this.slides().length} · ${this.deck.size}`));
     this.backEl.hidden = false;
     put(this.actionsEl,
       button('File', { icon: 'menu', kind: 'tool', title: 'New, open, import, save as, templates, export', onclick: (e) => this.fileMenu(e.currentTarget) }),
       button('Slides', { icon: 'sidebar', iconOnly: true, kind: this.sizes.thumbsOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('thumbsOpen') }),
+      this.hooks.poster ? button('From the abstract', { icon: 'refresh', kind: 'tool', title: 'Bring the title, authors, text, captions and references up to date with the abstract (the boxes keep their place); new figures are added',
+        onclick: async () => { await this.save(); await this.hooks.poster.sync(); await this.reload(); } }) : null,
       ...linkedApps().map((app) => button('From ' + app.name, { icon: 'scan', kind: 'ghost', title: `Add a figure from ${app.name}`, onclick: (e) => menu(e.currentTarget, [
         { label: 'Export the open scan onto a new slide…', onclick: () => this.exportFromScan(app, 'new') },
         { label: 'Export the open scan onto this slide…', onclick: () => this.exportFromScan(app, 'current') }]) })),
@@ -627,13 +644,14 @@ export class SlidesView {
   }
 
   fileMenu(anchor) {
+    const poster = !!this.hooks.poster;
     menu(anchor, [
-      { label: 'New presentation…', icon: 'plus', onclick: () => this.newDeckDialog() },
-      { label: 'Open…', icon: 'folder-open', onclick: async () => { await this.save(); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } },
-      { label: 'Import…', icon: 'import', onclick: () => this.importFile() },
-      '-',
+      poster ? null : { label: 'New presentation…', icon: 'plus', onclick: () => this.newDeckDialog() },
+      poster ? null : { label: 'Open…', icon: 'folder-open', onclick: async () => { await this.save(); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } },
+      poster ? null : { label: 'Import…', icon: 'import', onclick: () => this.importFile() },
+      poster ? null : '-',
       { label: 'Save', hint: 'Ctrl+S', icon: 'save', onclick: () => this.save(true) },
-      { label: 'Save as… (copy)', onclick: () => this.saveAs() },
+      poster ? null : { label: 'Save as… (copy)', onclick: () => this.saveAs() },
       { label: 'Save as template…', onclick: () => this.saveTemplate() },
       { label: 'Apply a template…', onclick: () => this.applyTemplate() },
       '-',
@@ -644,7 +662,7 @@ export class SlidesView {
       { label: 'Export as .zip (to share)…', icon: 'archive', onclick: () => this.exportZip() },
       '-',
       { label: 'Rename…', icon: 'rename', onclick: () => this.rename() },
-      { label: 'Close', icon: 'close', onclick: async () => { await this.save(); store(LAST, ''); this.overview = await api.get(B).catch(() => this.overview); this.welcome(); } },
+      { label: poster ? 'Back to the project' : 'Close', icon: 'close', onclick: () => this.leave() },
     ]);
   }
 
@@ -1549,7 +1567,8 @@ export class SlidesView {
     body.append(this.check('Slide numbers', t.slide_numbers !== false, (on) => this.themeProp('slide_numbers', on)));
     body.append(h('div', { class: 'field' }, h('span', {}, 'Background picture'), h('div', { class: 'row tight' },
       button('Picture…', { kind: 'small', onclick: () => this.backgroundImage(false) }), button('None', { kind: 'small', onclick: () => this.themeProp('background_image', '') }))));
-    this.row(body, 'Slide size', this.choice((this.overview.sizes || ['16:9', '4:3', '16:10']).map((s) => [s, s]), this.deck.size, (v) => this.setSize(v)));
+    const posterSizes = Object.keys(this.overview.poster_sizes || {});
+    this.row(body, this.isPoster() ? 'Poster size' : 'Slide size', this.choice((this.isPoster() ? posterSizes : (this.overview.sizes || ['16:9', '4:3', '16:10'])).map((s) => [s, s]), this.deck.size, (v) => this.setSize(v)));
     this.section(body, 'LaTeX boxes');
     const pre = h('textarea', { class: 'mono', rows: 3, title: '\\usepackage lines used by every LaTeX box of this presentation' }, this.deck.formula_preamble || this.conf().formula_preamble || '');
     body.append(h('div', { class: 'muted small-text' }, 'Packages (preamble)'), pre,
@@ -1568,7 +1587,7 @@ export class SlidesView {
   }
 
   setSize(size) {
-    const sizes = { '16:9': [960, 540], '4:3': [960, 720], '16:10': [960, 600] };
+    const sizes = { '16:9': [960, 540], '4:3': [960, 720], '16:10': [960, 600], ...(this.overview.poster_sizes || {}) };
     const [w, hh] = sizes[size] || sizes['16:9'];
     Object.assign(this.deck, { size, width: w, height: hh });
     this.commit();
@@ -1596,15 +1615,16 @@ export class SlidesView {
     await this.save();
     const name = await promptDialog('Save as template', 'Template name', this.title());
     if (!name) return;
+    if (this.hooks.poster) { await this.hooks.poster.saveTemplate(name); return; }
     const slides = await confirmDialog('Save as template', 'Keep the slides as starter slides of the template? (Cancel: only the theme and size.)', 'Keep the slides');
     try { await api.post(`${B}/template`, { path: this.path, deck: this.deck, name, include_slides: slides }); toast(`“${name}” is now in the template list.`); this.overview = await api.get(B); }
     catch (e) { toast(e.message, 'error'); }
   }
 
   async applyTemplate() {
-    const list = this.overview.templates || [];
+    const list = this.hooks.poster ? await this.hooks.poster.templates() : (this.overview.templates || []);
     if (!list.length) return;
-    const sel = h('select', {}, list.map((t) => h('option', { value: t.name }, t.label)));
+    const sel = h('select', {}, list.map((t) => h('option', { value: t.path && this.hooks.poster ? t.path : t.name }, t.label)));
     const ok = await dialog('Apply a template', h('label', { class: 'field' }, h('span', {}, 'Theme of'), sel), [{ label: 'Cancel' }, { label: 'Apply', kind: 'primary', value: () => 'ok' }]);
     if (ok !== 'ok') return;
     try {
@@ -1622,12 +1642,12 @@ export class SlidesView {
     catch (e) { toast(e.message, 'error'); }
   }
 
-  async renderAll_(width, onlyShown) {
+  async renderAll_(width, onlyShown, jpeg = false) {
     const pages = [];
     for (let i = 0; i < this.slides().length; i += 1) {
       if (onlyShown && this.slides()[i].hidden) continue;
       const c = await slideCanvas(this.deck, i, this.path, width);
-      pages.push(c.toDataURL('image/png'));
+      pages.push(jpeg ? c.toDataURL('image/jpeg', 0.94) : c.toDataURL('image/png'));
     }
     return pages;
   }
@@ -1636,7 +1656,8 @@ export class SlidesView {
     await this.save();
     const t = toast('Exporting the PDF…');
     try {
-      const pages = await this.renderAll_(2880, true);
+      // 0.21: a poster is drawn much larger (it is printed large) and sent as JPEG so the request stays small
+      const pages = this.isPoster() ? await this.renderAll_(phone() ? 3200 : 5200, true, true) : await this.renderAll_(2880, true);
       const r = await api.request('POST', `${B}/pdf`, { path: this.path, pages, title: this.title() }, { raw: true });
       saveBlob(await r.blob(), this.title() + '.pdf');
     } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }

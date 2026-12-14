@@ -49,6 +49,7 @@ curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh |
 | **Purrview** | A short daily newspaper of newly *published* papers on your subject. Mona reads each paper in full, figures included, and explains it faithfully. See below. |
 | **Code** | A light editor: files, tabs, Run in the folder's `.venv`, packages, a terminal — and Mona working in the folder, each change shown in green and red for you to accept or reject. **LaTeX** is part of it: projects with a live PDF beside the source, completion, logs, packages found by name and installed for you, templates, sync with an online LaTeX service through Git. Where the computer has no LaTeX, one click installs Mona's own engine (no administrator). |
 | **Presentations** | Slides with LaTeX formulas, pictures, videos and shapes, themes, speaker notes, a full-screen slide show; export to PDF, .pptx and PNG. Mona builds slides with you. |
+| **Posters** | One project per conference: the **abstract** to submit, written on a page like a text document (styles, figures the text flows around, formulas, a page limit) and exported as PDF, .docx, .odt, LaTeX and more — and its **poster**, made from the abstract with one button. Templates for both, imported from the file a conference hands out. |
 
 Everything works with the keyboard (F1 lists the shortcuts).
 

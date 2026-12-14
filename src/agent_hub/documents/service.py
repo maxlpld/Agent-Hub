@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from . import deck as deck_model
-from . import latex_project, overleaf, protocol, render, settings, store, templates, tex, tex_packages
+from . import latex_project, overleaf, poster, protocol, render, richdoc, settings, store, templates, tex, tex_packages
 
 MAX_TEXT_FILE = 8_000_000
 LATEX_PACKAGES = sorted('''amsmath amssymb amsthm bm graphicx xcolor hyperref geometry siunitx booktabs tabularx
@@ -159,7 +159,8 @@ class Documents:
 
     def roots(self) -> list[Path]:
         conf = self.conf()
-        return [settings.latex_root(conf), settings.slides_root(conf), settings.templates_root(conf)]
+        return [settings.latex_root(conf), settings.slides_root(conf), settings.templates_root(conf),
+                settings.posters_root(conf)]
 
     def ensure(self) -> dict:
         return store.ensure(self.conf())
@@ -173,17 +174,17 @@ class Documents:
     def context_text(self) -> str:
         conf = self.conf()
         open_parts = []
-        for kind, label in (('latex', 'LaTeX project'), ('slides', 'presentation')):
+        for kind, label in (('latex', 'LaTeX project'), ('slides', 'presentation'), ('poster', 'poster project')):
             o = self.open.get(kind)
             if o and time.time() - o.get('at', 0) < 3600:
                 open_parts.append(f"{label} `{o.get('path')}`" + (f", file {o['file']}" if o.get('file') else '')
                                   + (f", line {o['line']}" if o.get('line') else '')
                                   + (f", slide {o['slide']}" if o.get('slide') else ''))
         return protocol.agent_context(str(settings.latex_root(conf)), str(settings.slides_root(conf)),
-                                      '; '.join(open_parts))
+                                      '; '.join(open_parts), str(settings.posters_root(conf)))
 
     def report_open(self, kind: str, data: dict):
-        if kind not in ('latex', 'slides'):
+        if kind not in ('latex', 'slides', 'poster'):
             raise DocError('unknown page')
         data = {k: data.get(k) for k in ('path', 'file', 'line', 'slide', 'selection') if data.get(k) not in (None, '')}
         if data.get('selection'):
@@ -218,7 +219,7 @@ class Documents:
             p = settings.slides_root(conf) / str(path)
         p = deck_model.deck_file(p.resolve())
         if not (self._inside(p, settings.slides_root(conf)) or str(p) in conf['recent_slides']
-                or str(p.parent) in conf['recent_slides']):
+                or str(p.parent) in conf['recent_slides'] or self._inside(p, settings.posters_root(conf))):
             raise PermissionError('This is not one of your presentations')
         if not p.is_file():
             raise KeyError('no such presentation')
@@ -764,6 +765,7 @@ class Documents:
                   if deck_model.deck_file(p).is_file()]
         return {'root': str(root), 'decks': decks, 'recent': recent, 'layouts': deck_model.LAYOUTS,
                 'sizes': list(settings.SLIDE_SIZES),
+                'poster_sizes': {name: list(size) for name, size in settings.POSTER_SIZES.items()},     # 0.21
                 'templates': [self._template(t) for t in templates.list_templates('slides')],
                 'settings': self.public_settings(conf), 'tex': bool(tex.which('pdflatex') or tex.which('lualatex')),
                 'pptx': _has_pptx()}
@@ -813,9 +815,13 @@ class Documents:
 
     def slides_get(self, path: str) -> dict:
         file = self.deck_path(path)
-        settings.add_recent('slides', file) if str(file) not in self.conf()['recent_slides'][:1] else None
+        conf = self.conf()
+        is_poster = self._inside(file, settings.posters_root(conf))     # 0.21: a poster is not a recent presentation
+        if not is_poster and str(file) not in conf['recent_slides'][:1]:
+            settings.add_recent('slides', file)
         return {'path': str(file), 'folder': str(file.parent), 'deck': deck_model.load(file),
-                'mtime': file.stat().st_mtime}
+                'mtime': file.stat().st_mtime, 'poster': is_poster,
+                'paper': list(settings.POSTER_PAPER.get(deck_model.load(file)['size'], ())) or None}
 
     def slides_save(self, path: str, deck: dict, base_mtime=None, by: str = 'you') -> dict:
         file = self.deck_path(path)
@@ -903,7 +909,11 @@ class Documents:
         deck = deck_model.load(file)
         images = [base64.b64decode(str(p).split(',', 1)[-1]) for p in pages or []]
         with tempfile.TemporaryDirectory() as tmp:
-            out = render.images_to_pdf(images, Path(tmp) / 'slides.pdf', deck['width'], deck['height'],
+            width, height = deck['width'], deck['height']
+            paper = settings.POSTER_PAPER.get(deck['size'])
+            if paper:                                       # 0.21: a poster prints at the size of its paper
+                width, height = paper[0] * 72 / 25.4, paper[1] * 72 / 25.4
+            out = render.images_to_pdf(images, Path(tmp) / 'slides.pdf', width, height,
                                        title or deck.get('title', ''))
             return out.read_bytes()
 
@@ -923,6 +933,189 @@ class Documents:
                               float(body.get('width_pt') or 400), str(body.get('align') or 'center'),
                               str(body.get('preamble') or self.conf().get('formula_preamble', '')))
 
+    # ================================================================ posters (0.21): abstracts and their posters
+    def _poster(self, project: str) -> Path:
+        return poster.project_dir(project, self.conf())
+
+    def poster_overview(self) -> dict:
+        conf = self.conf()
+        poster.ensure(conf)
+        return {'root': str(settings.posters_root(conf)), 'projects': poster.list_projects(conf),
+                'templates': {'abstract': poster.list_templates('abstract', conf),
+                              'poster': poster.list_templates('poster', conf)},
+                'sizes': list(settings.POSTER_SIZES), 'statuses': list(poster.STATUSES),
+                'exports': [{'format': key, 'label': label} for key, (label, _mime) in poster.EXPORTS.items()],
+                'roles': [{'role': r, 'label': richdoc.ROLE_LABELS[r]} for r in richdoc.ROLES],
+                'pages': {name: list(size) for name, size in richdoc.PAGE_SIZES.items()},
+                'fonts': [{'name': name, 'css': richdoc.font_stack(name)} for name in richdoc.FONTS],
+                'settings': self.public_settings(conf), 'pptx': _has_pptx(),
+                'tex': bool(tex.which('pdflatex') or tex.which('lualatex') or tex.which('tectonic'))}
+
+    def poster_project(self, project: str) -> dict:
+        return poster.project_info(self._poster(project))
+
+    def poster_create(self, title: str, event: str = '', deadline: str = '', abstract: str = '',
+                      make_poster: bool = False, size: str = '', template: str = '') -> dict:
+        """A new project; ``abstract`` = the abstract template to start from ('' for none, '(none)' for a blank
+        one); ``make_poster`` = also create its poster (``size``, ``template``)."""
+        conf = self.conf()
+        folder = poster.create_project(title, event, deadline, conf)
+        if abstract:
+            poster.create_abstract(folder, abstract, conf, title=title)
+        if make_poster:
+            poster.make_poster(folder, size, template, conf=conf)
+        self.changed('poster', str(folder))
+        return poster.project_info(folder)
+
+    def poster_update(self, project: str, changes: dict) -> dict:
+        folder = self._poster(project)
+        info = poster.update_project(folder, changes or {})
+        self.changed('poster', str(folder))
+        return info
+
+    def poster_delete(self, project: str) -> dict:
+        folder = self._poster(project)
+        kept = poster.delete_project(folder)
+        self.changed('poster', str(folder))
+        return {'ok': True, 'kept': str(kept)}
+
+    def poster_duplicate(self, project: str, title: str) -> dict:
+        folder = poster.duplicate_project(self._poster(project), title)
+        self.changed('poster', str(folder))
+        return poster.project_info(folder)
+
+    def poster_zip(self, project: str) -> bytes:
+        return poster.project_zip(self._poster(project))
+
+    def poster_abstract_get(self, project: str) -> dict:
+        folder = self._poster(project)
+        doc = poster.load_abstract(folder)
+        return {'project': poster.project_info(folder), 'abstract': doc,
+                'mtime': (folder / poster.ABSTRACT_FILE).stat().st_mtime, 'css': richdoc.doc_css('{scope}', doc)}
+
+    def poster_abstract_new(self, project: str, template: str = '') -> dict:
+        folder = self._poster(project)
+        if (folder / poster.ABSTRACT_FILE).is_file():
+            raise DocError('This project already has an abstract')
+        poster.create_abstract(folder, template or '(none)', self.conf(),
+                               title=poster.project_info(folder)['title'])
+        self.changed('poster', str(folder))
+        return self.poster_abstract_get(project)
+
+    def poster_abstract_save(self, project: str, abstract: dict, base_mtime=None, by: str = 'you') -> dict:
+        folder = self._poster(project)
+        result = poster.save_abstract(folder, abstract or {}, base_mtime)
+        if not result.get('conflict'):
+            result['css'] = richdoc.doc_css('{scope}', poster.load_abstract(folder))
+            self.changed('poster', str(folder), by=by, file='abstract')
+        return result
+
+    def poster_styles(self, abstract: dict) -> dict:
+        """The stylesheet of an abstract as it is in the editor (after Page setup changed fonts or styles)."""
+        return {'css': richdoc.doc_css('{scope}', poster.normalise_abstract(abstract or {}))}
+
+    def poster_media(self, project: str, rel: str) -> tuple[bytes, str]:
+        return poster.media(self._poster(project), rel)
+
+    def poster_add_media(self, project: str, name: str, data: bytes) -> dict:
+        return poster.add_media(self._poster(project), name, data)
+
+    def poster_export(self, project: str, fmt: str) -> dict:
+        data, name, mime, info = poster.export_abstract(self._poster(project), str(fmt or '').lower())
+        return {'name': name, 'mime': mime, 'data': base64.b64encode(data).decode('ascii'), **info}
+
+    def poster_import(self, data: bytes, name: str, use: str = 'project', project: str = '') -> dict:
+        """One Import for every file: a document becomes an abstract, a deck or ``.pptx`` a poster — as a new
+        project, into ``project``, or (``use`` = 'template') as a template."""
+        conf = self.conf()
+        poster.ensure(conf)
+        suffix = Path(name or '').suffix.lower()
+        stem = Path(name or 'Imported').stem.replace('_', ' ').strip() or 'Imported'
+        is_poster = suffix in poster.POSTER_IMPORTS
+        if suffix == '.json':
+            try:
+                raw = json.loads(data.decode('utf8', errors='replace'))
+            except ValueError as exc:
+                raise DocError('This .json file cannot be read') from exc
+            is_poster = isinstance(raw, dict) and raw.get('format') == templates.SLIDES_FORMAT
+            if is_poster:                                    # a poster (presentation) template: kept as it is
+                target = poster._template_target('poster', raw.get('name') or stem, conf, False)
+                target.write_bytes(data)
+                try:
+                    templates.validate_slides(target)
+                except templates.TemplateError as exc:
+                    target.unlink(missing_ok=True)
+                    raise DocError(str(exc)) from exc
+                return {'kind': 'poster', 'template': target.name}
+            use = 'template' if isinstance(raw, dict) and raw.get('format') == poster.TEMPLATE_FORMAT else use
+        if is_poster:
+            with tempfile.TemporaryDirectory() as tmp:
+                file = poster.import_poster(data, name, Path(tmp))
+                deck = deck_model.load(file)
+                if use == 'template':
+                    target = poster.save_poster_template(deck, stem, 'Imported from ' + Path(name).name,
+                                                         media_root=file.parent, conf=conf)
+                    return {'kind': 'poster', 'template': target.name}
+                folder = self._poster(project) if project else poster.create_project(stem, conf=conf)
+                if poster.poster_file(folder).is_file():
+                    raise DocError('This project already has a poster')
+                deck['title'] = poster.project_info(folder)['title']
+                deck['theme']['slide_numbers'] = False
+                if file.parent.joinpath(deck_model.MEDIA).is_dir():
+                    shutil.copytree(file.parent / deck_model.MEDIA, folder / deck_model.MEDIA, dirs_exist_ok=True)
+                deck_model.save(deck, folder / poster.POSTER_FILE)
+            self.changed('poster', str(folder))
+            return {'kind': 'poster', 'project': poster.project_info(folder)}
+        got = poster.read_document(data, name)
+        if use == 'template':
+            with tempfile.TemporaryDirectory() as tmp:
+                media_root = Path(tmp)
+                (media_root / deck_model.MEDIA).mkdir()
+                for file_name, raw_file in (got.get('media') or {}).items():
+                    (media_root / deck_model.MEDIA / Path(file_name).name).write_bytes(raw_file)
+                doc = {'page': got.get('page'), 'page_limit': got.get('page_limit') or 1,
+                       'styles': got.get('styles') or {}, 'html': got['html']}
+                target = poster.save_abstract_template(doc, stem, 'Imported from ' + Path(name).name, media_root,
+                                                       conf)
+            return {'kind': 'abstract', 'template': target.name}
+        if project and (self._poster(project) / poster.ABSTRACT_FILE).is_file():
+            raise DocError('This project already has an abstract')
+        title = got.get('title') or poster.abstract_title({'html': got['html']}) or stem
+        folder = self._poster(project) if project else poster.create_project(title, conf=conf)
+        poster.store_document(folder, got)
+        self.changed('poster', str(folder))
+        return {'kind': 'abstract', 'project': poster.project_info(folder)}
+
+    def poster_save_template(self, project: str, kind: str, name: str, description: str = '') -> dict:
+        folder = self._poster(project)
+        conf = self.conf()
+        if kind == 'poster':
+            file = poster.poster_file(folder)
+            if not file.is_file():
+                raise KeyError('This project has no poster yet')
+            target = poster.save_poster_template(deck_model.load(file), name, description, media_root=folder, conf=conf)
+        else:
+            target = poster.save_abstract_template(poster.load_abstract(folder), name, description, folder, conf)
+        return {'kind': kind, 'template': target.name}
+
+    def poster_delete_template(self, kind: str, name: str) -> dict:
+        poster.delete_template('poster' if kind == 'poster' else 'abstract', name, self.conf())
+        return {'ok': True}
+
+    def poster_make(self, project: str, size: str = '', template: str = '', from_abstract: bool = True) -> dict:
+        folder = self._poster(project)
+        file = poster.make_poster(folder, size, template, from_abstract, self.conf())
+        self.changed('poster', str(folder))
+        return {'path': str(file), 'project': poster.project_info(folder)}
+
+    def poster_sync(self, project: str) -> dict:
+        folder = self._poster(project)
+        result = poster.update_poster(folder)
+        if result['changed'] or result['added']:
+            self.changed('slides', result['path'], by='abstract')
+            self.changed('poster', str(folder))
+        return result
+
     # ================================================================ templates and migration
     def import_project(self, kind: str, name: str, data: bytes) -> dict:
         """A project sent by SPM Studio (its LaTeX editor's and presentation editor's projects, 0.18)."""
@@ -932,13 +1125,16 @@ class Documents:
 
     # ================================================================ chats
     def chat_for(self, kind: str, path: str) -> dict:
-        target = str(self.latex_project(path) if kind == 'latex' else self.deck_path(path).parent)
+        if kind == 'poster':
+            target = str(poster.project_dir(path, self.conf()))
+        else:
+            target = str(self.latex_project(path) if kind == 'latex' else self.deck_path(path).parent)
         store_ = self.engine.store
         for chat in store_.chats(archived=False):
             doc = chat.get('doc_project') or {}
             if doc.get('path') == target and doc.get('kind') == kind:
                 return {'id': chat['id'], 'created': False}
-        chat = store_.new_chat(title=('LaTeX: ' if kind == 'latex' else 'Slides: ') + Path(target).name)
+        chat = store_.new_chat(title={'latex': 'LaTeX: ', 'poster': 'Poster: '}.get(kind, 'Slides: ') + Path(target).name)
         chat['doc_project'] = {'kind': kind, 'path': target}
         store_.save_chat(chat)
         self.engine.chats_changed()
@@ -948,8 +1144,15 @@ class Documents:
         doc = chat.get('doc_project') or {}
         if not doc:
             return ''
-        kind = 'LaTeX project' if doc.get('kind') == 'latex' else 'presentation'
         guide = Path(doc['path']).parent / 'README.md'
+        if doc.get('kind') == 'poster':                     # 0.21: an abstract and its poster
+            return (f"\n\n## This chat's document\nYou are working on the conference project `{doc['path']}`, open on "
+                    "Mona's Poster page: `abstract.json` (the abstract, its text as HTML) and `poster.spmdeck` (the "
+                    "poster, when there is one). Edit the files directly; the user sees every change at once. "
+                    + (f"Read `{guide}` first. " if guide.is_file() else '')
+                    + "Keep the user's wording, numbers and references, respect the page limit, and keep the reply "
+                      'short: what you changed and why.')
+        kind = 'LaTeX project' if doc.get('kind') == 'latex' else 'presentation'
         return (f"\n\n## This chat's document\nYou are working on the {kind} `{doc['path']}`, open on Mona's "
                 f"{'LaTeX' if doc.get('kind') == 'latex' else 'Presentations'} page. Edit its files directly (or with "
                 f"<mona-doc> requests); the user sees every change at once. "

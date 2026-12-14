@@ -1,0 +1,20 @@
+{
+  "format": "spm-slides-template-v1",
+  "name": "Clean",
+  "description": "White poster, dark text, a teal header and section headings.",
+  "size": "A0 portrait",
+  "theme": {
+    "title_font": "Inter",
+    "body_font": "Inter",
+    "title_size": 30,
+    "body_size": 11,
+    "title_bar": false,
+    "footer": "",
+    "slide_numbers": false,
+    "background_color": "#FFFFFF",
+    "text_color": "#1A1D22",
+    "muted_color": "#5E6672",
+    "accent_color": "#0F7C6F",
+    "title_bar_color": "#0F7C6F"
+  }
+}

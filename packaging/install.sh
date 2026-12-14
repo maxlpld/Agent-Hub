@@ -117,6 +117,11 @@ if command -v apt-get >/dev/null; then
     for pkg in texlive-latex-recommended texlive-latex-extra texlive-science texlive-fonts-recommended latexmk poppler-utils; do
       dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
     done
+    # 0.21: the Poster page: the PDF of an abstract uses fonts with the widths of Times New Roman and Arial, so its
+    # lines break as on the page
+    for pkg in fonts-liberation; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
+    done
     if [ ${#paper[@]} -gt 0 ]; then
       say "Installing what Purrview and the LaTeX page need: ${paper[*]}"
       [ ${#need[@]} -gt 0 ] || apt-get update -qq || true

@@ -153,9 +153,9 @@ def validate_slides(path) -> dict:
             raise TemplateError(f'theme.{key}: use a colour like "#1A1D22"')
     if 'slides' in data and not isinstance(data['slides'], list):
         raise TemplateError('"slides" must be a list')
-    from .settings import SLIDE_SIZES
-    if data.get('size', '16:9') not in SLIDE_SIZES:
-        raise TemplateError('"size" must be one of ' + ', '.join(SLIDE_SIZES))
+    from .settings import ALL_SIZES
+    if data.get('size', '16:9') not in ALL_SIZES:
+        raise TemplateError('"size" must be one of ' + ', '.join(ALL_SIZES))
     data.setdefault('name', path.stem.replace('_', ' '))
     return data
 
