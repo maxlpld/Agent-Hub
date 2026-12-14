@@ -88,7 +88,7 @@ def test_the_app_window_asks_where_and_writes_the_file(tmp_path, monkeypatch):
     # "Show in folder" only for a file this window saved
     opened = []
     monkeypatch.setattr(shell.QDesktopServices, 'openUrl', staticmethod(lambda url: opened.append(url.toLocalFile()) or True))
-    assert bridge.showSaved(str(out / 'second.pdf')) is True and opened == [str(out)]
+    assert bridge.showSaved(str(out / 'second.pdf')) is True and [Path(x) for x in opened] == [out]
     assert bridge.showSaved(str(tmp_path)) is False and bridge.showSaved('/etc/passwd') is False and len(opened) == 1
     view.deleteLater()
 
