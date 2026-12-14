@@ -1,9 +1,12 @@
 // 0.21.1: saving a file a page made (an export) where the user says — and always saying what happened.
-//   in the app window   this computer's Save dialog (through the host; a download link is not followed there)
+//   in the app window   this computer's Save dialog, opened by Mona itself: where first, the file after
 //   in a browser        the browser's own "Save as" picker where it has one, else its download folder
 //   on an iPhone        the share sheet ("Save to Files")
+// 0.21.2: a file is never handed to another program to be saved from there. An app window older than the page
+// (it could not save) brings itself up to date, restarts, and then asks where to save the file that was waiting.
+// Every download link of every page goes the same way in the app window.
 import { bridge, call } from './bridge.js';
-import { h, toast, notice, dialog } from './ui.js';
+import { h, toast, notice, dialog, button } from './ui.js';
 
 const KINDS = { pdf: 'PDF', docx: 'Document', odt: 'Document', rtf: 'Rich text', html: 'Web page', md: 'Markdown', tex: 'LaTeX', txt: 'Plain text',
   zip: 'Archive', png: 'Picture', pptx: 'Presentation', json: 'Data' };
@@ -22,15 +25,24 @@ function toBase64(blob) {
   });
 }
 
+// The files the pages made (blob: addresses), so a download link in the app window is saved without being followed.
+const made = new Map();
+const makeUrl = URL.createObjectURL.bind(URL);
+const dropUrl = URL.revokeObjectURL.bind(URL);
+URL.createObjectURL = (thing) => { const url = makeUrl(thing); if (thing instanceof Blob) made.set(url, thing); return url; };
+URL.revokeObjectURL = (url) => { made.delete(url); dropUrl(url); };
+
+const plainClick = HTMLAnchorElement.prototype.click;
 function download(blob, name) {
-  const url = URL.createObjectURL(blob);
+  const url = makeUrl(blob);
   const a = h('a', { href: url, download: name, rel: 'noopener' });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  document.body.append(a); plainClick.call(a); a.remove();
+  setTimeout(() => dropUrl(url), 60_000);
 }
 
 const isApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-export const hostSaves = () => !!(bridge() && typeof bridge().saveFile === 'function');
+const has = (slot) => !!(bridge() && typeof bridge()[slot] === 'function');
+export const hostSaves = () => has('chooseSave') || has('saveFile');
 const hasPicker = () => !bridge() && typeof window.showSaveFilePicker === 'function' && window.isSecureContext;
 
 function pick(name, mime) {
@@ -58,12 +70,180 @@ async function share(blob, name) {
   try { await navigator.share({ files: [file] }); return true; } catch (e) { return e && e.name === 'AbortError' ? 'cancelled' : false; }
 }
 
+const baseName = (path) => String(path).split(/[\\/]/).pop();
+const savedNotice = (path) => notice(`Saved: ${baseName(path)}`, { detail: path, label: 'Show in folder', onclick: () => call('showSaved', path), iconName: 'check' });
+
+// ---------------------------------------------------------------- the app window
+async function saveInWindow(name, produce, quiet) {
+  if (has('chooseSave')) {                                   // where first …
+    const where = JSON.parse(await call('chooseSave', name) || '{}');
+    if (where.cancelled || !where.ticket) return { saved: false, cancelled: true };
+    const file = await produce();                             // … the file after (an error goes to the caller)
+    const blob = file instanceof Blob ? file : file.blob;
+    const r = JSON.parse(await call('saveChosen', where.ticket, await toBase64(blob)) || '{}');
+    if (!r.path) { toast(r.error || 'The file could not be saved', 'error'); return { saved: false }; }
+    if (!quiet) savedNotice(r.path);
+    return { saved: true, how: 'app', path: r.path, name: baseName(r.path) };
+  }
+  const file = await produce();
+  const blob = file instanceof Blob ? file : file.blob;
+  if (!(file instanceof Blob) && file.name) name = fileName(file.name);
+  if (has('saveFile')) {                                     // the app window of 0.21.1: the file, then where
+    const r = JSON.parse(await call('saveFile', await toBase64(blob), name) || '{}');
+    if (r.cancelled) return { saved: false, cancelled: true };
+    if (!r.path) { toast(r.error || 'The file could not be saved', 'error'); return { saved: false }; }
+    if (!quiet) savedNotice(r.path);
+    return { saved: true, how: 'app', path: r.path, name: baseName(r.path) };
+  }
+  await outdatedWindow(blob, name);                          // an older app window: it cannot write a file
+  return { saved: false, waiting: true };
+}
+
+// ---- an app window older than the page. The file waits here (in this window's own storage) while the window
+// brings itself up to date and restarts; then Mona asks where to save it. No other program is involved.
+const store = () => new Promise((resolve, reject) => {
+  const open = indexedDB.open('mona-save', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('waiting');
+  open.onsuccess = () => resolve(open.result);
+  open.onerror = () => reject(open.error);
+});
+async function waiting(mode, value) {
+  const db = await store();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('waiting', mode === 'get' ? 'readonly' : 'readwrite');
+      const box = tx.objectStore('waiting');
+      const req = mode === 'get' ? box.get('file') : mode === 'put' ? box.put(value, 'file') : box.delete('file');
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+
+let job = null;                                             // one update of this window at a time
+let installed = false;
+const watchers = new Set();
+function updateWindow(watch) {
+  if (watch) watchers.add(watch);
+  if (installed) return Promise.resolve({ ok: true });
+  if (!job) {
+    job = new Promise((resolve) => {
+      const b = bridge();
+      const finish = (v) => { try { b.updateProgress.disconnect(on); } catch {} job = null; installed = !!v.ok; watchers.clear(); resolve(v); };
+      const on = (json) => {
+        let pr = {};
+        try { pr = JSON.parse(json); } catch {}
+        watchers.forEach((w) => w(pr));
+        if (pr.state === 'failed') finish({ ok: false, error: pr.error || 'the installation failed' });
+        else if (pr.state === 'done') finish({ ok: true, version: pr.version || '', fresh: pr.message !== 'Already up to date' });
+      };
+      try { b.updateProgress.connect(on); } catch {}
+      call('updateApp').then((started) => { if (!started) finish({ ok: false, error: 'the update could not be started' }); });
+    });
+  }
+  return job;
+}
+
+async function windowInfo() {
+  let info = {};
+  let host = null;
+  try { info = JSON.parse(await call('appUpdateInfo') || '{}'); } catch {}
+  try { host = JSON.parse(await call('hostUpdate') || 'null'); } catch {}
+  return { version: info.version || '', can: !!info.can && has('updateApp') && has('restartApp'), host: host && host.host ? host.host : '' };
+}
+
+async function outdatedWindow(blob, name, again = false) {
+  const info = await windowInfo();
+  if (!info.can) {                                          // Mona inside another program: that program updates it
+    const where = info.host || 'the program that shows it';
+    const go = await dialog('This window cannot save files yet', h('p', {}, `Mona here is version ${info.version || 'older than the page'}, inside ${where}. ` +
+      `Update Mona, restart ${where}, then export again.`), [{ label: 'Close' }, { label: 'Open Updates', kind: 'primary', value: () => 'go' }]);
+    if (go === 'go') location.hash = '#/settings/updates';
+    return;
+  }
+  try { await waiting('put', { blob, name, type: blob.type }); } catch {}
+  const fill = h('div', { class: 'update-fill' });
+  const state = h('span', { class: 'muted small-text' }, 'Starting');
+  const text = h('p', {}, again ? `Mona restarted but is still version ${info.version}. Trying once more; “${name}” is kept.`
+    : `This window is Mona ${info.version}; saving files needs the current version. It is being installed, then Mona restarts and asks where to save “${name}”.`);
+  const actions = h('div', { class: 'row' });
+  const body = h('div', {}, text, h('div', { class: 'update-bar' }, h('div', { class: 'update-head' }, h('strong', {}, 'This app'), state),
+    h('div', { class: 'update-track', role: 'progressbar', 'aria-label': 'This app update', 'aria-valuemin': 0, 'aria-valuemax': 100 }, fill)), actions);
+  dialog('Updating Mona on this computer', body, []);
+  const run = async () => {
+    actions.replaceChildren();
+    fill.classList.remove('failed');
+    const r = await updateWindow((pr) => { fill.style.width = Math.max(3, Math.min(100, pr.percent || 3)) + '%'; state.textContent = pr.message || 'Working'; });
+    if (!r.ok) {
+      fill.classList.add('failed');
+      state.textContent = 'Not installed';
+      text.textContent = `Mona on this computer could not be updated: ${r.error}. “${name}” is kept.`;
+      actions.replaceChildren(button('Try again', { kind: 'primary', onclick: run }));
+      return;
+    }
+    fill.style.width = '100%';
+    state.textContent = 'Restarting';
+    // written with the file, where a restart cannot lose it: what to do when the window is back
+    try { await waiting('put', { blob, name, type: blob.type, resume: { at: Date.now(), from: info.version, hash: location.hash, again } }); } catch {}
+    const going = await call('restartApp');
+    if (!going) text.textContent = `The update is installed. Close Mona and open it again: it then asks where to save “${name}”.`;
+  };
+  await run();
+}
+
+// At the start of the page: the file that waited for the restart is saved now (the Save dialog opens by itself).
+export async function resumeSave() {
+  if (!bridge()) return;
+  let file = null;
+  try { file = await waiting('get'); } catch {}
+  if (!file) return;
+  const flag = file.resume;
+  try { await waiting('delete'); } catch {}                 // once: whatever happens next, the start after asks nothing
+  if (!flag || !file.blob || Date.now() - (flag.at || 0) > 30 * 60_000) return;
+  if (flag.hash && location.hash !== flag.hash) location.hash = flag.hash;
+  if (!hostSaves()) {                                       // restarted, and still the old window
+    const info = await windowInfo();
+    if (!info.can) return;
+    if (flag.again) {
+      dialog('Mona could not update itself here', h('p', {}, `This window is still Mona ${info.version}. Install Mona again on this computer (the same command as the first time), then export once more.`), [{ label: 'Close' }]);
+      return;
+    }
+    await outdatedWindow(file.blob, file.name, true);
+    return;
+  }
+  await saveAs(file.name, file.type, async () => file.blob);
+}
+
+// At the start of the page: an app window older than the server brings itself up to date in the background (once a
+// day at most), so the next export does not have to wait for it.
+const numbers = (v) => String(v || '').split('.').map((n) => parseInt(n, 10) || 0);
+const older = (a, b) => { const x = numbers(a); const y = numbers(b); for (let i = 0; i < 3; i += 1) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+export async function keepWindowCurrent(serverVersion) {
+  if (!bridge() || !serverVersion) return;
+  const info = await windowInfo();
+  if (!info.can || !info.version || !older(info.version, serverVersion)) return;
+  const key = `${serverVersion}@${new Date().toISOString().slice(0, 10)}`;
+  try { if (localStorage.getItem('mona-window-update') === key) return; localStorage.setItem('mona-window-update', key); } catch {}
+  const r = await updateWindow();
+  if (r.ok && r.fresh) notice(`Mona on this computer is updated${r.version ? ' to ' + r.version : ''}. Restart it to finish.`, { label: 'Restart', onclick: () => call('restartApp'), iconName: 'download', seconds: 20 });
+}
+
+// ---------------------------------------------------------------- every page
 // Save the file `produce()` makes — a Blob, or {blob, name} when the engine names it — under `name` (a proposal: the
 // user chooses). `pickFirst`: ask where before making the file (in a browser the question must follow the click at
-// once). Resolves to {saved, how: 'app' | 'picker' | 'share' | 'download', path, name, cancelled}; an error of
-// `produce` is thrown to the caller, one of saving is shown here.
+// once; the app window always asks first). Resolves to {saved, how: 'app' | 'picker' | 'share' | 'download', path,
+// name, cancelled}; an error of `produce` is thrown to the caller, one of saving is shown here.
 export async function saveAs(name, mime, produce, { pickFirst = false, quiet = false } = {}) {
   name = fileName(name);
+  if (bridge()) {
+    let failed = null;
+    const made_ = async () => { try { return await produce(); } catch (e) { failed = e; throw e; } };
+    try { return await saveInWindow(name, made_, quiet); } catch (e) {
+      if (failed) throw failed;
+      toast('The file could not be saved: ' + (e && e.message ? e.message : 'error'), 'error');
+      return { saved: false };
+    }
+  }
   let handle = null;
   if (pickFirst && hasPicker()) {
     try { handle = await pick(name, mime); } catch (e) {
@@ -71,27 +251,14 @@ export async function saveAs(name, mime, produce, { pickFirst = false, quiet = f
       handle = null;                                         // no picker after all: the download folder
     }
   }
-  let made;
-  try { made = await produce(); } catch (e) {
+  let file;
+  try { file = await produce(); } catch (e) {
     if (handle && handle.remove) handle.remove().catch(() => {});      // the empty file the picker created
     throw e;
   }
-  const blob = made instanceof Blob ? made : made.blob;
-  if (!(made instanceof Blob) && made.name && !handle) name = fileName(made.name);
+  const blob = file instanceof Blob ? file : file.blob;
+  if (!(file instanceof Blob) && file.name && !handle) name = fileName(file.name);
   try {
-    if (bridge()) {
-      if (!hostSaves()) {                                   // an app window from before 0.21.1: its viewer opens the file
-        const opened = typeof bridge().openFile === 'function' && await call('openFile', await toBase64(blob), name);
-        if (opened) { notice(`“${name}” was opened: save it from there.`, { detail: 'Update the Mona app on this computer (Settings › Updates) to choose where files are saved.' }); return { saved: true, how: 'opened', name }; }
-        toast('Update the Mona app on this computer to save files from it (Settings › Updates).', 'error');
-        return { saved: false };
-      }
-      const r = JSON.parse(await call('saveFile', await toBase64(blob), name) || '{}');
-      if (r.cancelled) return { saved: false, cancelled: true };
-      if (!r.path) { toast(r.error || 'The file could not be saved', 'error'); return { saved: false }; }
-      if (!quiet) notice(`Saved: ${r.path.split(/[\\/]/).pop()}`, { detail: r.path, label: 'Show in folder', onclick: () => call('showSaved', r.path), iconName: 'check' });
-      return { saved: true, how: 'app', path: r.path, name: r.path.split(/[\\/]/).pop() };
-    }
     if (!handle && !pickFirst && hasPicker()) {
       try { handle = await pick(name, mime); } catch (e) { if (e && e.name === 'AbortError') return { saved: false, cancelled: true }; }
     }
@@ -114,17 +281,38 @@ export async function saveAs(name, mime, produce, { pickFirst = false, quiet = f
   }
 }
 
-// For the pages that save through a download link: in the app window the file goes through the Save dialog instead.
+// For the pages that save through a download link: in the app window the file goes through Mona's own saving.
 export function saveInApp(blob, name) {
-  if (!hostSaves()) return false;
-  saveAs(name, blob.type, async () => blob);
+  if (!bridge()) return false;
+  saveAs(name, blob.type, async () => blob).catch((e) => toast(e.message, 'error'));
   return true;
 }
 
-// A download the app window handled itself (a link to a file): it tells the page where the file went.
+// In the app window a download link is not followed (nothing would be saved): the file it points to is saved here.
+function takeOver(a) {
+  if (!bridge() || !a || !a.hasAttribute('download')) return false;
+  const href = a.href || '';
+  const name = a.getAttribute('download') || 'file';
+  const known = made.get(href);
+  if (!known && !/^https?:/.test(href)) return false;
+  saveAs(name, known ? known.type : '', async () => {
+    if (known) return known;
+    const r = await fetch(href, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error('The file could not be read');
+    return r.blob();
+  }).catch((e) => toast(e.message, 'error'));
+  return true;
+}
+HTMLAnchorElement.prototype.click = function click() { if (!takeOver(this)) plainClick.call(this); };
+document.addEventListener('click', (e) => {
+  const a = e.target && e.target.closest ? e.target.closest('a[download]') : null;
+  if (a && takeOver(a)) e.preventDefault();
+}, true);
+
+// A download the app window handled itself (a file opened as a page): it tells the page where the file went.
 window.addEventListener('mona-saved', (e) => {
   const d = e.detail || {};
   if (!d.path) return;
-  if (d.ok) notice(`Saved: ${String(d.path).split(/[\\/]/).pop()}`, { detail: d.path, label: 'Show in folder', onclick: () => call('showSaved', d.path), iconName: 'check' });
+  if (d.ok) savedNotice(d.path);
   else toast('The file could not be saved', 'error');
 });

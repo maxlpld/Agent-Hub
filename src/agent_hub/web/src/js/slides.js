@@ -7,7 +7,8 @@ import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialo
 import { ChatView } from './chat.js';
 import { toHtml } from './formula.js';
 import { linkedApps, askApp } from './linked.js';
-import { pickFiles, saveBlob } from './latex.js';
+import { pickFiles } from './latex.js';
+import { saveAs } from './save.js';
 
 const LAST = 'mona-slides-deck';
 const SIZES = 'mona-slides-sizes';
@@ -1638,7 +1639,8 @@ export class SlidesView {
 
   async exportZip() {
     await this.save();
-    try { const r = await api.request('GET', `${B}/zip${qs({ path: this.path })}`, undefined, { raw: true }); saveBlob(await r.blob(), this.title() + '.zip'); }
+    // 0.21.2: where first, the file after (every export of this page)
+    try { await saveAs(this.title() + '.zip', 'application/zip', async () => (await api.request('GET', `${B}/zip${qs({ path: this.path })}`, undefined, { raw: true })).blob(), { pickFirst: true }); }
     catch (e) { toast(e.message, 'error'); }
   }
 
@@ -1654,31 +1656,38 @@ export class SlidesView {
 
   async exportPdf() {
     await this.save();
-    const t = toast('Exporting the PDF…');
+    let t = null;
     try {
-      // 0.21: a poster is drawn much larger (it is printed large) and sent as JPEG so the request stays small
-      const pages = this.isPoster() ? await this.renderAll_(phone() ? 3200 : 5200, true, true) : await this.renderAll_(2880, true);
-      const r = await api.request('POST', `${B}/pdf`, { path: this.path, pages, title: this.title() }, { raw: true });
-      saveBlob(await r.blob(), this.title() + '.pdf');
-    } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }
+      await saveAs(this.title() + '.pdf', 'application/pdf', async () => {
+        t = toast('Exporting the PDF…');
+        // 0.21: a poster is drawn much larger (it is printed large) and sent as JPEG so the request stays small
+        const pages = this.isPoster() ? await this.renderAll_(phone() ? 3200 : 5200, true, true) : await this.renderAll_(2880, true);
+        const r = await api.request('POST', `${B}/pdf`, { path: this.path, pages, title: this.title() }, { raw: true });
+        return r.blob();
+      }, { pickFirst: true });
+    } catch (e) { toast(e.message, 'error'); } finally { if (t) t.remove(); }
   }
 
   async exportPng() {
     await this.save();
-    const t = toast('Exporting the slides…');
+    let t = null;
     try {
-      const pages = await this.renderAll_(1920, false);
-      const r = await api.request('POST', `${B}/png`, { path: this.path, pages }, { raw: true });
-      saveBlob(await r.blob(), this.title() + ' (slides).zip');
-      toast(`${pages.length} images saved`);
-    } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }
+      await saveAs(this.title() + ' (slides).zip', 'application/zip', async () => {
+        t = toast('Exporting the slides…');
+        const pages = await this.renderAll_(1920, false);
+        const r = await api.request('POST', `${B}/png`, { path: this.path, pages }, { raw: true });
+        return r.blob();
+      }, { pickFirst: true });
+    } catch (e) { toast(e.message, 'error'); } finally { if (t) t.remove(); }
   }
 
   async exportPptx() {
     await this.save();
     if (this.overview && this.overview.pptx === false) { toast('The .pptx export needs the python-pptx package on the computer where Mona runs.', 'error'); return; }
-    const t = toast('Exporting the .pptx file…');
+    let t = null;
     try {
+      await saveAs(this.title() + '.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', async () => {
+      t = toast('Exporting the .pptx file…');
       const rasters = {};
       for (const s of this.slides()) {
         for (const it of s.items) {
@@ -1691,8 +1700,9 @@ export class SlidesView {
         }
       }
       const r = await api.request('POST', `${B}/pptx`, { path: this.path, deck: this.deck, rasters }, { raw: true });
-      saveBlob(await r.blob(), this.title() + '.pptx');
-    } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }
+      return r.blob();
+      }, { pickFirst: true });
+    } catch (e) { toast(e.message, 'error'); } finally { if (t) t.remove(); }
   }
 
   // vector PDF through the browser's printing (Save as PDF)

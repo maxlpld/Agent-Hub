@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.21.2 — The Export button saves the file itself, in every window
+
+- **A file is never handed to another program.** In 0.21.1, a Mona app window older than the page (the server was
+  updated, the window on this computer was not) opened the exported file in another program "to save it from
+  there", and could not save some formats at all. That is removed. Export saves the file itself, from Mona, in
+  every case.
+- **An older app window brings itself up to date.** When Export meets a window that cannot save yet, Mona shows
+  what it is doing — it installs the update of the app on this computer, restarts, comes back on the same page —
+  and then asks where to save the file that was waiting. One click on Export, nothing else to do. A window older
+  than the server also updates itself in the background when Mona starts, and a pop-up offers **Restart**; an
+  update that fails says why and can be tried again.
+- **Where first, the file after.** The Save dialog opens as soon as you choose a format, before the file is made;
+  Cancel makes no file.
+- **Every export of every page.** The same saving is used by all the formats of an abstract (PDF, .docx, .odt,
+  .rtf, HTML, Markdown, LaTeX, text), a poster and a presentation (PDF, pictures, .pptx, archive), the project
+  archives, a LaTeX document's PDF and archive, a chat saved as a file, a calendar, files kept in Notes and the
+  settings: in the app window each asks where to save.
+
 ## 0.21.1 — Exports are really saved, where you say
 
 - **Export asks where to save, and says what it did.** In the Mona app window, Export › PDF, .docx and every other

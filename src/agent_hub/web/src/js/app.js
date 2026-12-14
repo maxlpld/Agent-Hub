@@ -10,6 +10,7 @@ import { CodeView } from './code.js';
 import { LatexView } from './latex.js';
 import { SlidesView } from './slides.js';
 import { PosterView } from './poster.js';
+import { resumeSave, keepWindowCurrent } from './save.js';
 import { refreshApps } from './linked.js';
 import { WORDMARK, MODULE_ICONS } from './mona.js';
 import { applyTheme, applyCachedTheme, themeChoice, onHostThemeNeeded, useAppSystemDark } from './themes.js';
@@ -110,6 +111,8 @@ async function boot() {
   route();
   registerServiceWorker();
   if (b) call('ready');
+  // 0.21.2: a file that waited for this window to restart is saved now; a window older than the server updates itself
+  if (b) resumeSave().catch(() => {}).then(() => keepWindowCurrent(state.hello && state.hello.version)).catch(() => {});
 }
 
 // Mona (0.10): the sidebar uses the module icons of the brand board (in the text colour); the line icons elsewhere

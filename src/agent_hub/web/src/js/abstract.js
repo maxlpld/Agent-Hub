@@ -7,7 +7,7 @@ import { api } from './api.js';
 import { h, icon, button, clear, toast, notice, menu, dialog, confirmDialog, promptDialog, popover, put } from './ui.js';
 import { ChatView } from './chat.js';
 import { toHtml } from './formula.js';
-import { pickFiles, saveBlob } from './latex.js';
+import { pickFiles } from './latex.js';
 import { formulaFor } from './slides.js';
 import { bridge } from './bridge.js';
 import { saveAs } from './save.js';
@@ -377,7 +377,7 @@ export class AbstractEditor {
 
   async downloadProject() {
     await this.flush();
-    try { const r = await api.request('GET', `${B}/zip${qs({ project: this.project })}`, undefined, { raw: true }); saveBlob(await r.blob(), this.title() + '.zip'); }
+    try { await saveAs(this.title() + '.zip', 'application/zip', async () => (await api.request('GET', `${B}/zip${qs({ project: this.project })}`, undefined, { raw: true })).blob(), { pickFirst: true }); }
     catch (e) { toast(e.message, 'error'); }
   }
 

@@ -3,7 +3,7 @@
 // its poster (the presentation editor, on one page of a poster size), import documents and templates.
 import { api } from './api.js';
 import { h, icon, button, clear, toast, notice, menu, dialog, confirmDialog, promptDialog, put, timeAgo } from './ui.js';
-import { pickFiles, saveBlob } from './latex.js';
+import { pickFiles } from './latex.js';
 import { saveAs } from './save.js';
 import { SlidesView, fittedSlide } from './slides.js';
 import { AbstractEditor, cleanDoc, newPosterDialog } from './abstract.js';
@@ -185,7 +185,7 @@ export class PosterView {
   }
 
   async download(p) {
-    try { const r = await api.request('GET', `${B}/zip${qs({ project: p.id })}`, undefined, { raw: true }); saveBlob(await r.blob(), p.title + '.zip'); }
+    try { await saveAs(p.title + '.zip', 'application/zip', async () => (await api.request('GET', `${B}/zip${qs({ project: p.id })}`, undefined, { raw: true })).blob(), { pickFirst: true }); }
     catch (e) { toast(e.message, 'error'); }
   }
 

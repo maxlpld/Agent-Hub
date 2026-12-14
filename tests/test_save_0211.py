@@ -1,4 +1,4 @@
-"""0.21.1: an export is really saved, where the user says. In the app window a file a page makes goes through this
+"""0.21.1 – 0.21.2: an export is really saved, where the user says. In the app window a file a page makes goes through this
 computer's Save dialog (a download link was not followed there: nothing was saved, and nothing said so); in a
 browser the "Save as" picker is asked first where there is one, else the download folder — and a notice always says
 what happened. No network, no real agent."""
@@ -90,6 +90,17 @@ def test_the_app_window_asks_where_and_writes_the_file(tmp_path, monkeypatch):
     monkeypatch.setattr(shell.QDesktopServices, 'openUrl', staticmethod(lambda url: opened.append(url.toLocalFile()) or True))
     assert bridge.showSaved(str(out / 'second.pdf')) is True and [Path(x) for x in opened] == [out]
     assert bridge.showSaved(str(tmp_path)) is False and bridge.showSaved('/etc/passwd') is False and len(opened) == 1
+    # 0.21.2: where first — the dialog opens before the file exists — then the file is written at that place only
+    answer['path'] = str(out / 'poster')
+    where = json.loads(bridge.chooseSave('My poster.pdf'))
+    assert where['path'] == str(out / 'poster.pdf') and where['name'] == 'poster.pdf' and not (out / 'poster.pdf').exists()
+    assert asked[-1][1] == 'My poster.pdf' and asked[-1][2] == 'PDF (*.pdf);;All files (*)'
+    assert json.loads(bridge.saveChosen(where['ticket'], payload)) == {'path': str(out / 'poster.pdf')}
+    assert (out / 'poster.pdf').read_bytes() == b'PK\x03\x04 the file'
+    assert 'error' in json.loads(bridge.saveChosen(where['ticket'], payload))          # a ticket is used once
+    assert 'error' in json.loads(bridge.saveChosen('made up', payload))                # … and never invented
+    answer['path'] = ''
+    assert json.loads(bridge.chooseSave('x.pdf')) == {'cancelled': True}
     view.deleteLater()
 
 
@@ -293,11 +304,145 @@ def test_an_export_in_a_browser_asks_where_or_says_where_it_went(hub):
         pw.stop()
 
 
+# The app window as the page sees it (the object "host"), in a browser: an older window that cannot save, or the
+# current one. The older one answers the update it is asked for; "restart" is a new page with the current one.
+HOST = """
+(() => {
+  const kind = localStorage.getItem('test-host') || 'old';
+  window.__host = { calls: [], saved: [] };
+  const log = window.__host;
+  const signal = () => { const fns = new Set(); return { connect: (f) => fns.add(f), disconnect: (f) => fns.delete(f), emit: (...a) => [...fns].forEach((f) => f(...a)) }; };
+  const host = { themeChanged: signal(), askAssistant: signal(), updateProgress: signal(),
+    theme: (cb) => cb('{}'), token: (cb) => cb(''), ready: (cb) => cb && cb(true), hostUpdate: (cb) => cb('{}'),
+    appUpdateInfo: (cb) => cb(JSON.stringify({ version: kind === 'old' ? '0.20.1' : '99.0.0', can: true })),
+    updateApp: (cb) => { log.calls.push('updateApp'); cb(true);
+      const fail = localStorage.getItem('test-update') === 'fail' && !log.failed;
+      setTimeout(() => host.updateProgress.emit(JSON.stringify({ state: 'running', percent: 40, message: 'Downloading' })), 60);
+      setTimeout(() => { if (fail) { log.failed = true; host.updateProgress.emit(JSON.stringify({ state: 'failed', error: 'no network' })); }
+        else host.updateProgress.emit(JSON.stringify({ state: 'done', percent: 100, message: 'Installed', version: '99.0.0' })); }, 400); },
+    restartApp: (cb) => { log.calls.push('restartApp'); cb(true); },
+    openFile: (data, name, cb) => { log.calls.push('openFile'); cb(true); },
+    openExternal: (url, cb) => { log.calls.push('openExternal'); cb && cb(true); } };
+  if (kind === 'new') {
+    host.chooseSave = (name, cb) => { log.calls.push('chooseSave ' + name); log.asked = performance.now();
+      cb(JSON.stringify(window.__cancel ? { cancelled: true } : { ticket: 't1', path: '/tmp/chosen/' + name, name })); };
+    host.saveChosen = (ticket, data, cb) => { log.calls.push('saveChosen ' + ticket); log.saved.push(data);
+      cb(JSON.stringify({ path: '/tmp/chosen/chosen.docx' })); };
+    host.showSaved = (path, cb) => { log.calls.push('showSaved'); cb(true); };
+  }
+  window.qt = { webChannelTransport: {} };
+  window.QWebChannel = function QWebChannel(transport, cb) { setTimeout(() => cb({ objects: { host } }), 0); };
+})();
+"""
+
+
+def test_an_older_app_window_updates_itself_then_saves_the_file_that_waited(hub):
+    """The page is newer than the app window (the server was updated, the window was not): Export brings the window
+    up to date by itself, restarts it, and the Save dialog then opens for the file that waited. The file is never
+    handed to another program; in the current window Mona asks where before the file is made."""
+    handle, api = hub
+    pid = api.post(B, {'title': 'Old window', 'abstract': 'Conference_Abstract'})['id']
+    address = handle.url + '/#/poster/' + urllib.parse.quote(pid, safe='') + '/abstract'
+    pw, browser = _browser()
+    errors = []
+    try:
+        ctx = browser.new_context(viewport={'width': 1300, 'height': 900}, accept_downloads=True)
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        ctx.add_init_script(HOST)
+        page = ctx.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        downloads = []
+        page.on('download', lambda d: downloads.append(d))
+        # ---- at the start the older window brings itself up to date in the background, and says so
+        page.goto(address)
+        page.wait_for_selector('.ab-page p')
+        page.wait_for_selector('#toasts >> text=Mona on this computer is updated to 99.0.0')
+        assert page.evaluate('() => window.__host.calls') == ['updateApp']
+        # ---- Export in the older window: the file waits, the window restarts (the update is already installed)
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=Document (.docx)')
+        page.wait_for_function("() => window.__host.calls.includes('restartApp')")
+        assert page.inner_text('.dialog h2') == 'Updating Mona on this computer'
+        assert 'asks where to save “Old window - abstract.docx”' in page.inner_text('.dialog')
+        calls = page.evaluate('() => window.__host.calls')
+        assert calls == ['updateApp', 'restartApp'] and downloads == []          # no other program, no lost download
+        # ---- the window restarted, current now: the Save dialog opens by itself, on the same page
+        page.evaluate("() => localStorage.setItem('test-host', 'new')")
+        page.goto(handle.url + '/')
+        page.wait_for_function("() => window.__host.calls.some((c) => c.startsWith('saveChosen'))")
+        assert page.evaluate('() => window.__host.calls') == ['chooseSave Old window - abstract.docx', 'saveChosen t1']
+        data = base64.b64decode(page.evaluate('() => window.__host.saved[0]'))
+        import io
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            assert z.testzip() is None and b'Title of the abstract' in z.read('word/document.xml')
+        page.wait_for_selector('#toasts >> text=Saved: chosen.docx')
+        assert page.evaluate('location.hash') == '#/poster/Old%20window/abstract'
+        # … once: the next start asks nothing
+        page.reload()
+        page.wait_for_selector('.ab-page p')
+        page.wait_for_timeout(500)
+        assert page.evaluate('() => window.__host.calls') == []
+        # ---- the current window: where first, the file after; cancel makes no file
+        requests = []
+        page.on('request', lambda r: requests.append(page.evaluate('performance.now()')) if '/poster/export' in r.url else None)
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=PDF')
+        page.wait_for_function("() => window.__host.calls.some((c) => c.startsWith('saveChosen'))")
+        assert page.evaluate('() => window.__host.calls')[0] == 'chooseSave Old window - abstract.pdf'
+        assert len(requests) == 1 and page.evaluate('() => window.__host.asked') < requests[0]
+        assert base64.b64decode(page.evaluate('() => window.__host.saved[0]'))[:4] == b'%PDF'
+        page.evaluate('() => { window.__cancel = true; }')
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=Plain text')
+        page.wait_for_function("() => window.__host.calls.filter((c) => c.startsWith('chooseSave')).length === 2")
+        page.wait_for_timeout(400)
+        assert len(requests) == 1
+        page.evaluate('() => { window.__cancel = false; }')
+        # ---- every download link of every page is saved the same way (a chat as a file, here)
+        page.evaluate("""() => { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob(['a chat'], { type: 'text/markdown' }));
+            a.href = url; a.download = 'chat.md'; document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); }""")
+        page.wait_for_function("() => window.__host.calls.includes('chooseSave chat.md') && window.__host.saved.length === 2")
+        assert base64.b64decode(page.evaluate('() => window.__host.saved[1]')) == b'a chat'
+        assert downloads == [] and errors == []
+        ctx.close()
+        # ---- an update that fails says why, keeps the file, and can be tried again
+        import datetime
+        today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+        version = api.get('/api/v1/hello')['version']
+        ctx = browser.new_context(viewport={'width': 1300, 'height': 900})
+        ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}'); localStorage.setItem('test-update', 'fail');"
+                            f"localStorage.setItem('mona-window-update', '{version}@{today}');")      # (the start's own try was today)
+        ctx.add_init_script(HOST)
+        page = ctx.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(address)
+        page.wait_for_selector('.ab-page p')
+        page.wait_for_timeout(400)
+        assert page.evaluate('() => window.__host.calls') == []
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=Document (.docx)')
+        page.wait_for_selector('.dialog >> text=Try again')
+        assert 'could not be updated: no network. “Old window - abstract.docx” is kept.' in page.inner_text('.dialog')
+        assert page.evaluate('() => window.__host.calls') == ['updateApp']
+        page.click('.dialog >> text=Try again')
+        page.wait_for_function("() => window.__host.calls.includes('restartApp')")
+        assert page.evaluate('() => window.__host.calls') == ['updateApp', 'updateApp', 'restartApp'] and errors == []
+    finally:
+        browser.close()
+        pw.stop()
+
+
 def test_every_page_saves_through_the_same_way():
     """The pages that save through a download link go through the Save dialog in the app window; the interface names
     no other product."""
     save = (JS / 'save.js').read_text(encoding='utf8')
     assert "call('saveFile'" in save and 'showSaveFilePicker' in save and 'navigator.share' in save
+    assert "call('chooseSave'" in save and "call('saveChosen'" in save
+    # 0.21.2: a file is never handed to another program to be saved from there
+    assert 'openFile' not in save and 'openExternal' not in save
+    for name in ('slides.js', 'abstract.js', 'poster.js'):                     # every export asks where first
+        text = (JS / name).read_text(encoding='utf8')
+        assert 'saveBlob(' not in text and text.count('pickFirst: true') >= 2, name
     for name in ('latex.js', 'notefile.js'):
         text = (JS / name).read_text(encoding='utf8')
         assert 'if (saveInApp(blob, name' in text and "from './save.js'" in text, name

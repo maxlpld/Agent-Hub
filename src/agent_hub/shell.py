@@ -220,6 +220,7 @@ class Bridge(QObject):
         self.view = view
         self._updating = False
         self._saved: list[str] = []
+        self._chosen: dict[str, str] = {}
 
     # ---- 0.21.1: a file a page made (an export) is saved where the user says, with this computer's Save dialog
     @Slot(str, str, result=str)
@@ -239,6 +240,46 @@ class Bridge(QObject):
         try:
             target = Path(path)
             temp = target.with_name(target.name + '.part')        # never a half-written file under the real name
+            temp.write_bytes(raw)
+            temp.replace(target)
+        except OSError as exc:
+            return json.dumps({'error': f'Could not save the file: {exc.strerror or exc}'})
+        self._saved.append(path)
+        del self._saved[:-20]
+        return json.dumps({'path': path})
+
+    # ---- 0.21.2: where first, the file after — the Save dialog opens at once, before the file is made
+    @Slot(str, result=str)
+    def chooseSave(self, name: str) -> str:
+        """Asks where to save a file named ``name``. Answers JSON ``{"ticket", "path", "name"}`` or
+        ``{"cancelled": true}``; the ticket is then given to ``saveChosen`` with the file."""
+        import secrets
+        path = ask_save_path(self.view, name)
+        if not path:
+            return json.dumps({'cancelled': True})
+        ticket = secrets.token_urlsafe(12)
+        self._chosen[ticket] = path
+        for old in list(self._chosen)[:-8]:
+            del self._chosen[old]
+        return json.dumps({'ticket': ticket, 'path': path, 'name': Path(path).name})
+
+    @Slot(str, str, result=str)
+    def saveChosen(self, ticket: str, data: str) -> str:
+        """Writes ``data`` (base64) at the place ``chooseSave`` answered for this ticket (only there: a page
+        cannot write anywhere the user did not choose). Answers JSON ``{"path"}`` or ``{"error"}``."""
+        import base64
+        path = self._chosen.pop(ticket, '')
+        if not path:
+            return json.dumps({'error': 'Choose where to save the file again'})
+        if len(data) > MAX_SAVE * 4 // 3:
+            return json.dumps({'error': 'This file is too large to save from the app window'})
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except ValueError:
+            return json.dumps({'error': 'The file could not be read'})
+        try:
+            target = Path(path)
+            temp = target.with_name(target.name + '.part')
             temp.write_bytes(raw)
             temp.replace(target)
         except OSError as exc:

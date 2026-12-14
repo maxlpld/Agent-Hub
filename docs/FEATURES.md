@@ -199,7 +199,7 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Page setup (paper, margins, font of the whole text) and a page limit: the page shows where a page ends and warns beyond the limit | ✓ | ✓ | the exported PDF reports its real page count |
 | Find and replace, undo and redo, word and character count, zoom, print | n/a | ✓ | |
 | Export the abstract: PDF, .docx, .odt, .rtf, HTML, Markdown, LaTeX, plain text | ✓ | ✓ | PDF needs WeasyPrint on the engine computer (else: print to PDF) |
-| Export asks where to save (Save dialog in the app window; the browser's own "Save as" where it has one, else its download folder) and says where the file went | n/a | ✓ | the app on each computer must be 0.21.1 or later |
+| Export asks where to save (Save dialog in the app window; the browser's own "Save as" where it has one, else its download folder) and says where the file went | n/a | ✓ | an app window older than this updates itself at the first export, restarts, then asks where to save the file |
 | Import a document as an abstract or as a template: .docx (styles, fonts, figures with text wrap, page setup), .html, .md, .txt | ✓ | ✓ | one Import, the file says what it is |
 | Templates for abstracts and posters (those that come with Mona, imported ones, saved from a project) | ✓ | ✓ | `<documents>/Templates/Abstracts`, `…/Posters` |
 | One button from abstract to poster: title, authors, affiliations, text, figures with captions and references placed on a poster; "From the abstract" later updates them where the boxes are | ✓ | ✓ | |

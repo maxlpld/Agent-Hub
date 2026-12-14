@@ -330,6 +330,9 @@ def test_latex_and_presentations_pages_in_the_browser(served):
     try:
         ctx = browser.new_context(viewport={'width': 1400, 'height': 900}, accept_downloads=True)
         ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
+        # 0.21.2: an export asks where first in a browser that has a "Save as" picker (tests/test_save_0211.py);
+        # this one has none, as most do: the file goes to its download folder
+        ctx.add_init_script("Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });")
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
