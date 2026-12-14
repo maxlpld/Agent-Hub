@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.21.1 — Exports are really saved, where you say
+
+- **Export asks where to save, and says what it did.** In the Mona app window, Export › PDF, .docx and every other
+  format now opens this computer's **Save dialog** (it opens in the folder of your last export, proposes
+  "Project - abstract.docx" and asks before replacing a file); a notice then says **Saved: …** with a **Show in
+  folder** button. In a browser, the browser's own "Save as" window is asked where it has one; otherwise the file
+  goes to its download folder and the notice says so. On an iPhone or iPad the share sheet opens ("Save to Files").
+  Cancel saves nothing.
+- **Fixed: in the app window an export saved nothing.** The window did not follow the download a page starts, and
+  nothing said so. This is repaired for every page that saves a file this way (the project archive of a LaTeX
+  document, a file kept in Notes), not only for abstracts. **Update the Mona app on each computer** to get the Save
+  dialog (Settings › Updates); a window from an older version opens the file in its viewer instead and says so.
+- **The .docx file is checked against the format's own rules.** A character a paste can carry (a vertical tab, a
+  form feed, a null) made the file one a word processor refuses to open: such characters are now removed when the
+  text is cleaned and again when a file is written. The file also carries its settings part, never has two tables
+  stuck together (some programs merge them), and every picture, link and list in it has its part. If a picture
+  cannot be put in the file, the export says which one instead of leaving it out in silence.
+- **Nothing of the text is lost in the .docx.** Written in the editor with a figure, a table, a list, a formula,
+  sub- and superscripts, symbols and a highlight, then exported: every word is in the file, with its formatting, the
+  figure and its caption at their place with the text around them.
+- The header cells of a table are centred and its other cells left-aligned in every export, as on the page; a
+  sub- or superscript made with a pasted style has the same size on the page and in the PDF.
+- The tools of a figure or a table appear over the top of the page area: the page no longer moves under the pointer
+  when they show.
+
 ## 0.21.0 — Posters: the abstract to submit, and its poster
 
 - **A new page, Posters** (after Presentations, Ctrl+9). It opens on two choices — **New abstract** and **New

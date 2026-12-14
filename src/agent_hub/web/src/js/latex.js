@@ -2,6 +2,7 @@
 // device (the phone too) and Mona can write in it. 0.20: it opens from the Code page. The layout: the project's files and outline on the left, the
 // source in the middle, the PDF and the compile log on the right, Mona beside them working in the same project.
 // Compiling, syncing and packages run on the computer where Mona's engine runs.
+import { saveInApp } from './save.js';
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put, popover } from './ui.js';
 import { Editor } from './editor.js';
@@ -57,6 +58,7 @@ export function pickFiles(accept = '', multiple = false) {
 }
 
 export function saveBlob(blob, name) {
+  if (saveInApp(blob, name)) return;                    // 0.21.1: in the app window, its Save dialog (a download link is not followed there)
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name, rel: 'noopener' });
   document.body.append(a); a.click(); a.remove();

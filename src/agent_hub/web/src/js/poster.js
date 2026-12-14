@@ -2,8 +2,9 @@
 // or a new poster, see every project with what it holds, open a project to work on its abstract (abstract.js) or
 // its poster (the presentation editor, on one page of a poster size), import documents and templates.
 import { api } from './api.js';
-import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put, timeAgo } from './ui.js';
+import { h, icon, button, clear, toast, notice, menu, dialog, confirmDialog, promptDialog, put, timeAgo } from './ui.js';
 import { pickFiles, saveBlob } from './latex.js';
+import { saveAs } from './save.js';
 import { SlidesView, fittedSlide } from './slides.js';
 import { AbstractEditor, cleanDoc, newPosterDialog } from './abstract.js';
 
@@ -320,7 +321,7 @@ export class PosterView {
         h('div', { class: 'poster-tile-body' }, h('h2', {}, icon('file-doc'), 'Abstract'),
           h('p', { class: 'muted small-text' }, `${p.abstract.words} words` + (p.abstract.page_limit ? ` · limit ${p.abstract.page_limit} page${p.abstract.page_limit > 1 ? 's' : ''}` : '') + ` · changed ${timeAgo(p.abstract.modified)}`),
           h('div', { class: 'row' }, button('Open', { kind: 'primary', icon: 'edit', onclick: () => { location.hash = link(id, 'abstract'); } }),
-            button('Export', { icon: 'export', onclick: (e) => menu(e.currentTarget, (ov.exports || []).map((x) => ({ label: x.label, onclick: () => this.exportAbstract(id, x.format) }))) }))))
+            button('Export', { icon: 'export', onclick: (e) => menu(e.currentTarget, (ov.exports || []).map((x) => ({ label: x.label, onclick: () => this.exportAbstract(id, x.format, p) }))) }))))
       : h('div', { class: 'poster-tile empty-tile' }, h('div', { class: 'poster-tile-body' }, h('h2', {}, icon('file-doc'), 'Abstract'),
         h('p', { class: 'muted' }, 'No abstract yet.'),
         h('div', { class: 'row' }, templateSel, button('Create the abstract', { kind: 'primary', icon: 'plus', onclick: async () => {
@@ -365,13 +366,22 @@ export class PosterView {
     } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }
   }
 
-  async exportAbstract(id, format) {
-    const t = toast('Exporting…');
+  async exportAbstract(id, format, p) {
+    const kind = (this.overview.exports || []).find((x) => x.format === format) || {};
+    const archive = (format === 'md' || format === 'tex') && !!(p && p.abstract && p.abstract.has_figures);
+    const stem = (p && p.export_stem) || 'abstract';
+    let r = null;
+    let t = null;
     try {
-      const r = await api.post(`${B}/export`, { project: id, format });
-      saveBlob(new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.mime }), r.name);
-      if (format === 'pdf' && r.page_limit && r.pages > r.page_limit) toast(`The PDF has ${r.pages} pages — the limit is ${r.page_limit}.`, 'error');
-    } catch (e) { toast(e.message, 'error'); } finally { t.remove(); }
+      const done = await saveAs(archive ? `${stem} (${format}).zip` : `${stem}.${format}`, archive ? 'application/zip' : kind.mime, async () => {
+        t = toast('Making the file…');
+        r = await api.post(`${B}/export`, { project: id, format });
+        return { blob: new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.mime }), name: r.name };
+      }, { pickFirst: true });
+      if (!done.saved || !r) return;
+      if (format === 'pdf' && r.page_limit && r.pages > r.page_limit) notice(`The PDF has ${r.pages} pages — the limit is ${r.page_limit}.`, { iconName: 'warning' });
+      for (const w of r.warnings || []) notice('Check the file: something could not be put in it.', { iconName: 'warning', detail: w, seconds: 14 });
+    } catch (e) { toast(e.message, 'error'); } finally { if (t) t.remove(); }
   }
 
   // a small picture of the abstract's first page, drawn from its text (the same stylesheet as the editor)

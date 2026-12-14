@@ -10,6 +10,7 @@ import { toHtml } from './formula.js';
 import { pickFiles, saveBlob } from './latex.js';
 import { formulaFor } from './slides.js';
 import { bridge } from './bridge.js';
+import { saveAs } from './save.js';
 
 const B = '/api/v1/docs/poster';
 const qs = (o) => '?' + new URLSearchParams(o).toString();
@@ -144,8 +145,10 @@ export class AbstractEditor {
     this.statusEl = h('div', { class: 'ab-status' });
     this.chatHost = h('div', { class: 'code-chat-body' });
     this.chatEl = h('aside', { class: 'doc-chat ab-chat' }, this.chatHost);
-    this.bodyEl = h('div', { class: 'ab-body' }, h('div', { class: 'ab-main' }, this.scroller, this.statusEl), this.chatEl);
-    this.root = h('div', { class: 'doc-page ab-editor' }, this.styleEl, top, this.ribbonEl, this.contextEl, this.bodyEl);
+    // the tools of a figure or a table lie over the top of the page area: showing them does not move the page
+    // under the pointer (a second click would land on another paragraph)
+    this.bodyEl = h('div', { class: 'ab-body' }, h('div', { class: 'ab-main' }, this.contextEl, this.scroller, this.statusEl), this.chatEl);
+    this.root = h('div', { class: 'doc-page ab-editor' }, this.styleEl, top, this.ribbonEl, this.bodyEl);
     container.append(this.root);
     this.bindPage();
     try {
@@ -334,20 +337,30 @@ export class AbstractEditor {
     menu(anchor, ((this.overview && this.overview.exports) || []).map((x) => ({ label: x.label, icon: icons[x.format] || 'file', onclick: () => this.export(x.format) })));
   }
 
+  // You are asked where to save first (the app's Save dialog, or the browser's), then the file is made and written,
+  // and a notice says where it went — or why it did not.
   async export(format) {
     await this.flush();
-    const t = toast('Exporting…');
+    const kind = ((this.overview && this.overview.exports) || []).find((x) => x.format === format) || {};
+    const archive = (format === 'md' || format === 'tex') && !!this.page.querySelector('figure.ab-fig img[data-media]');
+    const stem = (this.info && this.info.export_stem) || (this.title() + ' - abstract');
+    let r = null;
+    let t = null;
     try {
-      const r = await api.post(`${B}/export`, { project: this.project, format });
-      const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-      saveBlob(new Blob([bytes], { type: r.mime }), r.name);
+      const done = await saveAs(archive ? `${stem} (${format}).zip` : `${stem}.${format}`, archive ? 'application/zip' : kind.mime, async () => {
+        t = toast('Making the file…');
+        r = await api.post(`${B}/export`, { project: this.project, format });
+        return { blob: new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.mime }), name: r.name };
+      }, { pickFirst: true });
+      if (!done.saved || !r) return;
       if (format === 'pdf' && r.page_limit && r.pages > r.page_limit) {
         notice(`The PDF has ${r.pages} pages — the limit is ${r.page_limit}.`, { iconName: 'warning', detail: 'Shorten the text, make the figure smaller, or change the limit in File › Page setup.' });
-      } else if (r.archive) toast('Saved as an archive: the file and its figures');
+      }
+      for (const w of r.warnings || []) notice('Check the file: something could not be put in it.', { iconName: 'warning', detail: w, seconds: 14 });
     } catch (e) {
       // without a PDF renderer on the engine computer a browser can still print to a PDF file
       if (format === 'pdf' && /PDF renderer/.test(e.message) && !bridge()) { toast('No PDF renderer where Mona runs: choose “Save as PDF” in the print window.'); this.print(); } else toast(e.message, 'error');
-    } finally { t.remove(); }
+    } finally { if (t) t.remove(); }
   }
 
   print() {

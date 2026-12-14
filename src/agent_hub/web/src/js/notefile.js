@@ -2,6 +2,7 @@
 // compress, convert, to PDF), and every other file through the same preview as chats and the Code page. The tools
 // run on the engine; a change made in place can be undone. "Ask Mona" opens a panel next to the file with the
 // note's own chat, so a question asked on the PC can be read and continued on the phone.
+import { saveInApp } from './save.js';
 import { api } from './api.js';
 import { h, icon, button, toast, dialog, menu, markdown, confirmDialog } from './ui.js';
 import { renderPreview, previewKind } from './preview.js';
@@ -29,6 +30,7 @@ export async function noteBlob(id) {
 }
 
 export function saveBlob(blob, name) {
+  if (saveInApp(blob, name || 'file')) return;          // 0.21.1: in the app window, its Save dialog
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name || 'file', rel: 'noopener' });
   document.body.append(a); a.click(); a.remove();

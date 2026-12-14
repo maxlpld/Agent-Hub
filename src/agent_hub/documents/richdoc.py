@@ -68,6 +68,13 @@ ALLOWED_STYLE = {'font-family', 'font-size', 'font-weight', 'font-style', 'font-
 DATA_IMAGE = re.compile(r'^data:image/(png|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$')
 MEDIA_PATH = re.compile(r'^media/[A-Za-z0-9_\-. ()]+$')
 BAD_VALUE = re.compile(r'url\s*\(|expression\s*\(|javascript:|@import|[<>{}\\]', re.I)
+# characters XML does not allow (a paste can bring them): a file that holds one cannot be opened by a word processor
+XML_UNSAFE = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f\ud800-\udfff\ufdd0-\ufdef\ufffe\uffff]')
+
+
+def xml_safe(text) -> str:
+    """``text`` without the characters an XML file may not hold (control characters, lone surrogates)."""
+    return XML_UNSAFE.sub('', str(text if text is not None else ''))
 
 
 # ============================================================================ styles
@@ -181,7 +188,8 @@ def doc_css(scope: str, doc: dict | None = None) -> str:
         f'{s} ul, {s} ol {{ margin: 0; padding-left: 2em; }}',
         f'{s} table {{ border-collapse: collapse; margin: 4pt 0; }}',
         f'{s} td, {s} th {{ border: 0.5pt solid #000; padding: 2pt 4pt; vertical-align: top; min-width: 1.5em; }}',
-        f'{s} th {{ font-weight: bold; }}',
+        f'{s} td {{ text-align: left; }}',
+        f'{s} th {{ font-weight: bold; text-align: center; }}',
         f'{s} figure.ab-fig {{ margin: 4pt 0; max-width: 100%; box-sizing: border-box; break-inside: avoid; }}',
         f'{s} figure.ab-fig[data-wrap="left"] {{ float: left; margin: 2pt 10pt 4pt 0; }}',
         f'{s} figure.ab-fig[data-wrap="right"] {{ float: right; margin: 2pt 0 4pt 10pt; }}',
@@ -195,7 +203,7 @@ def doc_css(scope: str, doc: dict | None = None) -> str:
         f'{s} hr {{ border: 0; border-top: 0.75pt solid #000; margin: 6pt 0; }}',
         f'{s} .ab-math img {{ vertical-align: middle; }}',
         f'{s} a {{ color: #1155CC; text-decoration: underline; }}',
-        f'{s} sup, {s} sub {{ line-height: 0; font-size: 0.68em; }}',
+        f'{s} sup, {s} sub, {s} span[style*="vertical-align: su"] {{ line-height: 0; font-size: 0.68em; }}',
     ]
     return '\n'.join(rules)
 
@@ -237,7 +245,7 @@ class _Cleaner(HTMLParser):
             return
         else:
             tag_out = tag
-        a = {k.lower(): (v or '') for k, v in attrs}
+        a = {k.lower(): xml_safe(v or '') for k, v in attrs}
         keep = []
         style = clean_style(a.get('style', ''))
         if tag == 'font':
@@ -307,7 +315,7 @@ class _Cleaner(HTMLParser):
 
     def handle_data(self, data):
         if not self.skip:
-            self.out.append(escape(data, quote=False))
+            self.out.append(escape(xml_safe(data), quote=False))
 
     def result(self) -> str:
         while self.open:
@@ -434,6 +442,8 @@ class _Reader(HTMLParser):
         style = {'align': 'left', 'line': self.base_line, 'before': 0.0, 'after': 0.0, 'left': 0.0, 'right': 0.0,
                  'first': 0.0}
         style.update(_block_style(rs, fmt['size']))
+        if tag in ('td', 'th'):                             # as the page shows a cell: left, a header cell centred
+            style['align'] = 'center' if tag == 'th' else 'left'
         css = parse_style(attrs.get('style', ''))
         _apply_css(fmt, css, self.base_pt)
         style.update(_block_style(css, fmt['size']))
@@ -629,7 +639,7 @@ class _Reader(HTMLParser):
             if self.figure is not None:
                 self.figure['placeholder_text'] = (self.figure['placeholder_text'] + ' ' + data.strip()).strip()
             return
-        text = re.sub(r'[ \t\r\n\f]+', ' ', data).replace('\u200b', '')
+        text = re.sub(r'[ \t\r\n\f]+', ' ', xml_safe(data)).replace('\u200b', '')
         if not text:
             return
         if self.para is None and not text.strip():

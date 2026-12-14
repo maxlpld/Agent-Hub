@@ -944,7 +944,7 @@ class Documents:
                 'templates': {'abstract': poster.list_templates('abstract', conf),
                               'poster': poster.list_templates('poster', conf)},
                 'sizes': list(settings.POSTER_SIZES), 'statuses': list(poster.STATUSES),
-                'exports': [{'format': key, 'label': label} for key, (label, _mime) in poster.EXPORTS.items()],
+                'exports': [{'format': key, 'label': label, 'mime': mime} for key, (label, mime) in poster.EXPORTS.items()],
                 'roles': [{'role': r, 'label': richdoc.ROLE_LABELS[r]} for r in richdoc.ROLES],
                 'pages': {name: list(size) for name, size in richdoc.PAGE_SIZES.items()},
                 'fonts': [{'name': name, 'css': richdoc.font_stack(name)} for name in richdoc.FONTS],

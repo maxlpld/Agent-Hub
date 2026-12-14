@@ -269,7 +269,7 @@ A project is a folder of `<documents>/Posters/`: `project.json`, `abstract.json`
 | GET / POST / PUT | `/api/v1/docs/poster/abstract` | the abstract, its stylesheet (`{scope}` = the page) / create it `{project, template}` / save `{project, abstract, base_mtime}` (answers `conflict` when it changed) |
 | POST | `/api/v1/docs/poster/styles` | the stylesheet of an abstract being edited `{abstract}` (page setup, fonts) |
 | GET / POST | `/api/v1/docs/poster/media` | a figure (`?project=&file=media/…`) / add one (`?project=&name=`; a PDF becomes PNG) |
-| POST | `/api/v1/docs/poster/export` | the abstract as a file `{project, format: pdf, docx, odt, rtf, html, md, tex, txt}` → `{name, mime, data (base64), pages, page_limit}` |
+| POST | `/api/v1/docs/poster/export` | the abstract as a file `{project, format: pdf, docx, odt, rtf, html, md, tex, txt}` → `{name, mime, data (base64), pages, page_limit, warnings: [what could not be put in the file]}`; the interface asks where to save it (the app window's Save dialog, a browser's own, else its download folder) |
 | POST | `/api/v1/docs/poster/import` | a file (`?name=&as=project|template&project=`): .docx, .html, .md, .txt become an abstract, .pptx, .zip, .spmdeck a poster, .json a template |
 | POST / DELETE | `/api/v1/docs/poster/template` | save a project's abstract or poster as a template `{project, kind, name}` / delete one (`?kind=&name=`) |
 | POST | `/api/v1/docs/poster/poster` | create the poster `{project, size, template, from_abstract}`: title, authors, text and figures of the abstract are placed on it |

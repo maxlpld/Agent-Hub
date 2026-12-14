@@ -81,7 +81,7 @@ def _rpr(run: dict, link: bool = False) -> str:
 
 
 def _text(text: str) -> str:
-    return '<w:t xml:space="preserve">' + xml_escape(text) + '</w:t>'
+    return '<w:t xml:space="preserve">' + xml_escape(richdoc.xml_safe(text)) + '</w:t>'
 
 
 class _Writer:
@@ -170,7 +170,9 @@ class _Writer:
         return '<w:p>' + self.ppr(block) + self.runs(block['runs']) + '</w:p>'
 
     def empty(self) -> str:
-        return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>'
+        """The paragraph a table must be followed by, one point high so it leaves no blank line."""
+        return ('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/>'
+                '<w:szCs w:val="2"/></w:rPr></w:pPr></w:p>')
 
     # ---- figures and tables
     def figure(self, block: dict) -> str:
@@ -184,7 +186,7 @@ class _Writer:
         else:                                               # a place holder: an outlined box to put the figure in
             border = ''.join(f'<w:{side} w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
                              for side in ('top', 'left', 'bottom', 'right'))
-            label = xml_escape(block.get('placeholder_text') or 'Figure')
+            label = xml_escape(richdoc.xml_safe(block.get('placeholder_text') or block.get('alt') or 'Figure'))
             first = (f'<w:tr><w:trPr><w:trHeight w:val="{round(dxa * 0.78)}" w:hRule="exact"/></w:trPr><w:tc><w:tcPr>'
                      f'<w:tcW w:w="{dxa}" w:type="dxa"/><w:tcBorders>{border}</w:tcBorders><w:vAlign w:val="center"/>'
                      f'</w:tcPr><w:p>{centre}<w:r><w:rPr><w:sz w:val="16"/></w:rPr>{_text(label)}</w:r></w:p></w:tc></w:tr>')
@@ -230,6 +232,10 @@ class _Writer:
         out = []
         for block in blocks:
             kind = block['type']
+            # two tables in a row would become one table: a figure (a floating table) or a table that follows
+            # another one is kept apart by a paragraph
+            if kind in ('figure', 'table') and out and out[-1].endswith('</w:tbl>'):
+                out.append(self.empty())
             if kind == 'para':
                 out.append(self.para(block))
             elif kind == 'figure':
@@ -323,7 +329,7 @@ class _Writer:
         rels = ''.join(f'<Relationship Id="{rid}" Type="{kind}" Target="{xml_escape(target, {chr(34): "&quot;"})}"'
                        + (' TargetMode="External"' if external else '') + '/>'
                        for rid, kind, target, external in self.rels)
-        title = xml_escape(str(self.doc.get('title') or 'Abstract'))
+        title = xml_escape(richdoc.xml_safe(self.doc.get('title') or 'Abstract'))
         files = {
             '[Content_Types].xml': (
                 '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -337,6 +343,8 @@ class _Writer:
                 'wordprocessingml.styles+xml"/>'
                 '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.'
                 'wordprocessingml.numbering+xml"/>'
+                '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+                'wordprocessingml.settings+xml"/>'
                 '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.'
                 'core-properties+xml"/></Types>'),
             '_rels/.rels': (
@@ -351,10 +359,18 @@ class _Writer:
             'word/document.xml': document,
             'word/styles.xml': self.styles_xml(),
             'word/numbering.xml': self.numbering_xml(),
+            # opened as a current document (not in the compatibility mode of old versions, which lays text out
+            # differently)
+            'word/settings.xml': (
+                f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="{W}">'
+                '<w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat>'
+                '<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" '
+                'w:val="15"/></w:compat></w:settings>'),
             'word/_rels/document.xml.rels': (
                 f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="{REL}">'
                 f'<Relationship Id="rId1" Type="{R}/styles" Target="styles.xml"/>'
-                f'<Relationship Id="rId2" Type="{R}/numbering" Target="numbering.xml"/>' + rels + '</Relationships>'),
+                f'<Relationship Id="rId2" Type="{R}/numbering" Target="numbering.xml"/>'
+                f'<Relationship Id="rId3" Type="{R}/settings" Target="settings.xml"/>' + rels + '</Relationships>'),
         }
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as z:

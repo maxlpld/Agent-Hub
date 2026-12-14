@@ -122,12 +122,12 @@ class _Writer:
             elif r.get('math') is not None:
                 pic = self.image(None, r.get('data'), r.get('width'), style='frMath') if r.get('data') else ''
                 out.append(pic or f'<text:span text:style-name="{self.text_style({**r, "i": True})}">'
-                                  f'{escape(r["math"])}</text:span>')
+                                  f'{escape(richdoc.xml_safe(r["math"]))}</text:span>')
             elif 'img' in r:
                 out.append(self.image(r.get('img'), r.get('data'), r.get('width')))
             else:
                 span = (f'<text:span text:style-name="{self.text_style(r)}">'
-                        + escape(r.get('text', '')).replace('  ', ' <text:s/>') + '</text:span>')
+                        + escape(richdoc.xml_safe(r.get('text', ''))).replace('  ', ' <text:s/>') + '</text:span>')
                 if r.get('href'):
                     span = f'<text:a xlink:type="simple" xlink:href={quoteattr(r["href"])}>{span}</text:a>'
                 out.append(span)

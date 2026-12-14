@@ -250,6 +250,106 @@ def test_a_figure_place_holder_and_its_caption_in_text_boxes_are_read():
     assert richdoc.run_text(blocks[2]['runs']) == 'Main text beside the figure.'
 
 
+# The order the format requires for the children of these elements (from the standard's schema): a word processor
+# that checks it refuses a file that has them in another order.
+DOCX_ORDER = {
+    'pPr': ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
+        'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap',
+        'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid',
+        'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection',
+        'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'],
+    'rPr': ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline',
+        'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w',
+        'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign',
+        'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange'],
+    'tblPr': ['tblStyle', 'tblpPr', 'tblOverlap', 'bidiVisual', 'tblStyleRowBandSize', 'tblStyleColBandSize',
+        'tblW', 'jc', 'tblCellSpacing', 'tblInd', 'tblBorders', 'shd', 'tblLayout', 'tblCellMar', 'tblLook',
+        'tblCaption', 'tblDescription', 'tblPrChange'],
+    'tcPr': ['cnfStyle', 'tcW', 'gridSpan', 'hMerge', 'vMerge', 'tcBorders', 'shd', 'noWrap', 'tcMar',
+        'textDirection', 'tcFitText', 'vAlign', 'hideMark', 'headers', 'cellIns', 'cellDel', 'cellMerge',
+        'tcPrChange'],
+    'trPr': ['cnfStyle', 'divId', 'gridBefore', 'gridAfter', 'wBefore', 'wAfter', 'cantSplit', 'trHeight',
+        'tblHeader', 'tblCellSpacing', 'jc', 'hidden', 'ins', 'del', 'trPrChange'],
+    'style': ['name', 'aliases', 'basedOn', 'next', 'link', 'autoRedefine', 'hidden', 'uiPriority',
+        'semiHidden', 'unhideWhenUsed', 'qFormat', 'locked', 'personal', 'personalCompose', 'personalReply',
+        'rsid', 'pPr', 'rPr', 'tblPr', 'trPr', 'tcPr', 'tblStylePr'],
+    'lvl': ['start', 'numFmt', 'lvlRestart', 'pStyle', 'isLgl', 'suff', 'lvlText', 'lvlPicBulletId', 'legacy',
+        'lvlJc', 'pPr', 'rPr'],
+    'sectPr': ['headerReference', 'footerReference', 'footnotePr', 'endnotePr', 'type', 'pgSz', 'pgMar',
+        'paperSrc', 'pgBorders', 'lnNumType', 'pgNumType', 'cols', 'formProt', 'vAlign', 'noEndnote',
+        'titlePg', 'textDirection', 'bidi', 'rtlGutter', 'docGrid', 'printerSettings', 'sectPrChange'],
+}
+RICH = ('<p data-role="title">Title &amp; &lt;more&gt; C<sub>60</sub></p><p data-role="authors"><u>A. One</u><sup>1</sup></p>'
+        '<figure class="ab-fig" data-wrap="left" style="width: 45%"><img data-media="media/scan.png" alt=""><figcaption>'
+        '<b>Figure 1.</b> Caption.</figcaption></figure>'
+        '<figure class="ab-fig" data-wrap="right" style="width: 30%"><img data-media="media/scan.png" alt=""></figure>'
+        '<p data-role="body" style="line-height: 1.725; margin-top: 6pt; text-indent: 18pt; margin-left: 18pt">Text '
+        '<span style="color: rgb(200, 0, 0); background-color: rgb(255, 255, 0); font-family: Arial; font-size: 9pt">x</span> '
+        '<s>gone</s> <a href="https://example.org/a?b=1&amp;c=2">link</a> pasted\x0bcontrol\x00chars and 5 µm.</p>'
+        '<p data-role="heading">Methods</p><ul><li>one<ul><li>nested</li></ul></li></ul><ol><li>first</li></ol><ol><li>again</li></ol>'
+        '<table><tr><th>A</th><th>B</th></tr><tr><td colspan="2">wide</td></tr><tr><td></td><td>x<br>y</td></tr></table>'
+        '<table><tr><td>a second table right after</td></tr></table><hr><div class="ab-pagebreak"></div>'
+        '<figure class="ab-fig placeholder" data-wrap="none" style="width: 40%"><div class="ab-ph">Figure place holder</div></figure>'
+        '<p data-role="references">[1] Ref.</p>'
+        '<figure class="ab-fig" data-wrap="left" style="width: 25%"><img data-media="media/lost.png" alt="lost"></figure>')
+
+
+def test_the_docx_file_is_one_a_word_processor_accepts():
+    """What makes a word processor say "the file is damaged": text that is not XML, children in the wrong order,
+    two tables stuck together, a picture or link without its part. Checked on a text with everything in it."""
+    from xml.etree import ElementTree as ET
+    from agent_hub.documents import docx_io, richdoc
+    assert richdoc.sanitize('<p>a\x0bb\x00c\x1fd\ud800e</p>') == '<p>abcde</p>'          # stripped when the text is cleaned
+    blocks = richdoc.parse(RICH)
+    data = docx_io.write_docx(blocks, {'title': 'T & <x>\x0b'}, lambda src, d: (PNG, 2, 1, 'png') if src == 'media/scan.png' else None)
+    w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = set(z.namelist())
+        parts = {n: ET.fromstring(z.read(n)) for n in names if n.endswith(('.xml', '.rels'))}      # every part is XML
+        document = z.read('word/document.xml').decode('utf8')
+        types = z.read('[Content_Types].xml').decode('utf8')
+        settings = z.read('word/settings.xml').decode('utf8')
+        links = z.read('word/_rels/document.xml.rels').decode('utf8')
+        rels = {r.get('Id'): r for r in parts['word/_rels/document.xml.rels']}
+    for name in ('word/document.xml', 'word/styles.xml', 'word/numbering.xml'):
+        for el in parts[name].iter():
+            order = DOCX_ORDER.get(el.tag.replace(w, '')) if el.tag.startswith(w) else None
+            if order is None:
+                continue
+            children = [c.tag.replace(w, '') for c in el]
+            assert all(c in order for c in children), (name, el.tag, children)
+            places = [order.index(c) for c in children]
+            assert places == sorted(places), (name, el.tag.replace(w, ''), children)
+    body = parts['word/document.xml'].find(w + 'body')
+    kinds = [c.tag.replace(w, '') for c in body]
+    assert kinds[-1] == 'sectPr' and kinds[-2] == 'p'                       # a paragraph ends the text
+    assert all(not (a == 'tbl' and b == 'tbl') for a, b in zip(kinds, kinds[1:]))        # no two tables stuck together
+    assert kinds.count('tbl') == 6 and 'tblpXSpec="left"' in document and 'tblpXSpec="right"' in document
+    for cell in parts['word/document.xml'].iter(w + 'tc'):
+        assert [c.tag for c in cell][-1] == w + 'p'                          # every cell ends with a paragraph
+    for used in re.findall(r'r:(?:embed|id)="([^"]+)"', document):             # pictures and links have their part
+        assert used in rels, used
+        if rels[used].get('TargetMode') != 'External':
+            assert 'word/' + rels[used].get('Target') in names
+    for name in names:                                                        # every part has a content type
+        assert f'Extension="{name.rsplit(".", 1)[-1]}"' in types or f'PartName="/{name}"' in types, name
+    ids = re.findall(r'<wp:docPr id="(\d+)"', document)
+    assert len(ids) == len(set(ids)) == 2
+    assert 'pastedcontrolchars' in document and '\x0b' not in document and 'Title &amp; &lt;more&gt; C' in document
+    assert 'w:name="compatibilityMode"' in settings and 'https://example.org/a?b=1&amp;c=2' in links
+    # the same text through the reader: nothing lost, nothing added
+    back = richdoc.parse(docx_io.read_docx(data)['html'])
+    def words(bs):
+        text = ' '.join(richdoc.run_text(b['runs']) for b in richdoc._walk(bs) if b['type'] == 'para')
+        return sorted(re.findall(r'\w+', text))
+    # (the empty figure box is written as a box with its label in it: these three words are the only ones more)
+    assert words(back) == sorted(words(blocks) + ['Figure', 'place', 'holder'])
+    assert [b['wrap'] for b in back if b['type'] == 'figure'][:2] == ['left', 'right']
+    # the header cells of a table are centred and bold, as on the page
+    cells = next(b for b in blocks if b['type'] == 'table')['rows'][0]
+    assert [c['blocks'][0]['align'] for c in cells] == ['center', 'center'] and cells[0]['blocks'][0]['runs'][0]['b']
+
+
 def test_odt_is_a_valid_package():
     from agent_hub.documents import odt_io, richdoc
     data = odt_io.write_odt(richdoc.parse(ABSTRACT), {'title': 'T'}, lambda src, d: (PNG, 2, 1, 'png') if src else None)
@@ -329,6 +429,17 @@ def test_the_abstract_is_exported_in_every_format(hub):
             assert {f'ECOSS abstract - abstract/{inner}', 'ECOSS abstract - abstract/media/scan.png'} <= set(z.namelist())
     with zipfile.ZipFile(io.BytesIO(out['docx'][1])) as z:
         assert z.read('word/media/image1.png') == PNG
+    assert api.post(B + '/export', {'project': pid, 'format': 'docx'})['warnings'] == []
+    assert api.get(B + '/project' + q(project=pid))['export_stem'] == 'ECOSS abstract - abstract'
+    assert api.get(B + '/project' + q(project=pid))['abstract']['has_figures'] is True
+    assert {e['format']: e['mime'] for e in api.get(B)['exports']}['pdf'] == 'application/pdf'
+    # a picture that cannot be put in the file is said, never dropped in silence
+    doc = api.get(B + '/abstract' + q(project=pid))['abstract']
+    doc['html'] += ('<figure class="ab-fig" data-wrap="left"><img data-media="media/lost.png" alt=""></figure>'
+                    '<p>and <span class="ab-math" data-latex="x^2">x</span></p>')
+    api.call('PUT', B + '/abstract', {'project': pid, 'abstract': doc})
+    warned = api.post(B + '/export', {'project': pid, 'format': 'docx'})['warnings']
+    assert len(warned) == 2 and 'lost.png' in warned[0] and '1 formula written as LaTeX text' in warned[1]
     api.post(B + '/export', {'project': pid, 'format': 'exe'}, expect=400)
     from agent_hub.newspaper import render
     if render.renderer_name():

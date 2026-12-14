@@ -170,6 +170,12 @@ def poster_file(folder: Path) -> Path:
     return found[0] if found else named
 
 
+def export_stem(folder: Path, meta: dict | None = None) -> str:
+    """The file name (without extension) an exported abstract is proposed under."""
+    meta = meta if meta is not None else _read_json(folder / PROJECT_FILE)
+    return safe_folder_name(str(meta.get('title') or folder.name))[:80] + ' - abstract'
+
+
 def project_info(folder: Path) -> dict:
     meta = _read_json(folder / PROJECT_FILE)
     abstract = folder / ABSTRACT_FILE
@@ -179,13 +185,15 @@ def project_info(folder: Path) -> dict:
            'event': str(meta.get('event') or ''), 'deadline': str(meta.get('deadline') or ''),
            'status': meta.get('status') if meta.get('status') in STATUSES else 'draft',
            'notes': str(meta.get('notes') or ''), 'created': float(meta.get('created') or 0) or (min(times) if times else 0),
-           'modified': max(times) if times else folder.stat().st_mtime, 'abstract': None, 'poster': None}
+           'modified': max(times) if times else folder.stat().st_mtime, 'abstract': None, 'poster': None,
+           'export_stem': export_stem(folder, meta)}
     if abstract.is_file():
         doc = _read_json(abstract)
         text = ' '.join(richdoc.run_text(b['runs']) for b in richdoc.parse(doc.get('html', ''), doc)
                         if b['type'] == 'para' and b.get('role') != 'note')
         out['abstract'] = {'modified': abstract.stat().st_mtime, 'words': len(text.split()),
-                           'page_limit': int(doc.get('page_limit') or 0), 'title': str(doc.get('title') or '')}
+                           'page_limit': int(doc.get('page_limit') or 0), 'title': str(doc.get('title') or ''),
+                           'has_figures': 'data-media="' in str(doc.get('html') or '')}
     if poster.is_file():
         deck = _read_json(poster)
         out['poster'] = {'path': str(poster), 'modified': poster.stat().st_mtime, 'size': str(deck.get('size') or '')}
@@ -727,7 +735,7 @@ def export_abstract(folder: Path, fmt: str) -> tuple[bytes, str, str, dict]:
     doc = load_abstract(folder)
     meta = _read_json(folder / PROJECT_FILE)
     title = doc.get('title') or str(meta.get('title') or folder.name)
-    stem = safe_folder_name(str(meta.get('title') or folder.name))[:80] + ' - abstract'
+    stem = export_stem(folder, meta)
     mime = EXPORTS[fmt][1]
     info: dict = {'page_limit': doc['page_limit']}
     resolve = image_resolver(folder)
@@ -752,6 +760,8 @@ def export_abstract(folder: Path, fmt: str) -> tuple[bytes, str, str, dict]:
         return pdf, stem + '.pdf', mime, info
     blocks = richdoc.parse(doc['html'], doc)
     figures = sorted({b['src'] for b in blocks if b['type'] == 'figure' and b.get('src')})
+    if fmt in ('docx', 'odt', 'rtf'):                       # these carry the pictures inside: say what could not go in
+        info['warnings'] = _picture_warnings(blocks, resolve)
     if fmt == 'docx':
         return docx_io.write_docx(blocks, {**doc, 'title': title}, resolve), stem + '.docx', mime, info
     if fmt == 'odt':
@@ -772,6 +782,28 @@ def export_abstract(folder: Path, fmt: str) -> tuple[bytes, str, str, dict]:
                 z.writestr(f'{stem}/{rel}', got[0])
     info['archive'] = True
     return buffer.getvalue(), f'{stem} ({fmt}).zip', 'application/zip', info
+
+
+def _picture_warnings(blocks: list, resolve) -> list[str]:
+    missing, formulas = [], 0
+    for block in richdoc._walk(blocks):
+        if block['type'] == 'figure' and (block.get('src') or block.get('data')):
+            if resolve(block.get('src'), block.get('data')) is None:
+                missing.append(Path(block.get('src') or 'a pasted picture').name)
+        elif block['type'] == 'para':
+            for run in block['runs']:
+                if run.get('img') and resolve(run['img'], run.get('data')) is None:
+                    missing.append(Path(run['img']).name)
+                if run.get('math') is not None and (not run.get('data') or resolve(None, run['data']) is None):
+                    formulas += 1
+    out = []
+    if missing:
+        out.append('Not in the file (the picture is missing or of a kind that cannot be converted here; use PNG or '
+                   'JPG): ' + ', '.join(sorted(set(missing))))
+    if formulas:
+        out.append(f'{formulas} formula{"s" if formulas > 1 else ""} written as LaTeX text (no picture of '
+                   f'{"them" if formulas > 1 else "it"} could be made on the computer where Mona runs).')
+    return out
 
 
 # ============================================================================ abstract → poster

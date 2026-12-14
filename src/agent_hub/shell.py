@@ -16,6 +16,49 @@ from PySide6.QtWidgets import QApplication, QDockWidget, QFileDialog, QMainWindo
 from .host import current as current_host
 
 MAX_ATTACH = 50_000_000
+MAX_SAVE = 200_000_000
+
+
+def save_folder() -> Path:
+    """Where the Save dialog opens: the folder of the last file saved, else Downloads, else the home folder."""
+    try:
+        remembered = Path((Path(current_host().data_dir()) / 'save-folder.txt').read_text(encoding='utf8').strip())
+        if remembered.is_dir():
+            return remembered
+    except OSError:
+        pass
+    from PySide6.QtCore import QStandardPaths
+    for place in (QStandardPaths.StandardLocation.DownloadLocation, QStandardPaths.StandardLocation.DocumentsLocation):
+        found = QStandardPaths.writableLocation(place)
+        if found and Path(found).is_dir():
+            return Path(found)
+    return Path.home()
+
+
+def safe_file_name(name: str) -> str:
+    """A file name every system accepts (no folder, no reserved character), with its extension kept."""
+    base = Path(str(name or '').replace('\\', '/')).name
+    base = ''.join('_' if c in '<>:"/\\|?*' or ord(c) < 32 else c for c in base).strip(' .')
+    return base[:150] or 'file'
+
+
+def ask_save_path(parent, name: str) -> str:
+    """0.21.1: the native Save dialog for a file a page made: the chosen path, or '' when cancelled. The dialog
+    asks before replacing a file; the extension is added when the name was typed without one."""
+    name = safe_file_name(name)
+    suffix = Path(name).suffix
+    kind = f'{suffix[1:].upper()} (*{suffix});;All files (*)' if suffix else 'All files (*)'
+    path, _ = QFileDialog.getSaveFileName(parent, 'Save as', str(save_folder() / name), kind)
+    if not path:
+        return ''
+    target = Path(path)
+    if suffix and not target.suffix:
+        target = target.with_name(target.name + suffix)
+    try:
+        (Path(current_host().data_dir()) / 'save-folder.txt').write_text(str(target.parent), encoding='utf8')
+    except OSError:
+        pass
+    return str(target)
 
 
 def _known_quick_types() -> None:
@@ -176,6 +219,40 @@ class Bridge(QObject):
         super().__init__(view)
         self.view = view
         self._updating = False
+        self._saved: list[str] = []
+
+    # ---- 0.21.1: a file a page made (an export) is saved where the user says, with this computer's Save dialog
+    @Slot(str, str, result=str)
+    def saveFile(self, data: str, name: str) -> str:
+        """Asks where to save ``data`` (base64) and writes it. Answers JSON: ``{"path"}``, ``{"cancelled": true}``
+        or ``{"error"}``."""
+        import base64
+        if len(data) > MAX_SAVE * 4 // 3:
+            return json.dumps({'error': 'This file is too large to save from the app window'})
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except ValueError:
+            return json.dumps({'error': 'The file could not be read'})
+        path = ask_save_path(self.view, name)
+        if not path:
+            return json.dumps({'cancelled': True})
+        try:
+            target = Path(path)
+            temp = target.with_name(target.name + '.part')        # never a half-written file under the real name
+            temp.write_bytes(raw)
+            temp.replace(target)
+        except OSError as exc:
+            return json.dumps({'error': f'Could not save the file: {exc.strerror or exc}'})
+        self._saved.append(path)
+        del self._saved[:-20]
+        return json.dumps({'path': path})
+
+    @Slot(str, result=bool)
+    def showSaved(self, path: str) -> bool:
+        """Opens the folder of a file this window just saved (only those: a page cannot open any folder)."""
+        if path not in self._saved:
+            return False
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
 
     # ---- 0.11: one Update button — this desktop app updates itself too (the server through the API)
     @Slot(result=str)
@@ -518,6 +595,10 @@ class HubWebView(QWidget):
         script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
         script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
         self.profile.scripts().insert(script)
+        # 0.21.1: a page that saves a file through a download link (PDF of a presentation, a note, an archive …):
+        # without this the request was dropped and nothing was saved
+        self._downloads = []
+        self.profile.downloadRequested.connect(self._download)
         view_self = self
 
         class Page(QWebEnginePage):
@@ -549,6 +630,37 @@ class HubWebView(QWidget):
         self.page.setWebChannel(self.channel)
         layout.addWidget(self.view)
         self.load()
+
+    def _download(self, item):
+        """A download a page asked for: the Save dialog, then the page is told where the file went."""
+        try:
+            path = ask_save_path(self, item.downloadFileName() or item.suggestedFileName() or 'download')
+            if not path:
+                item.cancel()
+                return
+            item.setDownloadDirectory(str(Path(path).parent))
+            item.setDownloadFileName(Path(path).name)
+            self._downloads.append(item)
+            item.isFinishedChanged.connect(lambda item=item, path=path: self._downloaded(item, path))
+            item.accept()
+        except Exception:                                    # a failing save never takes the window down
+            try:
+                item.cancel()
+            except Exception:
+                pass
+
+    def _downloaded(self, item, path: str):
+        from PySide6.QtWebEngineCore import QWebEngineDownloadRequest
+        if not item.isFinished():
+            return
+        done = item.state() == QWebEngineDownloadRequest.DownloadState.DownloadCompleted
+        if item in self._downloads:
+            self._downloads.remove(item)
+        if done:
+            self.bridge._saved.append(path)
+            del self.bridge._saved[:-20]
+        detail = json.dumps({'path': path, 'ok': bool(done)})
+        self.page.runJavaScript(f"window.dispatchEvent(new CustomEvent('mona-saved', {{ detail: {detail} }}));")
 
     def _permission(self, permission):
         if permission.origin().toString().startswith(self.link.url):
