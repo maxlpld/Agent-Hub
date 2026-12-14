@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.3 — Export saves from a Mona window of any age
+
+- **Export works in the window as it is.** The Mona window on a computer can be much older than the page it shows:
+  a window installed before 0.11 has no update of its own, so no update ever reached it, and 0.21.2 only answered
+  that it "cannot save files yet". Now Export opens the Save window of the page itself (at a secure address:
+  https, or this computer), in any Mona window whatever its age: choose where, the file is written. Nothing to
+  update or install first. Checked with the real 0.10.0 app against this version.
+- **A window that cannot update itself says so, once, with the fix.** Where the page has no Save window of its own
+  (a plain http address) and the app is from before 0.11, Mona shows the one line that installs the app again on
+  this computer, with a Copy button; from then on the app updates itself. Settings › Updates shows the same line
+  for such a window.
+- A file that took long to make (the click is then too old for the Save window) asks with one more click instead
+  of failing.
+- Settings › Updates no longer prints "null" under the release notes.
+
 ## 0.21.2 — The Export button saves the file itself, in every window
 
 - **A file is never handed to another program.** In 0.21.1, a Mona app window older than the page (the server was

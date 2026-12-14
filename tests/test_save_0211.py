@@ -314,7 +314,7 @@ HOST = """
   const signal = () => { const fns = new Set(); return { connect: (f) => fns.add(f), disconnect: (f) => fns.delete(f), emit: (...a) => [...fns].forEach((f) => f(...a)) }; };
   const host = { themeChanged: signal(), askAssistant: signal(), updateProgress: signal(),
     theme: (cb) => cb('{}'), token: (cb) => cb(''), ready: (cb) => cb && cb(true), hostUpdate: (cb) => cb('{}'),
-    appUpdateInfo: (cb) => cb(JSON.stringify({ version: kind === 'old' ? '0.20.1' : '99.0.0', can: true })),
+    appUpdateInfo: (cb) => cb(JSON.stringify({ version: kind === 'new' ? '99.0.0' : '0.20.1', can: true })),
     updateApp: (cb) => { log.calls.push('updateApp'); cb(true);
       const fail = localStorage.getItem('test-update') === 'fail' && !log.failed;
       setTimeout(() => host.updateProgress.emit(JSON.stringify({ state: 'running', percent: 40, message: 'Downloading' })), 60);
@@ -323,6 +323,7 @@ HOST = """
     restartApp: (cb) => { log.calls.push('restartApp'); cb(true); },
     openFile: (data, name, cb) => { log.calls.push('openFile'); cb(true); },
     openExternal: (url, cb) => { log.calls.push('openExternal'); cb && cb(true); } };
+  if (kind === 'first') { delete host.appUpdateInfo; delete host.updateApp; }        // a window from before 0.11
   if (kind === 'new') {
     host.chooseSave = (name, cb) => { log.calls.push('chooseSave ' + name); log.asked = performance.now();
       cb(JSON.stringify(window.__cancel ? { cancelled: true } : { ticket: 't1', path: '/tmp/chosen/' + name, name })); };
@@ -349,6 +350,7 @@ def test_an_older_app_window_updates_itself_then_saves_the_file_that_waited(hub)
         ctx = browser.new_context(viewport={'width': 1300, 'height': 900}, accept_downloads=True)
         ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
         ctx.add_init_script(HOST)
+        ctx.add_init_script(NO_PICKER)                         # (an address where the page has no "Save as" of its own)
         page = ctx.new_page()
         page.on('pageerror', lambda e: errors.append(str(e)))
         downloads = []
@@ -413,6 +415,7 @@ def test_an_older_app_window_updates_itself_then_saves_the_file_that_waited(hub)
         ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}'); localStorage.setItem('test-update', 'fail');"
                             f"localStorage.setItem('mona-window-update', '{version}@{today}');")      # (the start's own try was today)
         ctx.add_init_script(HOST)
+        ctx.add_init_script(NO_PICKER)
         page = ctx.new_page()
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(address)
@@ -427,6 +430,71 @@ def test_an_older_app_window_updates_itself_then_saves_the_file_that_waited(hub)
         page.click('.dialog >> text=Try again')
         page.wait_for_function("() => window.__host.calls.includes('restartApp')")
         assert page.evaluate('() => window.__host.calls') == ['updateApp', 'updateApp', 'restartApp'] and errors == []
+    finally:
+        browser.close()
+        pw.stop()
+
+
+def test_an_app_window_of_any_age_saves_through_the_pages_own_save_window(hub):
+    """0.21.3: the window on the user's computer was from before 0.11 — no update of its own, so no update ever
+    reached it. At a secure address the page's own "Save as" window saves the file from it, nothing to install; where
+    there is none, Mona says the one line that installs the app again (and never opens the file elsewhere)."""
+    handle, api = hub
+    pid = api.post(B, {'title': 'First window', 'abstract': 'Conference_Abstract'})['id']
+    address = handle.url + '/#/poster/' + urllib.parse.quote(pid, safe='') + '/abstract'
+    pw, browser = _browser()
+    errors = []
+    try:
+        def new_page(script):
+            ctx = browser.new_context(viewport={'width': 1300, 'height': 900}, accept_downloads=True)
+            ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}'); localStorage.setItem('test-host', 'first');")
+            ctx.add_init_script(HOST)
+            ctx.add_init_script(script)
+            page = ctx.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(address)
+            page.wait_for_selector('.ab-page p')
+            return page
+        # ---- the page's own "Save as": where first, then the file — in the old window, as it is
+        page = new_page(PICKER)
+        requests = []
+        page.on('request', lambda r: requests.append(r.url) if '/poster/export' in r.url else None)
+        for label, start in (('Document (.docx)', b'PK'), ('PDF', b'%PDF'), ('Plain text', b'Title')):
+            done = page.evaluate('() => window.__picked.length')
+            page.click('.topbar >> text=Export')
+            page.click(f'.menu >> text={label}')
+            page.wait_for_function('(n) => window.__picked.length === n + 1 && window.__picked[n].closed', arg=done)
+            pick = page.evaluate('(n) => window.__picked[n]', done)
+            assert pick['opts']['suggestedName'].startswith('First window - abstract.')
+            assert base64.b64decode(pick['b64'])[:len(start)] == start, label
+        assert len(requests) == 3 and page.evaluate('() => window.__host.calls') == []      # nothing opened elsewhere
+        page.wait_for_selector('#toasts >> text=Saved: my choice.txt')
+        # a download link of any page, the same way
+        page.evaluate("""() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['a chat'], { type: 'text/markdown' }));
+            a.download = 'chat.md'; document.body.append(a); a.click(); a.remove(); }""")
+        page.wait_for_function('() => window.__picked.length === 4 && window.__picked[3].closed')
+        assert base64.b64decode(page.evaluate('() => window.__picked[3].b64')) == b'a chat'
+        # cancelled: no file is made
+        page.evaluate('() => { window.__cancel = true; }')
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=Document (.docx)')
+        page.wait_for_timeout(500)
+        assert len(requests) == 3
+        # ---- no "Save as" of its own (a plain http address): the one line that installs the app again
+        page = new_page(NO_PICKER)
+        page.click('.topbar >> text=Export')
+        page.click('.menu >> text=Document (.docx)')
+        page.wait_for_selector('.dialog .install-line')
+        assert page.inner_text('.dialog h2') == 'This Mona window is too old to save files'
+        line = page.inner_text('.dialog .install-line')
+        assert line == 'curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install-desktop.sh | bash'
+        assert 'from then on it updates itself' in page.inner_text('.dialog')
+        assert page.evaluate('() => window.__host.calls') == [] and errors == []
+        # ---- Settings › Updates never prints an empty value
+        page.keyboard.press('Escape')
+        page.goto(handle.url + '/#/settings/updates')
+        page.wait_for_selector('text=Check at start')
+        assert 'null' not in page.inner_text('.settings-page, main')
     finally:
         browser.close()
         pw.stop()

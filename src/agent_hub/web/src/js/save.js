@@ -5,6 +5,9 @@
 // 0.21.2: a file is never handed to another program to be saved from there. An app window older than the page
 // (it could not save) brings itself up to date, restarts, and then asks where to save the file that was waiting.
 // Every download link of every page goes the same way in the app window.
+// 0.21.3: an app window of any age saves through the page's own "Save as" window where it has one (a secure
+// address): nothing to update first. A window from before 0.11 cannot update itself: it says the one command that
+// installs the app again.
 import { bridge, call } from './bridge.js';
 import { h, toast, notice, dialog, button } from './ui.js';
 
@@ -43,11 +46,17 @@ function download(blob, name) {
 const isApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const has = (slot) => !!(bridge() && typeof bridge()[slot] === 'function');
 export const hostSaves = () => has('chooseSave') || has('saveFile');
-const hasPicker = () => !bridge() && typeof window.showSaveFilePicker === 'function' && window.isSecureContext;
+const hasPicker = () => typeof window.showSaveFilePicker === 'function' && window.isSecureContext;
 
-function pick(name, mime) {
+async function pick(name, mime) {
   const ext = (name.match(/\.[A-Za-z0-9]+$/) || [''])[0];
   const types = ext && /^[\w.+-]+\/[\w.+-]+$/.test(mime || '') ? [{ description: KINDS[ext.slice(1).toLowerCase()] || 'File', accept: { [mime]: [ext] } }] : undefined;
+  try { return await window.showSaveFilePicker({ suggestedName: name, types }); } catch (e) {
+    // the click is too old for the browser (the file took a while to make): one more click, then the same window
+    if (!e || (e.name !== 'SecurityError' && e.name !== 'NotAllowedError')) throw e;
+  }
+  const go = await dialog('Where to save the file?', h('p', {}, `“${name}” is ready.`), [{ label: 'Cancel' }, { label: 'Save…', kind: 'primary', value: () => 'go' }]);
+  if (go !== 'go') { const stop = new Error('cancelled'); stop.name = 'AbortError'; throw stop; }
   return window.showSaveFilePicker({ suggestedName: name, types });
 }
 
@@ -97,6 +106,15 @@ async function saveInWindow(name, produce, quiet) {
   }
   await outdatedWindow(blob, name);                          // an older app window: it cannot write a file
   return { saved: false, waiting: true };
+}
+
+// The one command that installs the app again on this computer, for a window that cannot update itself.
+const installCommand = () => `curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install-desktop.sh | bash${/^https?:/.test(location.origin) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(location.origin) ? ' -s -- --server ' + location.origin : ''}`;
+export function reinstallNote() {
+  const command = installCommand();
+  const copy = button('Copy', { kind: 'small', icon: 'copy', onclick: async () => { try { await navigator.clipboard.writeText(command); toast('Copied'); } catch { toast('Select the line and copy it', 'error'); } } });
+  return h('div', {}, h('p', {}, 'The Mona app on this computer was installed before it could update itself, so updates never reached it. Close Mona, run this line once in a terminal, and open Mona again; from then on it updates itself.'),
+    h('pre', { class: 'install-line' }, command), h('div', { class: 'row' }, copy));
 }
 
 // ---- an app window older than the page. The file waits here (in this window's own storage) while the window
@@ -154,10 +172,13 @@ async function windowInfo() {
 
 async function outdatedWindow(blob, name, again = false) {
   const info = await windowInfo();
+  if (!info.can && !info.host) {                            // from before 0.11: it has no update of its own
+    await dialog('This Mona window is too old to save files', reinstallNote(), [{ label: 'Close' }]);
+    return;
+  }
   if (!info.can) {                                          // Mona inside another program: that program updates it
-    const where = info.host || 'the program that shows it';
-    const go = await dialog('This window cannot save files yet', h('p', {}, `Mona here is version ${info.version || 'older than the page'}, inside ${where}. ` +
-      `Update Mona, restart ${where}, then export again.`), [{ label: 'Close' }, { label: 'Open Updates', kind: 'primary', value: () => 'go' }]);
+    const go = await dialog('This window cannot save files yet', h('p', {}, `Mona here is version ${info.version || 'older than the page'}, inside ${info.host}. ` +
+      `Update Mona, restart ${info.host}, then export again.`), [{ label: 'Close' }, { label: 'Open Updates', kind: 'primary', value: () => 'go' }]);
     if (go === 'go') location.hash = '#/settings/updates';
     return;
   }
@@ -235,7 +256,8 @@ export async function keepWindowCurrent(serverVersion) {
 // name, cancelled}; an error of `produce` is thrown to the caller, one of saving is shown here.
 export async function saveAs(name, mime, produce, { pickFirst = false, quiet = false } = {}) {
   name = fileName(name);
-  if (bridge()) {
+  const inWindow = !!bridge();
+  if (inWindow && hostSaves()) {
     let failed = null;
     const made_ = async () => { try { return await produce(); } catch (e) { failed = e; throw e; } };
     try { return await saveInWindow(name, made_, quiet); } catch (e) {
@@ -244,11 +266,12 @@ export async function saveAs(name, mime, produce, { pickFirst = false, quiet = f
       return { saved: false };
     }
   }
+  // a browser — or an app window that cannot save by itself yet: the page's own "Save as" window, where there is one
   let handle = null;
-  if (pickFirst && hasPicker()) {
+  if ((pickFirst || inWindow) && hasPicker()) {
     try { handle = await pick(name, mime); } catch (e) {
       if (e && e.name === 'AbortError') return { saved: false, cancelled: true };
-      handle = null;                                         // no picker after all: the download folder
+      handle = null;                                         // no picker after all
     }
   }
   let file;
@@ -259,13 +282,24 @@ export async function saveAs(name, mime, produce, { pickFirst = false, quiet = f
   const blob = file instanceof Blob ? file : file.blob;
   if (!(file instanceof Blob) && file.name && !handle) name = fileName(file.name);
   try {
-    if (!handle && !pickFirst && hasPicker()) {
+    if (!handle && !pickFirst && !inWindow && hasPicker()) {
       try { handle = await pick(name, mime); } catch (e) { if (e && e.name === 'AbortError') return { saved: false, cancelled: true }; }
     }
     if (handle) {
-      await write(handle, blob);
-      if (!quiet) notice(`Saved: ${handle.name}`, { iconName: 'check', seconds: 6 });
-      return { saved: true, how: 'picker', name: handle.name };
+      let written = true;
+      try { await write(handle, blob); } catch (e) {
+        if (!inWindow) throw e;
+        written = false;                                     // this window's engine refused: the window's own way
+        if (handle.remove) handle.remove().catch(() => {});
+      }
+      if (written) {
+        if (!quiet) notice(`Saved: ${handle.name}`, { iconName: 'check', seconds: 6 });
+        return { saved: true, how: 'picker', name: handle.name };
+      }
+    }
+    if (inWindow) {                                          // no way to write from this window: update or reinstall
+      await outdatedWindow(blob, name);
+      return { saved: false, waiting: true };
     }
     if (isApple()) {
       const shared = await share(blob, name);

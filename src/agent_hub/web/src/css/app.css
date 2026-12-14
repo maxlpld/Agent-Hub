@@ -1547,3 +1547,6 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
   .poster-fields { grid-template-columns: 1fr; }
 }
 .poster-mode .slide-notes, .poster-mode .slide-center > .code-status { display: none; }
+
+/* 0.21.3: the line that installs the app again (a window that cannot update itself) */
+.install-line { white-space: pre-wrap; word-break: break-all; user-select: all; font: 12.5px/1.5 var(--mono, ui-monospace, monospace); background: var(--code-bg, var(--surface-alt)); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }

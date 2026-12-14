@@ -6,6 +6,7 @@
 import { api, Client } from './api.js';
 import { h, icon, button, clear, toast, dialog, confirmDialog, toggle, select, field, put, markdown } from './ui.js';
 import { bridge, call, hostTheme } from './bridge.js';
+import { reinstallNote } from './save.js';
 import { THEMES, findTheme, applyTheme, themeChoice } from './themes.js';
 import { subscribePush, unsubscribePush, pushState } from './push.js';
 import { guideView, diagram } from './guide.js';
@@ -519,7 +520,12 @@ export class SettingsView {
       back,
       toggle('Check at start', this.conf.update_check_at_start !== false, (v) => this.save({ update_check_at_start: v }),
         'Look for a new release once when the app opens.'),
-      status, remote ? h('p', { class: 'muted small-text' }, withApp ? 'Updates your server and this app together; nothing to type anywhere.' : 'The update is installed on your server, whichever device you press it on; nothing to type there.') : null), notes, hostButton);
+      status, remote ? h('p', { class: 'muted small-text' }, withApp ? 'Updates your server and this app together; nothing to type anywhere.' : 'The update is installed on your server, whichever device you press it on; nothing to type there.') : null));
+    // 0.21.3: the app window on this computer is from before 0.11 — it has no update of its own, and the button
+    // above never reached it: said here, with the one line that installs it again
+    if (bridge() && remote && !appInfo) p.append(h('div', { class: 'section' }, h('p', {}, h('strong', {}, 'The Mona app on this computer')), reinstallNote()));
+    p.append(notes);
+    if (hostButton) p.append(hostButton);
     if (!hosted) check();                          // 0.11: check at once, so the button is ready
   }
 
