@@ -135,6 +135,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Natural-language quick add | ✓ | ✓ | ✓ | |
 | Tasks with a deadline in the calendar, linked both ways | ✓ | ✓ | ✓ | |
 | Deadlines as notifications (iPhone included) | ✓ | ✓ | ✓ | |
+| 0.23: a photo of a handwritten list becomes tasks (list from its heading, ticks, dates, priorities, subtasks), checked before they are added | ✓ | ✓ | web view | the photo is deleted once read |
 
 ## Notes (0.11, files 0.15)
 
@@ -151,6 +152,9 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | A PDF of a Markdown or text note | ✓ | ✓ | web view | WeasyPrint or Chromium when there, otherwise Mona's own writer |
 | Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex, Pi |
 | Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and Purrview | ✓ | ✓ | web view | print PDF too |
+| 0.23: pictures in a note: take a photo or add pictures; made small and upright, shown in Preview | ✓ | ✓ | web view | `![caption](picture:name)` |
+| 0.23: a photo of handwritten notes becomes Markdown (headings, lists, formulas), as a new note or into the open one; drawings on the page become clean SVG pictures in their place | ✓ | ✓ | web view | the photo is deleted once read |
+| 0.23: a photo of a sketch is redrawn as a clean vector drawing, by the model, or without AI on the computer where Mona runs (paper, squares and shadows left out, strokes smoothed) | ✓ | ✓ | web view | |
 
 ## E-mail
 

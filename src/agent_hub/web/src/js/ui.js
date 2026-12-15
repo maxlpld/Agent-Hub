@@ -228,6 +228,9 @@ export function markdown(text) {
       const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
       if (li) { if (!list) { out += '<ul>'; list = 'ul'; } out += '<li>' + inline(li[1]) + '</li>'; continue; }
       if (list) { out += '</ul>'; list = ''; }
+      // 0.23: a picture of a note, ![caption](picture:name) — drawn by the Notes page, which knows the note
+      const pic = line.match(/^\s*!\[([^\]]*)\]\(picture:([A-Za-z0-9_.\-]+)\)\s*$/);
+      if (pic) { out += `<figure class="note-figure"><img data-note-image="${escapeHtml(pic[2])}" alt="${escapeHtml(pic[1])}">${pic[1] ? `<figcaption>${escapeHtml(pic[1])}</figcaption>` : ''}</figure>`; continue; }
       const hd = line.match(/^(#{1,4})\s+(.*)$/);
       if (hd) { out += `<h${hd[1].length + 2}>${inline(hd[2])}</h${hd[1].length + 2}>`; continue; }
       out += line.trim() ? '<p>' + inline(line) + '</p>' : '';

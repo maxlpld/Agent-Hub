@@ -983,6 +983,9 @@ class Engine:
         self.loop = loop or shared()
         self.root = Path(root) if root else Path(host.data_dir())
         self.root.mkdir(parents=True, exist_ok=True)
+        import shutil as _shutil
+        _shutil.rmtree(self.root / 'tmp' / 'capture', ignore_errors=True)   # 0.23: a photo of paper is never kept
+        self.captures = None
         self.events = EventLog()
         self.backend_factories = {}
         self.notifiers = []

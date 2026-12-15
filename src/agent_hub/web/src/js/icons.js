@@ -25,6 +25,7 @@ export const ICONS = {
   "calendar-day": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9.5h17\"/><path d=\"M8 3.5v3M16 3.5v3\"/><rect x=\"7.5\" y=\"12.5\" width=\"4\" height=\"4\" rx=\".8\"/>",
   "calendar-month": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9.5h17\"/><path d=\"M8 3.5v3M16 3.5v3\"/><path d=\"M7.5 13h.1M12 13h.1M16.5 13h.1M7.5 16.5h.1M12 16.5h.1M16.5 16.5h.1\"/>",
   "calendar-week": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15\" rx=\"1.5\"/><path d=\"M3.5 9.5h17\"/><path d=\"M8 3.5v3M16 3.5v3\"/><path d=\"M7 14h10\"/>",
+  "camera": "<path d=\"M4 8.5h3l1.5-2.5h7L17 8.5h3v10.5H4z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.5\"/>",
   "chart": "<path d=\"M4 19.5h16\"/><path d=\"M5 15.5l4.5-5 3.5 3 6-7\"/>",
   "chat": "<path d=\"M5 5.5h14v10H10l-4 3.5v-3.5H5z\"/>",
   "chat-new": "<path d=\"M5 5.5h14v10H10l-4 3.5v-3.5H5z\"/><path d=\"M12 8v5M9.5 10.5h5\"/>",

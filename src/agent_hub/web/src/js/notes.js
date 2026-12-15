@@ -9,11 +9,14 @@
 // 0.22: dictate into a note with the microphone of the message box (same button, Ctrl+Space, hold F11), and turn
 // long written or dictated notes into a structured prompt — written by the model you pick, then sent to a new or an
 // existing chat or project, with the model that answers chosen again before it goes.
+// 0.23: pictures in a note (a photo from the camera, or pictures of the device), and photos of paper: handwritten
+// notes become text, a sketch a clean redrawn drawing. The photo of paper is deleted on the server once read.
 import { api } from './api.js';
 import { h, icon, button, toast, dialog, confirmDialog, put, markdown, timeAgo, menu } from './ui.js';
 import { FileNoteView, AskPanel, saveBlob } from './notefile.js';
 import { kindIcon } from './preview.js';
 import { Dictation } from './voice.js';
+import { pickPhoto, shrink, photoMenu, svgUrl } from './capture.js';
 
 const DRAFTS = 'mona-note-drafts';
 const OPEN = 'mona-notes-open';
@@ -53,6 +56,7 @@ export class NotesView {
           button('New', { kind: 'primary small', icon: 'plus', onclick: () => this.create() })),
         h('div', { class: 'notes-filters' }, this.projectSel,
           this.newMenuBtn = button('More ways to add', { kind: 'small', icon: 'chevron-down', iconOnly: true, onclick: () => this.newMenu(this.newMenuBtn) }),
+          this.scanBtn = button('Photo of notes', { kind: 'small', icon: 'camera', iconOnly: true, title: 'A photo of handwritten notes or a sketch becomes a new note', onclick: () => this.scanMenu(this.scanBtn, true) }),
           button('Import', { kind: 'small', icon: 'import', iconOnly: true, onclick: () => this.pickFiles() })),
         this.tagsEl, this.listEl),
       h('section', { class: 'notes-main' }, this.tabsEl, this.editorEl));
@@ -158,16 +162,144 @@ export class NotesView {
     const mic = button('Voice (hold F11, or Ctrl+Space)', { icon: 'mic', iconOnly: true, kind: 'ghost mic', onclick: () => this.dictate() });
     mic.setAttribute('aria-pressed', 'false');
     this.setDictation(mic);
+    const picBtn = button('Picture', { icon: 'image', iconOnly: true, kind: 'ghost', title: 'Add a photo or a picture; a photo of handwritten notes or of a sketch', onclick: () => this.pictureMenu(picBtn) });
     const promptBtn = button('To prompt', { kind: 'small', icon: 'prompt-magic', title: 'Turn these notes into a structured prompt, then send it to a chat or a project', onclick: () => this.toPrompt() });
     const more = button('More', { kind: 'ghost small', icon: 'more', iconOnly: true, onclick: () => this.moreMenu(more) });
     const back = phone() ? button('Notes', { kind: 'ghost small', icon: 'chevron-left', onclick: async () => { await this.flush(); this.current = null; this.renderEditor(); this.refreshList(); } }) : null;
     this.saveState = h('span', {}, '');
     put(this.editorEl, h('div', { class: 'note-editor' },
-      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), mic, pin, view, promptBtn, askBtn, more),
+      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), mic, plain ? null : picBtn, pin, view, promptBtn, askBtn, more),
       this.titleIn, this.preview ? this.previewEl : this.body,
       h('div', { class: 'note-foot muted small-text' }, `Created ${new Date(n.created).toLocaleDateString()}`, this.saveState)));
     if (this.ask) this.editorEl.append(this.ask.el);
-    if (this.preview) this.previewEl.innerHTML = markdown(n.body || '') || '<p class="muted">Empty</p>';
+    if (this.preview) { this.previewEl.innerHTML = markdown(n.body || '') || '<p class="muted">Empty</p>'; this.fillPictures(this.previewEl, n.id); }
+  }
+
+  // ------------------------------------------------------------------ 0.23: pictures, and photos of paper
+  // The pictures of a rendered note (![caption](picture:name)), fetched with the engine's key
+  fillPictures(root, noteId) {
+    this.pictures = this.pictures || new Map();
+    for (const img of root.querySelectorAll('img[data-note-image]')) {
+      const key = noteId + '/' + img.dataset.noteImage;
+      if (!this.pictures.has(key)) {
+        const p = api.request('GET', `/api/v1/notes/${noteId}/images/${encodeURIComponent(img.dataset.noteImage)}`, undefined, { raw: true })
+          .then((r) => r.blob()).then((b) => URL.createObjectURL(b));
+        p.catch(() => this.pictures.delete(key));
+        this.pictures.set(key, p);
+      }
+      this.pictures.get(key).then((u) => { img.src = u; }).catch(() => { img.replaceWith(h('span', { class: 'muted small-text' }, '(picture missing: ' + img.dataset.noteImage + ')')); });
+    }
+  }
+
+  // Text put in the note at the caret, on lines of its own (the note switches from Preview to Edit for it)
+  insertText(text) {
+    if (!this.current) return;
+    if (this.preview) { this.current.body = this.body ? this.body.value : this.current.body; this.preview = false; this.renderEditor(); }
+    const el = this.body;
+    const at = el === document.activeElement || el.selectionStart ? el.selectionStart : el.value.length;
+    const before = el.value.slice(0, at); const after = el.value.slice(el.selectionEnd ?? at);
+    const piece = (before && !before.endsWith('\n') ? '\n' : '') + text + (after && !after.startsWith('\n') ? '\n' : '');
+    el.setRangeText(piece, at, el.selectionEnd ?? at, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
+  }
+
+  async uploadPicture(noteId, file) {
+    const small = /svg|gif/i.test(file.type || file.name) ? file : await shrink(file, 2400, 0.86);
+    return api.request('POST', `/api/v1/notes/${noteId}/images?name=${encodeURIComponent(file.name || 'photo.jpg')}`, small);
+  }
+
+  async addPictures(camera) {
+    const n = this.current;
+    if (!n) return;
+    const files = await pickPhoto({ camera, multiple: !camera });
+    if (!files.length) return;
+    const refs = [];
+    for (const file of files) {
+      try { refs.push((await this.uploadPicture(n.id, file)).ref); } catch (e) { toast(`${file.name}: ${e.message}`, 'error'); }
+    }
+    if (!refs.length) return;
+    this.insertText(refs.join('\n\n'));
+    toast(refs.length === 1 ? 'Picture added (Preview shows it)' : `${refs.length} pictures added (Preview shows them)`);
+  }
+
+  pictureMenu(anchor) {
+    menu(anchor, [
+      { label: 'Take a photo', icon: 'camera', onclick: () => this.addPictures(true) },
+      { label: 'Add pictures…', icon: 'image', onclick: () => this.addPictures(false) },
+      '-',
+      { label: 'Photo of handwritten notes → text', icon: 'edit', onclick: () => this.scanMenu(anchor, false, 'notes') },
+      { label: 'Photo of a sketch → clean drawing', icon: 'pen', onclick: () => this.scanMenu(anchor, false, 'sketch') },
+    ]);
+  }
+
+  // photos of paper: `fresh` makes a new note; otherwise the result goes into the open note
+  scanMenu(anchor, fresh, only = '') {
+    const items = [
+      { label: 'Photo of handwritten notes', kind: 'notes', icon: 'camera', run: (r) => this.reviewNotes(r, fresh) },
+      { label: 'Photo of a sketch', kind: 'sketch', icon: 'pen', run: (r) => this.placeSketch(r, fresh) },
+    ].filter((it) => !only || it.kind === only);
+    photoMenu(anchor, items);
+  }
+
+  async reviewNotes(r, fresh) {
+    const area = h('textarea', { class: 'prompt-text', rows: 12, 'aria-label': 'The notes read from the photo' });
+    area.value = r.markdown || '';
+    const title = h('input', { type: 'text', value: r.title || '', 'aria-label': 'Title' });
+    const shots = (r.drawings || []).map((svg, i) => h('figure', { class: 'capture-drawing' }, h('img', { src: svgUrl(svg), alt: 'Drawing ' + (i + 1) }), h('figcaption', {}, 'Drawing ' + (i + 1))));
+    const canAdd = !fresh && this.current && this.current.kind !== 'file';
+    const answer = await dialog('Your notes, read from the photo', h('div', { class: 'form' },
+      h('p', { class: 'muted small-text' }, 'Check and correct the text; [?] marks a word that could not be read. The photo itself was not kept.'),
+      fresh || !canAdd ? h('label', { class: 'field' }, h('span', {}, 'Title'), title) : null, area,
+      shots.length ? h('div', { class: 'capture-drawings' }, shots) : null),
+    [{ label: 'Discard' }, canAdd ? { label: 'New note', value: () => 'new' } : null, { label: canAdd ? 'Add to this note' : 'Create the note', kind: 'primary', value: () => (canAdd ? 'add' : 'new') }].filter(Boolean));
+    if (answer !== 'add' && answer !== 'new') return;
+    let target = this.current;
+    if (answer === 'new') {
+      await this.flush();
+      const project = this.filter.project !== '__all' ? this.filter.project : '';
+      try { target = await api.post('/api/v1/notes', { title: title.value.trim(), body: '', kind: 'md', project }); } catch (e) { toast(e.message, 'error'); return; }
+    }
+    // each drawing becomes a picture of the note, in the place the notes gave it
+    let text = area.value;
+    for (const [i, svg] of (r.drawings || []).entries()) {
+      let ref = '';
+      try { ref = (await this.uploadPicture(target.id, new File([svg], `drawing-${i + 1}.svg`, { type: 'image/svg+xml' }))).ref; } catch (e) { toast(e.message, 'error'); continue; }
+      const mark = new RegExp(`^\\s*\\[\\[drawing ${i + 1}\\]\\]\\s*$`, 'mi');
+      text = mark.test(text) ? text.replace(mark, ref) : text + '\n\n' + ref;
+    }
+    text = text.replace(/^\s*\[\[drawing \d+\]\]\s*$/gmi, '');
+    if (answer === 'new') {
+      try { target = await api.put('/api/v1/notes/' + target.id, { title: title.value.trim(), body: text }); } catch (e) { toast(e.message, 'error'); return; }
+      await this.refreshList();
+      this.preview = true;
+      await this.show(target.id);
+      toast('New note from your photo');
+    } else this.insertText(text);
+  }
+
+  async placeSketch(r, fresh) {
+    const answer = await dialog(r.traced ? 'Your sketch, redrawn' : 'Your sketch, redrawn cleanly', h('div', { class: 'form' },
+      h('figure', { class: 'capture-drawing big' }, h('img', { src: svgUrl(r.svg), alt: r.title || 'Sketch' })),
+      h('p', { class: 'muted small-text' }, (r.traced ? 'Redrawn on the computer where Mona runs, without AI: the strokes are kept, cleaned and smoothed.' : 'Redrawn as a clean vector drawing.') + ' It is kept as an SVG: sharp at any size. The photo itself was not kept.')),
+    [{ label: 'Discard' }, { label: fresh || !this.current || this.current.kind === 'file' ? 'Create a note with it' : 'Add to this note', kind: 'primary', value: () => 'ok' }]);
+    if (answer !== 'ok') return;
+    const name = (r.title || 'sketch').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'sketch';
+    if (fresh || !this.current || this.current.kind === 'file') {
+      await this.flush();
+      let n;
+      try { n = await api.post('/api/v1/notes', { title: r.title || 'Sketch', body: '', kind: 'md' }); } catch (e) { toast(e.message, 'error'); return; }
+      try {
+        const ref = (await this.uploadPicture(n.id, new File([r.svg], name + '.svg', { type: 'image/svg+xml' }))).ref;
+        await api.put('/api/v1/notes/' + n.id, { title: r.title || 'Sketch', body: ref + '\n' });
+      } catch (e) { toast(e.message, 'error'); return; }
+      await this.refreshList();
+      this.preview = true;
+      await this.show(n.id);
+      return;
+    }
+    try { this.insertText((await this.uploadPicture(this.current.id, new File([r.svg], name + '.svg', { type: 'image/svg+xml' }))).ref); }
+    catch (e) { toast(e.message, 'error'); }
   }
 
   // ------------------------------------------------------------------ 0.22: dictation, as in the message box

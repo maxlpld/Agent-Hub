@@ -23,6 +23,7 @@ ICONS = {
     'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
     'plus': '<path d="M12 5v14M5 12h14"/>',
     'float': '<rect x="3.5" y="6.5" width="12" height="12" rx="1.5"/><path d="M12 3.5h8.5V12"/><path d="M20.5 3.5 13 11"/>',
+    'camera': '<path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>',  # 0.23: photos of paper
     'scan': '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.3"/>',
     'info': '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>',
     'search': '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
