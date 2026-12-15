@@ -505,6 +505,7 @@ class Captures:
 
     def _work(self, job: dict, backend: dict | None, photo: bytes, mime: str):
         folder = self.root / job['id']
+        outcome: dict = {}
         try:
             if backend is None:
                 svg = trace(photo)
@@ -523,19 +524,20 @@ class Captures:
                 result = parse(job['kind'], text)
             if job['kind'] == 'sketch' and backend is not None and not result.get('svg'):
                 result = {'svg': trace(photo), 'title': 'Sketch', 'traced': True}
-            job.update(state='done', result=result)
+            outcome = {'state': 'done', 'result': result}
         except CaptureError as exc:
-            job.update(state='error', error=str(exc))
+            outcome = {'state': 'error', 'error': str(exc)}
         except subprocess.TimeoutExpired:
-            job.update(state='error', error='The model took too long to read the photo')
+            outcome = {'state': 'error', 'error': 'The model took too long to read the photo'}
         except Exception as exc:                          # noqa: BLE001 — said to the user, never a crash
-            job.update(state='error', error=str(exc)[:400] or exc.__class__.__name__)
+            outcome = {'state': 'error', 'error': str(exc)[:400] or exc.__class__.__name__}
         finally:
-            shutil.rmtree(folder, ignore_errors=True)    # the photo is gone, whatever happened
+            shutil.rmtree(folder, ignore_errors=True)    # the photo is gone, whatever happened ...
             del photo
             job['photo_kept'] = folder.exists()
             if job.get('cancelled'):
-                job.update(state='cancelled', result=None)
+                outcome = {'state': 'cancelled', 'result': None}
+            job.update(outcome or {'state': 'error', 'error': 'stopped'})   # ... before the job says it is over
 
     def public(self, job: dict) -> dict:
         return {k: job[k] for k in ('id', 'kind', 'state', 'backend', 'label', 'result', 'error', 'model',
