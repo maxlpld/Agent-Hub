@@ -35,6 +35,11 @@ media kept at the level the format supports), archives and plain text.
 ## Runtimes
 
 Desktop app window, browser and Docker draw the page with the same font files (served by the engine), so the
-fonts follow the engine computer, not the device. The Docker image and the server installer now also install Inter,
-Carlito and Caladea (with Liberation and DejaVu). Not exercised in this change: the Windows and macOS print dialogs,
+fonts follow the engine computer, not the device. 0.23.2: Mona brings its own document fonts in the wheel (62 families,
+`tools/font_pack.json`, built by `tools/fetch_fonts.py`): stand-ins of the same widths for Times New Roman (Tinos),
+Arial and Helvetica (Arimo), Courier New (Cousine), Calibri (Carlito), Cambria (Caladea), Georgia (Gelasio), Palatino
+and Book Antiqua (TeX Gyre Pagella), Bookman, Century Schoolbook, Avant Garde (TeX Gyre) and Computer Modern (Latin
+Modern), and the fonts journals and theses use (STIX Two, EB Garamond, Charis SIL, Source Serif, Noto, IBM Plex,
+Libre Baskerville …). So every server, a Docker image updated with the Update button included, has them without
+installing anything; a font really installed on the computer still wins. Not exercised in this change: the Windows and macOS print dialogs,
 and a real Docker build (CI's `printing-in-docker` job builds the image's base).

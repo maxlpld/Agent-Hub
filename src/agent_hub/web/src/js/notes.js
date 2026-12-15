@@ -23,7 +23,7 @@ const OPEN = 'mona-notes-open';
 
 function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
 function store(key, value) { try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-function phone() { return window.matchMedia && window.matchMedia('(max-width: 760px)').matches; }
+function phone() { return window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches; }
 
 export class NotesView {
   constructor(state, hooks) {

@@ -51,6 +51,9 @@ class _Compile:
         return dict(os.environ, PATH=tex.search_path(), max_print_line='1000', error_line='254',
                     half_error_line='238')
 
+    QUIET = 180          # 0.23.2: a TeX run that prints nothing for 3 minutes is stuck (a first package download
+    LONGEST = 900        # prints as it goes); no compilation runs longer than 15 minutes
+
     def _step(self, command) -> int:
         if self.stopped:
             return -1
@@ -60,9 +63,24 @@ class _Compile:
         except OSError as exc:
             self.output.append(f'Could not start {command[0]}: {exc}\n')
             return -1
-        for line in iter(self.process.stdout.readline, b''):
+        process, last = self.process, [time.time()]
+
+        def watch():
+            while process.poll() is None:
+                now = time.time()
+                if now - last[0] > self.QUIET or now - self.started > self.LONGEST:
+                    self.timed_out = 'no output for 3 minutes' if now - last[0] > self.QUIET else 'longer than 15 minutes'
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                    return
+                time.sleep(1)
+        threading.Thread(target=watch, daemon=True, name='mona-latex-watch').start()
+        for line in iter(process.stdout.readline, b''):
+            last[0] = time.time()
             self.output.append(line.decode('utf8', errors='replace'))
-        return self.process.wait()
+        return process.wait()
 
     def _log(self) -> str:
         try:
@@ -71,7 +89,16 @@ class _Compile:
         except OSError:
             return ''.join(self.output)
 
+    timed_out = ''
+
     def _run(self):
+        try:
+            self._compile()
+        except Exception as exc:                          # noqa: BLE001 — 0.23.2: always reported, never "Compiling…" forever
+            self.done(self, False, f'The compilation could not run: {exc.__class__.__name__}: {exc}\n\n'
+                      + ''.join(self.output)[-6000:], '', time.time() - self.started)
+
+    def _compile(self):
         chosen = tex.best_engine(self.wanted)
         if chosen is None:
             self.done(self, False, 'There is no LaTeX on the computer where Mona runs yet. Press "Install LaTeX" '
@@ -108,6 +135,10 @@ class _Compile:
         seconds = time.time() - self.started
         if self.stopped:
             self.done(self, False, 'Compilation stopped.', '', seconds)
+            return
+        if self.timed_out:
+            self.done(self, False, f'The compilation was stopped: {self.timed_out}. The last lines it printed:\n\n'
+                      + ''.join(self.output)[-6000:], '', seconds)
             return
         pdf = self.project / tex.BUILD_DIR / (self.main.stem + '.pdf')
         log = self._log()

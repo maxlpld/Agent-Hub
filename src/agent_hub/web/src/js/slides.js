@@ -38,7 +38,7 @@ function load(key, json = false) {
   try { const v = localStorage.getItem(key); return json ? JSON.parse(v || 'null') : (v || ''); } catch { return json ? null : ''; }
 }
 const qs = (o) => '?' + new URLSearchParams(o).toString();
-const phone = () => window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+const phone = () => window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches;
 const newId = () => [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -758,7 +758,12 @@ export class SlidesView {
     this.studio = null;                                  // 0.22: {path, edit, editable, name} while an asset is drawn
     this.returnTo = null;
     this.sizes = Object.assign({ thumbsOpen: true, propsOpen: true, chatOpen: false }, load(SIZES, true) || {});
+    // 0.23.2: hiding the slide list squeezed the page to nothing: the panels are shown again once
+    if ((this.sizes.layout || 0) < 2) { Object.assign(this.sizes, { thumbsOpen: true, propsOpen: true, layout: 2 }); store(SIZES, this.sizes); }
     if (phone()) Object.assign(this.sizes, { thumbsOpen: false, propsOpen: false, chatOpen: false });
+    // 0.23.2: turning a phone or tablet across the phone width closes the side panels (phone) or brings back the
+    // ones you had open (tablet, computer), so a page never ends up covered by its own panels after a rotation
+    if (window.matchMedia) window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').addEventListener('change', (e) => this.phoneChanged(e.matches));
     formulaListeners.push(() => { clearTimeout(this.formulaTimer); this.formulaTimer = setTimeout(() => this.refreshThumbs(), 600); });
   }
 
@@ -925,6 +930,15 @@ export class SlidesView {
     this.thumbsEl.addEventListener('keydown', (e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.deleteSlide(); } });
     if (window.ResizeObserver) new ResizeObserver(() => { if (!this.zoom) this.renderStage(); }).observe(this.stageEl);
     this.applySizes();
+  }
+
+  phoneChanged(isPhone) {
+    const saved = load(SIZES, true) || {};
+    for (const k of ['thumbsOpen', 'propsOpen', 'chatOpen']) this.sizes[k] = isPhone ? false : (k in saved ? saved[k] : { thumbsOpen: true, propsOpen: true, chatOpen: false }[k]);
+    if (!this.mainEl || !this.mainEl.isConnected) return;
+    this.applySizes();
+    if (this.renderTop) this.renderTop();
+    requestAnimationFrame(() => this.renderStage());
   }
 
   applySizes() {

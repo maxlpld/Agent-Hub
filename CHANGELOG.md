@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.23.2 — A workspace that works, fonts that come with Mona, phones and tablets both ways
+
+**Linux only for now** (server, desktop app, and iPhone and iPad through the browser): Windows and macOS are not
+supported by this release (README).
+
+- **Presentations, Posters and LaTeX no longer collapse when a panel is hidden.** Hiding the slide list squeezed the
+  slide and its ribbon into a strip 0 px wide; hiding the file list made the LaTeX editor vanish. Every panel now has
+  its own column, and the side panels take at most their share of a smaller window, so the page in the middle keeps
+  room. Panels hidden by that bug are shown again once after the update.
+- **The LaTeX live PDF**: its switch now says "PDF", and the PDF is beside the source again (it was hidden by a
+  switch you could not see behind the crowded header). A compilation always ends: one that cannot run says why, a
+  TeX run that prints nothing for 3 minutes or runs longer than 15 is stopped with its last lines, instead of
+  "Compiling…" for ever.
+- **Headers never draw buttons over each other**: when a header is too narrow the secondary buttons show their icon
+  only (the name as a tooltip), what still does not fit scrolls sideways, the document's name stays readable and the
+  main action (Recompile, Present) comes first on a phone.
+- **62 document font families come with Mona**, so nothing has to be added: stand-ins of the same widths for Times
+  New Roman, Arial, Helvetica, Courier New, Calibri, Cambria, Georgia, Palatino, Book Antiqua, Bookman, Century
+  Schoolbook, Avant Garde and Computer Modern, and the fonts journals and theses use (STIX Two, EB Garamond, Charis
+  SIL, Latin Modern, TeX Gyre, Source Serif and Sans, Noto, IBM Plex, Libre Baskerville, Crimson Pro, Lora,
+  Merriweather …) besides Inter, Roboto, Open Sans, Lato, Montserrat and more. They are in the wheel, so a server
+  updated with the Update button (Docker included) has them at once. A font of the same style for one that cannot be
+  shipped (Garamond, Minion, Segoe UI …) is called "similar", without a warning.
+- **Phones and tablets, in both orientations and when turned**: a phone held sideways gets the phone layout (the
+  menu as a drawer, the page the whole width); an iPad held upright has the menu as a drawer too and the editors with
+  their panels (LaTeX with its live PDF beside the source); turning the device closes the editors' side panels on a
+  phone and brings back the ones you had open on a tablet or computer.
+- Tests: `tests/test_workspace_0232.py` (every panel combination at the size of the report, every page on iPhone and
+  iPad sizes both ways and turned, the fonts with only DejaVu installed, compilations that break or hang).
+
 ## 0.23.1 — Release notes for everything since 0.21.3
 
 0.22.0 was never released on its own: it went out inside 0.23.0, whose release page listed only the 0.23.0

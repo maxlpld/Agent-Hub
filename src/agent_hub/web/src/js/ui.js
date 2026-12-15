@@ -57,8 +57,8 @@ export function icon(name, cls = '') {
 }
 
 export function button(label, opts = {}) {
-  const b = h('button', { class: 'btn ' + (opts.kind || ''), type: 'button', title: opts.title || (opts.iconOnly ? label : null),
-    'aria-label': opts.iconOnly ? label : null, onclick: opts.onclick, disabled: opts.disabled, 'data-key': opts.key });
+  const b = h('button', { class: 'btn ' + (opts.kind || ''), type: 'button', title: opts.title || (opts.iconOnly || opts.icon ? label : null),
+    'aria-label': opts.iconOnly || opts.icon ? label : null, onclick: opts.onclick, disabled: opts.disabled, 'data-key': opts.key });
   if (opts.icon) b.append(icon(opts.icon));
   if (!opts.iconOnly) b.append(h('span', {}, label));
   return b;
@@ -276,4 +276,29 @@ export function select(options, value, onchange, label = '') {
   const s = h('select', { onchange: (e) => onchange(e.target.value), 'aria-label': label || null },
     options.map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
   return s;
+}
+
+// 0.23.2: page headers never draw their buttons over each other. A header whose buttons with their names do not fit
+// (measured, whatever the screen) shows the secondary buttons as icons (the name stays as tooltip and for screen
+// readers); what still does not fit scrolls sideways. Watches every header the pages put on screen.
+export function fitBars(root = document.body) {
+  if (!window.ResizeObserver || !window.MutationObserver) return;
+  const BAR = '.code-actions, .doc-actions';
+  const fit = (bar) => {
+    bar.classList.add('fitting');
+    bar.classList.remove('compact');
+    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('compact');
+  };
+  const sizes = new ResizeObserver((entries) => { for (const e of entries) fit(e.target); });
+  const kids = new MutationObserver((records) => { for (const r of records) if (r.target.matches && r.target.matches(BAR)) fit(r.target); });
+  const seen = new WeakSet();
+  const watch = (bar) => { if (seen.has(bar)) return; seen.add(bar); sizes.observe(bar); kids.observe(bar, { childList: true }); fit(bar); };
+  root.querySelectorAll(BAR).forEach(watch);
+  new MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.matches(BAR)) watch(n);
+      else if (n.firstElementChild) n.querySelectorAll(BAR).forEach(watch);
+    }
+  }).observe(root, { childList: true, subtree: true });
 }

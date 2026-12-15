@@ -221,6 +221,7 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Assets: your own pictures and drawings, groups, Create asset (the studio), Edit (a copy by default; "Keep original" off replaces it), import and export as a bundle | ✓ | ✓ | `<documents>/Templates/Assets` |
 | Editing: groups, layers (name, hide, lock, order), one step forward or back, align and space evenly, polygons, stars, free paths with editable points, crop, flip, ellipse mask, picture adjustments, recolouring an SVG, background fit | ✓ | ✓ | the .pptx keeps groups and outlines |
 | One source of fonts: the editors use the font files of the computer where Mona runs, the exports the same files; a missing font is named with "Add a font…" | ✓ | ✓ | Settings: File › Document fonts |
+| 0.23.2: 62 document font families come with Mona (common, academic and publisher fonts; stand-ins of the same widths for Times New Roman, Arial, Calibri, Cambria, Georgia, Courier New, Palatino, Computer Modern …); a font of the same style is called "similar", not "missing" | ✓ | ✓ | nothing to install, Docker included |
 | Export as SVG (vector), print to PDF at the poster's paper size, PDF and PNG drawn from the page itself | n/a | ✓ | |
 
 ## Notes to prompt, AI accounts, LaTeX, updates (0.22)

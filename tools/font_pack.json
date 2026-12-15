@@ -1,0 +1,1291 @@
+{
+ "about": "Mona 0.23.2: the document fonts that come with Mona, so documents, slides, posters and their PDFs look the same everywhere without installing anything. Every font is free to use, embed and redistribute (SIL Open Font License, Apache 2.0 or GUST); each folder keeps its licence. tools/fetch_fonts.py builds src/agent_hub/resources/fonts from this list at release time (pinned versions, checked hashes).",
+ "npm": [
+  {
+   "slug": "arimo",
+   "npm": "@expo-google-fonts/arimo",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Arimo_400Regular.ttf",
+     "sha256": "88cc899855d30f9c779b73c3319d0e077b098f927187aafce11ca029add707a6"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Arimo_400Regular_Italic.ttf",
+     "sha256": "6bd2c6a6fa87f4566cf0a92c5834884597acbd7be9719e550837865ac4167a42"
+    },
+    "bold": {
+     "path": "700Bold/Arimo_700Bold.ttf",
+     "sha256": "ec96ac9fdd94766f66f6140c1375bf011577558f88d43f76b3b59307d2a6bca3"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Arimo_700Bold_Italic.ttf",
+     "sha256": "b42b19c10bf5d526f00068303a643282c3df55a79c6fa2eea80b4a078a4a705a"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "atkinson-hyperlegible",
+   "npm": "@expo-google-fonts/atkinson-hyperlegible",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/AtkinsonHyperlegible_400Regular.ttf",
+     "sha256": "752bace0a9820236f24d65d680ac07aeb543c92dd903c871e09f6627261b812f"
+    },
+    "italic": {
+     "path": "400Regular_Italic/AtkinsonHyperlegible_400Regular_Italic.ttf",
+     "sha256": "41918e10ed5a96e1f782b453cfd417f6ec91ca3268506b343de52bb4ae4a4c25"
+    },
+    "bold": {
+     "path": "700Bold/AtkinsonHyperlegible_700Bold.ttf",
+     "sha256": "9ebfea858a99e61e2fc299d194ba55b87de4884094f86fdcb6fa0d510b9d77da"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/AtkinsonHyperlegible_700Bold_Italic.ttf",
+     "sha256": "8296516acba45c021df5d1895cba67c954ba607a1005b218d2664ca41fcab7db"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "barlow",
+   "npm": "@expo-google-fonts/barlow",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Barlow_400Regular.ttf",
+     "sha256": "77fb1ac54d2ceb980e3ebdfa7a9d0f64e85a66e4fdfb7f914a7b0aa08fb33a5d"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Barlow_400Regular_Italic.ttf",
+     "sha256": "b4f6fcb952de98bb75f9754526213f4a8f5bf0878638e60730c8bc947f29ce2a"
+    },
+    "bold": {
+     "path": "700Bold/Barlow_700Bold.ttf",
+     "sha256": "984a0f81f4b34352fdf463d201091f9be8e5f6be66277779ddec6d3644d77ecf"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Barlow_700Bold_Italic.ttf",
+     "sha256": "924426ca24b4b0606774f19ae152f0ebb3dd0314fa4153a60cc7bcbdadf53979"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "caladea",
+   "npm": "@expo-google-fonts/caladea",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Caladea_400Regular.ttf",
+     "sha256": "59faf27a90dee5c1b7813b12b26c725ea88adc1bfe37b0ac8e0b8b32a5732c2a"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Caladea_400Regular_Italic.ttf",
+     "sha256": "669e65b265d40899b59d7f3531ca136b7e0fda80a3d1b5d47bbe7825be81fbe3"
+    },
+    "bold": {
+     "path": "700Bold/Caladea_700Bold.ttf",
+     "sha256": "11d1e1dc461d1e491b6a396d91934c3bb09d06a77cc3d21ad0b10346c39c3ec2"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Caladea_700Bold_Italic.ttf",
+     "sha256": "93d7c2003fe3fd8381cbd518af6cc2f4b510a37c7741c49a95893b6da8edbbc7"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "carlito",
+   "npm": "@expo-google-fonts/carlito",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Carlito_400Regular.ttf",
+     "sha256": "ca019755404c45627a8566915df99068949dc32ee2bce48d6aeee7542d2a0a89"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Carlito_400Regular_Italic.ttf",
+     "sha256": "074cd1b89d53765d90d0ed3b4bfe49523efaaf4f3f430c006bc3233778b0ebb5"
+    },
+    "bold": {
+     "path": "700Bold/Carlito_700Bold.ttf",
+     "sha256": "51edbfa32d8af939913ae1f4ad0a5173e32083499218c133384638090295f0b0"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Carlito_700Bold_Italic.ttf",
+     "sha256": "25f5672c1985d168d6bc2973864fc5a7e374bb95fe8d0f91cff47ae17fa67691"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "charis-sil",
+   "npm": "@expo-google-fonts/charis-sil",
+   "version": "0.4.0",
+   "faces": {
+    "regular": {
+     "path": "400Regular/CharisSIL_400Regular.ttf",
+     "sha256": "6e006f4d80139119c2be9250ccfa19d423cdc48d5185a9ed1a9cbbc380719537"
+    },
+    "italic": {
+     "path": "400Regular_Italic/CharisSIL_400Regular_Italic.ttf",
+     "sha256": "95e4eda1f44c164350a9b7d908d6a443a1848145cb009809ab64be4578b9d956"
+    },
+    "bold": {
+     "path": "700Bold/CharisSIL_700Bold.ttf",
+     "sha256": "deab36e7cfa694c2c4f5d7921eef7060af7b997475f833b0f58e56c39524f640"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/CharisSIL_700Bold_Italic.ttf",
+     "sha256": "c899862d99112b93d26e50057c46f5841853c0eaef801d7711040ac45a4a7e1f"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "cormorant-garamond",
+   "npm": "@expo-google-fonts/cormorant-garamond",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/CormorantGaramond_400Regular.ttf",
+     "sha256": "7b99138ffa3baab8616d8491dc6d75961c5ae568b206c5031fbc7bb127385428"
+    },
+    "italic": {
+     "path": "400Regular_Italic/CormorantGaramond_400Regular_Italic.ttf",
+     "sha256": "64af109bd58506885c366991e35904180112c7e3359bd9ad9945202bfeb949d3"
+    },
+    "bold": {
+     "path": "700Bold/CormorantGaramond_700Bold.ttf",
+     "sha256": "8a41a6f966a0d60daa5065609150ad666347c789432369bb3d7951020a022131"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/CormorantGaramond_700Bold_Italic.ttf",
+     "sha256": "b4497b87acb8571d1d245fa763a8ea15dad3db5d841c5e08b9a3020ed65ca207"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "courier-prime",
+   "npm": "@expo-google-fonts/courier-prime",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/CourierPrime_400Regular.ttf",
+     "sha256": "b4da920fa50d874bce2cab0517e4732384a6eef8fe7e1e653d2befcb8aac1aa6"
+    },
+    "italic": {
+     "path": "400Regular_Italic/CourierPrime_400Regular_Italic.ttf",
+     "sha256": "a3d9cde252cabc9102d92e0c54c774563ffc613401b190584012f0d5212daab4"
+    },
+    "bold": {
+     "path": "700Bold/CourierPrime_700Bold.ttf",
+     "sha256": "1170ca4279b38da20d390544636462ff1c76d744b15fe5db43568424d5690f8f"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/CourierPrime_700Bold_Italic.ttf",
+     "sha256": "88c2d60089ef6a8cd60c816a90d2c5b83dc38adc27aa0b19e02682f01c697a29"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "cousine",
+   "npm": "@expo-google-fonts/cousine",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Cousine_400Regular.ttf",
+     "sha256": "ca2264d6750d6c47df703be4486361a37ab943d42de6ea2bf794b7c7af767799"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Cousine_400Regular_Italic.ttf",
+     "sha256": "f1626b7287db36af8ba2ff88840c82f121f4cbda8971fe3f717f975e9fd782a8"
+    },
+    "bold": {
+     "path": "700Bold/Cousine_700Bold.ttf",
+     "sha256": "f03c46c4bc5c0a3af4a1f4fbe5e3e16954581cced05cea20b3bffe12740d99d3"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Cousine_700Bold_Italic.ttf",
+     "sha256": "acb798f3629cda0041fbd6234237cf549a1b932792f2a71b0986eb3e1382ed37"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "crimson-pro",
+   "npm": "@expo-google-fonts/crimson-pro",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/CrimsonPro_400Regular.ttf",
+     "sha256": "48fad08cb1917a7b2f2c6fe5135d6c07743a6663cf7631ec4481108aaf081422"
+    },
+    "italic": {
+     "path": "400Regular_Italic/CrimsonPro_400Regular_Italic.ttf",
+     "sha256": "52318db3526b644e6efa60be0b3ca5a50e40fbe8bd026c261e0aa206f0772267"
+    },
+    "bold": {
+     "path": "700Bold/CrimsonPro_700Bold.ttf",
+     "sha256": "48f191e38355c8db100eb3ce157c20f9302a3b9a37b44a660f77ecfce3986609"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/CrimsonPro_700Bold_Italic.ttf",
+     "sha256": "d935262878d127f607d7d277c9c804cc0939fb67cba73d583eeea3c2a9825d9d"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "dm-sans",
+   "npm": "@expo-google-fonts/dm-sans",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/DMSans_400Regular.ttf",
+     "sha256": "20ccb90498d8ca511bb0be31a74eccd5f29fbe1161852ef72781b703929e98ec"
+    },
+    "italic": {
+     "path": "400Regular_Italic/DMSans_400Regular_Italic.ttf",
+     "sha256": "2677138afc090d2b5e401bb107347601bb7eb015853be564c4cbfdf021de690a"
+    },
+    "bold": {
+     "path": "700Bold/DMSans_700Bold.ttf",
+     "sha256": "3764a2ce62fa95596c3315c1a0ca379e7cf827ed397c97fc036925b9b20b74dc"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/DMSans_700Bold_Italic.ttf",
+     "sha256": "4fc78e9e6c6f77055d07cc5d382f449e764083019aae4246bd29df8a9ad7409d"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "eb-garamond",
+   "npm": "@expo-google-fonts/eb-garamond",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/EBGaramond_400Regular.ttf",
+     "sha256": "d5baed6e48bf4c99a770e6edc86ddaf67942bb1850491ed54f94d5c2c213531e"
+    },
+    "italic": {
+     "path": "400Regular_Italic/EBGaramond_400Regular_Italic.ttf",
+     "sha256": "228da33df456ec4e0a149f33cfc2264d5bd500bdfcf55ee36710ca8df923cbd6"
+    },
+    "bold": {
+     "path": "700Bold/EBGaramond_700Bold.ttf",
+     "sha256": "8bb7f13020d522de1c441da0a76f05843b74d788c1b16a933af3be4880782d17"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/EBGaramond_700Bold_Italic.ttf",
+     "sha256": "0030bda44f15b85f5adee17dc25cb5948c547ecf7f6d06e10723b406cd15a472"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "fira-code",
+   "npm": "@expo-google-fonts/fira-code",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/FiraCode_400Regular.ttf",
+     "sha256": "5dc1651a1143c53169d4394dfc55585860d13c158cc0bcc2e56c23a1da5dd777"
+    },
+    "bold": {
+     "path": "700Bold/FiraCode_700Bold.ttf",
+     "sha256": "1f7ed6466a394b1bb35767581b26af537c14c259771725d708d7e174234eb861"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "fira-sans",
+   "npm": "@expo-google-fonts/fira-sans",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/FiraSans_400Regular.ttf",
+     "sha256": "3dabf3d48bf4599f95cffd92f99ea426a014d5311f52a5eb5ec3af265e97cd97"
+    },
+    "italic": {
+     "path": "400Regular_Italic/FiraSans_400Regular_Italic.ttf",
+     "sha256": "e48b22ba7f2eab682501ba01b3ddfdbf65dadfafa74d9b2efe1879eb949b5c69"
+    },
+    "bold": {
+     "path": "700Bold/FiraSans_700Bold.ttf",
+     "sha256": "74b477a3e2b7c745e6dac8c01764c8fd82e53763b47ef1eccd24dce36d2ff71f"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/FiraSans_700Bold_Italic.ttf",
+     "sha256": "8049b15ea03da7982db1152a9927911c47e0a92dc5ed434fa329b143a99b6adb"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "gelasio",
+   "npm": "@expo-google-fonts/gelasio",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Gelasio_400Regular.ttf",
+     "sha256": "44aae47442ad39e623788930f38f1e702febcf094c284c5058bf49f7da23de9a"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Gelasio_400Regular_Italic.ttf",
+     "sha256": "2b24b3d41c06d030a31db6610454595775e572a2992d73171cab783407d202a8"
+    },
+    "bold": {
+     "path": "700Bold/Gelasio_700Bold.ttf",
+     "sha256": "fade86eca52203e2ccaf9aee494aa4b0335589879738c47e9d92a53630696d10"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Gelasio_700Bold_Italic.ttf",
+     "sha256": "24f1cb5cf5f765acc5d744a54a6c5dfe34723e58842f5b1b696716497e032852"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "ibm-plex-mono",
+   "npm": "@expo-google-fonts/ibm-plex-mono",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/IBMPlexMono_400Regular.ttf",
+     "sha256": "04d49f898dcf5fe097490c7f7bb9c95e876e8b26a394fa10d13773fc6576d17e"
+    },
+    "italic": {
+     "path": "400Regular_Italic/IBMPlexMono_400Regular_Italic.ttf",
+     "sha256": "9635160aa78b81f85ffbd23951053b7e4a2753c7292ec7b57f3f2277f639883a"
+    },
+    "bold": {
+     "path": "700Bold/IBMPlexMono_700Bold.ttf",
+     "sha256": "442ea3b832045f5ee3ce252bba4e580321187541690f070f2942fd817152403c"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/IBMPlexMono_700Bold_Italic.ttf",
+     "sha256": "a2ea59ba090f697515f0a158b8faf5f448a6ef3070bbe42716024db6011332a9"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "ibm-plex-sans",
+   "npm": "@expo-google-fonts/ibm-plex-sans",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/IBMPlexSans_400Regular.ttf",
+     "sha256": "8685116dfbcfa639621631c4af0ad62e52ddeb9979acbec0007ccef2e4801a27"
+    },
+    "italic": {
+     "path": "400Regular_Italic/IBMPlexSans_400Regular_Italic.ttf",
+     "sha256": "e19b5bbc2e981e56a8ddee321146b0a207c3c60a2cb940b4ff7c42c5e6c0718e"
+    },
+    "bold": {
+     "path": "700Bold/IBMPlexSans_700Bold.ttf",
+     "sha256": "cf74841e461235ac7205369329b14fd13a126af4c93927f8b287cad9aa6ffaab"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/IBMPlexSans_700Bold_Italic.ttf",
+     "sha256": "e30e413f41fe37e548f52c320f27c96ec47332da61e6175d59f3b5b2eba1ad6b"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "ibm-plex-serif",
+   "npm": "@expo-google-fonts/ibm-plex-serif",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/IBMPlexSerif_400Regular.ttf",
+     "sha256": "77cd233a2af8dc6b1022faea3bb3b01f3c75af68bcf530cb6aeb15982ff3dbb7"
+    },
+    "italic": {
+     "path": "400Regular_Italic/IBMPlexSerif_400Regular_Italic.ttf",
+     "sha256": "b11f1048745e715a55c9d837b3f10226ca3d78867b7db7251ddad8f98dcf0f38"
+    },
+    "bold": {
+     "path": "700Bold/IBMPlexSerif_700Bold.ttf",
+     "sha256": "b8d294e9b5c5a0940f167c3ced0f7ef2e3f57082ca3ff096ef30e86e26c1c159"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/IBMPlexSerif_700Bold_Italic.ttf",
+     "sha256": "da64b75f4284f53e7b5c71fa190a35b8bf3494fe19f1804c81c3a53340bca570"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "inter",
+   "npm": "@expo-google-fonts/inter",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Inter_400Regular.ttf",
+     "sha256": "a414b48aa577ef2c62ebb135341ddeef33ee26a4f5dc9f787f93c1aab08ebb50"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Inter_400Regular_Italic.ttf",
+     "sha256": "c8c09e4bd08de7b901b4561f16ce9bb1ab3ffa420cfaef9f2a40286e14300e75"
+    },
+    "bold": {
+     "path": "700Bold/Inter_700Bold.ttf",
+     "sha256": "fbe825cbfc749317f57a1433d3905aa9d3f388732fd29b8e8a36f34845e3bc3e"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Inter_700Bold_Italic.ttf",
+     "sha256": "bcc655acbd25f44eed4894f3c65f836503476db411c540d8dd5b616ef60c1825"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "jetbrains-mono",
+   "npm": "@expo-google-fonts/jetbrains-mono",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/JetBrainsMono_400Regular.ttf",
+     "sha256": "b6b1ff4ddefe36d7f2a6174e1d001cab374e594519ee9049af028d577b64c5f5"
+    },
+    "italic": {
+     "path": "400Regular_Italic/JetBrainsMono_400Regular_Italic.ttf",
+     "sha256": "2b1cad3ac0e0d915d7202204ba138444a62a71dc9c71a350745a151ace9ebc86"
+    },
+    "bold": {
+     "path": "700Bold/JetBrainsMono_700Bold.ttf",
+     "sha256": "a2349098b9e45419e7bf0e2958d6c4937a049dded37387b08be725be4c7615f3"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/JetBrainsMono_700Bold_Italic.ttf",
+     "sha256": "c73bade35851b6df912fa0fef28a57edc6629467b22c9f05ec727557a6391570"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "lato",
+   "npm": "@expo-google-fonts/lato",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Lato_400Regular.ttf",
+     "sha256": "e82542aed8293f49fc83c4aaea566b1f6b4fc7a9ab5da11e6fb9bc0973b5324b"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Lato_400Regular_Italic.ttf",
+     "sha256": "3be26bf6973f49df6a7dfd130041017354342bfbb023e6b9610b42daeba6de34"
+    },
+    "bold": {
+     "path": "700Bold/Lato_700Bold.ttf",
+     "sha256": "d7f0b7f2570f2f28b504da1181b4d71b1420b10be2c4fd690927f1c8ee3b19c3"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Lato_700Bold_Italic.ttf",
+     "sha256": "e38611f4c0ff3251a58fe751991c39784d8f9be420b004891e0b9277228ec32f"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "libre-baskerville",
+   "npm": "@expo-google-fonts/libre-baskerville",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/LibreBaskerville_400Regular.ttf",
+     "sha256": "b93dfb2ec674ef59fd9a1b47498a8d1db498bb9e64ed22a96f8071082e3d6add"
+    },
+    "italic": {
+     "path": "400Regular_Italic/LibreBaskerville_400Regular_Italic.ttf",
+     "sha256": "78c7f012db8d0cba88f63ee7445bb274f9f2ee99c37da5080ffb971e683b27ea"
+    },
+    "bold": {
+     "path": "700Bold/LibreBaskerville_700Bold.ttf",
+     "sha256": "4971f68cac405d51a27d29e248b58cd5f75019f9195278d86d65c940daa943e9"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/LibreBaskerville_700Bold_Italic.ttf",
+     "sha256": "70921378f96773f5db31aa14bc2c8e5e93b24a62ebffb10d9d4a341595456630"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "libre-franklin",
+   "npm": "@expo-google-fonts/libre-franklin",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/LibreFranklin_400Regular.ttf",
+     "sha256": "e4ce8c3233f0e58c1cf47aa2c36ba7d7eeec8f09cd6f9b727bae846f0ce48e60"
+    },
+    "italic": {
+     "path": "400Regular_Italic/LibreFranklin_400Regular_Italic.ttf",
+     "sha256": "3f04686d07c665161f7e3619a9bdca0b58f39b48e3364ec97a6ef3aaf52904e5"
+    },
+    "bold": {
+     "path": "700Bold/LibreFranklin_700Bold.ttf",
+     "sha256": "26fc39aa527e13fef8d3deffa28115185e6922f8166da640a10ababd5d516399"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/LibreFranklin_700Bold_Italic.ttf",
+     "sha256": "513240eda2d9ffb90f96d5da34e286356f51c3d36985ae524179b3e4679d7967"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "lora",
+   "npm": "@expo-google-fonts/lora",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Lora_400Regular.ttf",
+     "sha256": "7ed00e7c9cdf16ab7e2fd2361fe45d4f0b61263cd60aae398b27b7ee08108827"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Lora_400Regular_Italic.ttf",
+     "sha256": "be627e595184e8afe521f08da0607eee613f1997d423bc8dadc5798995581377"
+    },
+    "bold": {
+     "path": "700Bold/Lora_700Bold.ttf",
+     "sha256": "7d74015e950c2fb66519c7295b8155621d22200ae2ca2a4c6b43ce3c490cac87"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Lora_700Bold_Italic.ttf",
+     "sha256": "152f87e71f5ddb60d5c57ecd9132807c947e65c42977193c9164e7c5a6690081"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "manrope",
+   "npm": "@expo-google-fonts/manrope",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Manrope_400Regular.ttf",
+     "sha256": "b5e3105945aac85a820133ec66b516a4514e6fb242b31f2696b15adf43683d46"
+    },
+    "bold": {
+     "path": "700Bold/Manrope_700Bold.ttf",
+     "sha256": "42f1d9457585365aff770da0605923d5adceb8a390761c031a60ae076e93b0db"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "merriweather",
+   "npm": "@expo-google-fonts/merriweather",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Merriweather_400Regular.ttf",
+     "sha256": "f1541057f1765ffa5ee7eb873f01bec1dd2238c85a8b1602c462fd8eda92b6df"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Merriweather_400Regular_Italic.ttf",
+     "sha256": "49e68975bce0f7b11c3836f1b63d06e9c3eecfc3d7ebf7b0724c6680a3b2f425"
+    },
+    "bold": {
+     "path": "700Bold/Merriweather_700Bold.ttf",
+     "sha256": "d9587d1266fb18da859f44a0ada7bdc5e7cb68af29ea87aa7caab2607cd74579"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Merriweather_700Bold_Italic.ttf",
+     "sha256": "7edc04d596294242b71a01369f7e57da772247a30bbd77f27db215c4da93f231"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "montserrat",
+   "npm": "@expo-google-fonts/montserrat",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Montserrat_400Regular.ttf",
+     "sha256": "ef9cf99f0175bef530b88934bd904fcf56f773cec6fd4dfb8ccaf7ce2bbd395e"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Montserrat_400Regular_Italic.ttf",
+     "sha256": "7e87c0f96b39fbb919b30aef8991323d0b257649f391e6456bcf03c231448f49"
+    },
+    "bold": {
+     "path": "700Bold/Montserrat_700Bold.ttf",
+     "sha256": "7fa93d7daa5c2f881a6727229c211782de6b76008fbd6346b3d7664e8fc83f43"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Montserrat_700Bold_Italic.ttf",
+     "sha256": "001a59b0f2c541080033b83ca6dfacce03095d99caa3594835f51b7c6d9ce758"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "noto-sans",
+   "npm": "@expo-google-fonts/noto-sans",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/NotoSans_400Regular.ttf",
+     "sha256": "fe8c022f48d8dd29f17b744d16f9346f4357e16f7d4f7be58b000ae7c291b614"
+    },
+    "italic": {
+     "path": "400Regular_Italic/NotoSans_400Regular_Italic.ttf",
+     "sha256": "feb3e57888ce3acb604f270c278cfb304c674306518771619ddbdefca42a066b"
+    },
+    "bold": {
+     "path": "700Bold/NotoSans_700Bold.ttf",
+     "sha256": "13a813c49624ae3ba3c5c6e72c5ebffc4b9e1e6ea32f421c04069b037c6ad431"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/NotoSans_700Bold_Italic.ttf",
+     "sha256": "7e34616e092593c340449baf9a259075a054c6419511ccf21ff0d83a1c9dd0d0"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "noto-sans-mono",
+   "npm": "@expo-google-fonts/noto-sans-mono",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/NotoSansMono_400Regular.ttf",
+     "sha256": "11b5d661e57865bce89d3f103a654cfa4faf9347abebac252e30742be1e657b2"
+    },
+    "bold": {
+     "path": "700Bold/NotoSansMono_700Bold.ttf",
+     "sha256": "c13b63c28f97181761213a0ba8fdb5d887c6d3855098937907c76b3b6efc1566"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "noto-serif",
+   "npm": "@expo-google-fonts/noto-serif",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/NotoSerif_400Regular.ttf",
+     "sha256": "a7e8ea1ab7e7d368b001c892d6148325fffc849a46e030e55e1bdc597bbe939d"
+    },
+    "italic": {
+     "path": "400Regular_Italic/NotoSerif_400Regular_Italic.ttf",
+     "sha256": "15d5f8050fc1f142545e7a26a50bd07a0434eca535d4d98aad9d5e8f03741e43"
+    },
+    "bold": {
+     "path": "700Bold/NotoSerif_700Bold.ttf",
+     "sha256": "1b941681106aae26ead3a24c6f15b51f994b1b26adce8742a37ce96648f0fe0a"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/NotoSerif_700Bold_Italic.ttf",
+     "sha256": "2400339667ad2701320aa671e337d1632731e56b397564afe14e981124b899c6"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "nunito",
+   "npm": "@expo-google-fonts/nunito",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Nunito_400Regular.ttf",
+     "sha256": "b0885056b60511b29aa9f69198055fe3bad13e76ec8a9b9e37cd61da7b4ee1e5"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Nunito_400Regular_Italic.ttf",
+     "sha256": "8df076e52665fc1b0c603bb50ef33308357b0d79e076aea17af85c4a6b80d8d9"
+    },
+    "bold": {
+     "path": "700Bold/Nunito_700Bold.ttf",
+     "sha256": "ad443e47990c5fc4b263693b3018b7807868263b8c42ccb1115e030158931960"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Nunito_700Bold_Italic.ttf",
+     "sha256": "d11741a144b015d237aacbf3079b459b768c70f9c241c5825255b30c1ff8a31e"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "old-standard-tt",
+   "npm": "@expo-google-fonts/old-standard-tt",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/OldStandardTT_400Regular.ttf",
+     "sha256": "0080dab8e6b78181e4a6fe3994c6ed362b4c5f2c6e4351fc18e4e7cdbc3e067c"
+    },
+    "italic": {
+     "path": "400Regular_Italic/OldStandardTT_400Regular_Italic.ttf",
+     "sha256": "014413f1d82ac114660bd9002c8f1d230e7da86fe09be540f8e01ffaaf046765"
+    },
+    "bold": {
+     "path": "700Bold/OldStandardTT_700Bold.ttf",
+     "sha256": "879bd7b6419fd4e3837e23021ab3c7fad6fe28660e6f8a8be63ecf58d3c5e9d9"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "open-sans",
+   "npm": "@expo-google-fonts/open-sans",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/OpenSans_400Regular.ttf",
+     "sha256": "33e93bec67d91c396876db50694213802a39e43a911bb5c22322f0dbdf4d5e43"
+    },
+    "italic": {
+     "path": "400Regular_Italic/OpenSans_400Regular_Italic.ttf",
+     "sha256": "dd74eb2d271b57ef5c382a97403818715bfb6b1d53d7fa6da9c88336763651fb"
+    },
+    "bold": {
+     "path": "700Bold/OpenSans_700Bold.ttf",
+     "sha256": "5f4c6f0c6beae94863a099a7a538059c480f91587f1abffc06552e9fa3a44f40"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/OpenSans_700Bold_Italic.ttf",
+     "sha256": "c7e0a936ff0f08b6726cf205126a5e6dd6ae1340111325f7e86cbba1408e82d7"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "oswald",
+   "npm": "@expo-google-fonts/oswald",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Oswald_400Regular.ttf",
+     "sha256": "147373bfe10a9b1e0eb649bcf6408566d0cb7334271845f24d4c224cca1c4412"
+    },
+    "bold": {
+     "path": "700Bold/Oswald_700Bold.ttf",
+     "sha256": "21843a0ccca2e97030da1330961646510ed6e9b8bb39620974c1195b9803034a"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "outfit",
+   "npm": "@expo-google-fonts/outfit",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Outfit_400Regular.ttf",
+     "sha256": "f24945365147c9e783e91d8649959b59be6b00c9ee4ecd2f6b33afbb2dd871fe"
+    },
+    "bold": {
+     "path": "700Bold/Outfit_700Bold.ttf",
+     "sha256": "6654b93d21301ec61887d3cedd6c11d9df1b1dfb63f9cf45ac7995f6e2235ab1"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "playfair-display",
+   "npm": "@expo-google-fonts/playfair-display",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/PlayfairDisplay_400Regular.ttf",
+     "sha256": "861f838d481d28cbbd4793e45dc02f01d04c81e06ed98ab2779ca152ace9f27b"
+    },
+    "italic": {
+     "path": "400Regular_Italic/PlayfairDisplay_400Regular_Italic.ttf",
+     "sha256": "40a6afa92220254c2c426ccef129d3615dd19e4c591fbfa997e5f28ebba8302c"
+    },
+    "bold": {
+     "path": "700Bold/PlayfairDisplay_700Bold.ttf",
+     "sha256": "4f3b87b5aa297eed5e5a48dbd9941356ca0313d4725b02c29a298cb042b7b31b"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/PlayfairDisplay_700Bold_Italic.ttf",
+     "sha256": "db5737059ff617317aca97e9e35730f8933a2e187c75bbe2deaf45c4d72f5b1d"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "poppins",
+   "npm": "@expo-google-fonts/poppins",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Poppins_400Regular.ttf",
+     "sha256": "707fdc5c8bab57a90061c6a8ed7b70d5ffb82fc810e994e79f90bace890c255a"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Poppins_400Regular_Italic.ttf",
+     "sha256": "3225cec6a018310497ea9ee116aa43b2a833464fed6156dceb9a3a4424bb8613"
+    },
+    "bold": {
+     "path": "700Bold/Poppins_700Bold.ttf",
+     "sha256": "7219547ee25334cbac0fe4b3acf0bf631e48ebb622c71af038edaaa652c60875"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Poppins_700Bold_Italic.ttf",
+     "sha256": "9d4d9f3c2c289eaec403660ec215bdc45e62b49f978807714bfc31ca7916c8fe"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "pt-sans",
+   "npm": "@expo-google-fonts/pt-sans",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/PTSans_400Regular.ttf",
+     "sha256": "23b91352992c21de231c39dd77441f7c5c3f3e684f4a06e31b65c63d33427560"
+    },
+    "italic": {
+     "path": "400Regular_Italic/PTSans_400Regular_Italic.ttf",
+     "sha256": "72a98ad8f3c30a29c37aeddfa25baad0983ed9f39137a164262453944d8f05bb"
+    },
+    "bold": {
+     "path": "700Bold/PTSans_700Bold.ttf",
+     "sha256": "6233f84e139f226690649b3105c077b0f87ec24a23ca4a18ada298c962a06f4f"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/PTSans_700Bold_Italic.ttf",
+     "sha256": "18c002cfa215bac056c4de4399bc9bae6bd009ae1b240738c45ffa39e3dbeb71"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "pt-serif",
+   "npm": "@expo-google-fonts/pt-serif",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/PTSerif_400Regular.ttf",
+     "sha256": "13d9f82f41fcd7d2813dc0a44a9639dec0c1e9a922ab96c7de8dec467c3dec55"
+    },
+    "italic": {
+     "path": "400Regular_Italic/PTSerif_400Regular_Italic.ttf",
+     "sha256": "b75d426f372d18a53a4f7206b1cb90816432f699ba106ed8d1a79aef79622666"
+    },
+    "bold": {
+     "path": "700Bold/PTSerif_700Bold.ttf",
+     "sha256": "e868267095de0f61d908dfc18de98c5fc7b9185c8505a814f0fbb8eac627ecc5"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/PTSerif_700Bold_Italic.ttf",
+     "sha256": "8c97cd67f86c470eec73f5795affc6303c0fadf682df48f0b0d837a3900cfbce"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "raleway",
+   "npm": "@expo-google-fonts/raleway",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Raleway_400Regular.ttf",
+     "sha256": "bf386500b0655a15f11a20c06a459aec2002fa2d1f44e0bc2549a08bb69a8f76"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Raleway_400Regular_Italic.ttf",
+     "sha256": "4f9680ef2fed5c4302d94f874a6199b350332e4719f3967bfae8035a0bf50f9b"
+    },
+    "bold": {
+     "path": "700Bold/Raleway_700Bold.ttf",
+     "sha256": "dc26a12a68cb78a83d13dcea38848af687b6d0260fa2df7ace13381508516ae1"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Raleway_700Bold_Italic.ttf",
+     "sha256": "d16bfd8ffd7b56314a1b3ec80502ae0ae066031b10a596cac30d77ab4326112c"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "roboto",
+   "npm": "@expo-google-fonts/roboto",
+   "version": "0.4.3",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Roboto_400Regular.ttf",
+     "sha256": "15256405ecb0d880678833a582760efad538ab2932318b52c8105b267d159459"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Roboto_400Regular_Italic.ttf",
+     "sha256": "6a372c348dc20c246b92d60b9bda3c0a9ffedc129790ed3f31faf89daa99d793"
+    },
+    "bold": {
+     "path": "700Bold/Roboto_700Bold.ttf",
+     "sha256": "4aaf8c5b661a386998c2e70cf2b87e2440f5404e0b8fd81164f0413fb3435ec6"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Roboto_700Bold_Italic.ttf",
+     "sha256": "c6a5e7c224d3bf6698e5d3c124f0f0220cad20d5d413920447a96f033a0292ee"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "roboto-mono",
+   "npm": "@expo-google-fonts/roboto-mono",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/RobotoMono_400Regular.ttf",
+     "sha256": "e4bf45837847d4abfa5a502b807a83393aa138727bdb9ea9c93fb17d53208d95"
+    },
+    "italic": {
+     "path": "400Regular_Italic/RobotoMono_400Regular_Italic.ttf",
+     "sha256": "82629b0b8a721ce1a79942f68b39438512b406dad2a4a7476c94b72e7794b2f4"
+    },
+    "bold": {
+     "path": "700Bold/RobotoMono_700Bold.ttf",
+     "sha256": "92649d819cc4c20480b23a47aaa111769924eb31c66b6ecdcf6f573662558c83"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/RobotoMono_700Bold_Italic.ttf",
+     "sha256": "5bc2918abfd7399aff52e0a7ee22c97d544601f7ae8ff3b49ad176497acff1ed"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "roboto-slab",
+   "npm": "@expo-google-fonts/roboto-slab",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/RobotoSlab_400Regular.ttf",
+     "sha256": "1617414d9f759050b2339b58ca53d1a2d005561d8896ab0a6fb77a50f41954a7"
+    },
+    "bold": {
+     "path": "700Bold/RobotoSlab_700Bold.ttf",
+     "sha256": "c689cb02115dae51f9a2836a58533425941dbe632ec868cac0ba48269a0cc496"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "source-code-pro",
+   "npm": "@expo-google-fonts/source-code-pro",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/SourceCodePro_400Regular.ttf",
+     "sha256": "1bd0bb61d974f62f9cc208a162fd3a7a13f95ba0b56b88b870730bf3ae1ba358"
+    },
+    "italic": {
+     "path": "400Regular_Italic/SourceCodePro_400Regular_Italic.ttf",
+     "sha256": "460c7a588f80a654778b847f142a3c3fe34feb85c974a9c1570d73d535c6b54d"
+    },
+    "bold": {
+     "path": "700Bold/SourceCodePro_700Bold.ttf",
+     "sha256": "402e3a7661938b6606272ff8e126d761b25f2df5881833c59fa620adf1a82350"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/SourceCodePro_700Bold_Italic.ttf",
+     "sha256": "8b27649a05949f24360d7c840041e854c8d5ad050d77cedae4675998efe5b458"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "source-sans-3",
+   "npm": "@expo-google-fonts/source-sans-3",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/SourceSans3_400Regular.ttf",
+     "sha256": "7ca2b9c4677ce81daf8a7feafb1680f5d228065698b500c5a24e22831e2ae849"
+    },
+    "italic": {
+     "path": "400Regular_Italic/SourceSans3_400Regular_Italic.ttf",
+     "sha256": "f17facaa9ed293bb38526db3638e240510b7393c37ffa70e5c48f39575de44ab"
+    },
+    "bold": {
+     "path": "700Bold/SourceSans3_700Bold.ttf",
+     "sha256": "87b3daebd990ba83ee0d7b2a9076c3edd09aacd5cbb6029797c569a4f740c16f"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/SourceSans3_700Bold_Italic.ttf",
+     "sha256": "b66029c11e09452eaa321abe93883970bc0f3eacc347a1c9d5828db9d379cbb0"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "source-serif-4",
+   "npm": "@expo-google-fonts/source-serif-4",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/SourceSerif4_400Regular.ttf",
+     "sha256": "c8f9ad25c4ccb22953933af7cd50eb0cdaa7d09982f6c999a3727cb27592a6d0"
+    },
+    "italic": {
+     "path": "400Regular_Italic/SourceSerif4_400Regular_Italic.ttf",
+     "sha256": "5e00adb9a4cea134611ff94191400b049a8f76a6665bfe1038e98e1c48cb10cf"
+    },
+    "bold": {
+     "path": "700Bold/SourceSerif4_700Bold.ttf",
+     "sha256": "d135bf6f4d3846b070c63d81aa243172401fc5eb9bffafa7441a2475302dfe34"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/SourceSerif4_700Bold_Italic.ttf",
+     "sha256": "c1eeb2e2aa61568d99429d2b509d19f78735adaf69c400a964cb8b8b56eb5731"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "space-grotesk",
+   "npm": "@expo-google-fonts/space-grotesk",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/SpaceGrotesk_400Regular.ttf",
+     "sha256": "637578d47b0e70e02b3eb5056847dd9add17bd683234d28f5d11a6cf66ff2725"
+    },
+    "bold": {
+     "path": "700Bold/SpaceGrotesk_700Bold.ttf",
+     "sha256": "8fb63865c6afd083723dc1775548306b7751f20397bebcb79646032c598c81b9"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "stix-two-text",
+   "npm": "@expo-google-fonts/stix-two-text",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/STIXTwoText_400Regular.ttf",
+     "sha256": "d2a222614cf280f2db1d4ebd7d6f0dad5772541f8945a96ee4bf899c845b695b"
+    },
+    "italic": {
+     "path": "400Regular_Italic/STIXTwoText_400Regular_Italic.ttf",
+     "sha256": "8695733706c0768637c6051141abad7cdb854184c7c36fb5050cdd0f4b148e7c"
+    },
+    "bold": {
+     "path": "700Bold/STIXTwoText_700Bold.ttf",
+     "sha256": "35e4a0ec786d071271e64a3755fe86e5847fc8709ae3b0898f6708c1eba34641"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/STIXTwoText_700Bold_Italic.ttf",
+     "sha256": "4e91e54ad6f9dcb84dbcc3a82b17db4be845197441213aa4fc6ee34f10778a9b"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "tinos",
+   "npm": "@expo-google-fonts/tinos",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Tinos_400Regular.ttf",
+     "sha256": "924ef269e73da94c1803ff68877f5d998dd16605c5ffad82ee181034f8a1fffe"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Tinos_400Regular_Italic.ttf",
+     "sha256": "4a52de5bcf70e37bd71949f8a85302b75795a1943aedffbbee4f2db7744e1c81"
+    },
+    "bold": {
+     "path": "700Bold/Tinos_700Bold.ttf",
+     "sha256": "576a19b5dc026cafe6ae8fde4c849588dae6475cf5d912cebdf2827388c43ad9"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Tinos_700Bold_Italic.ttf",
+     "sha256": "10c90ef7896d758923c06a1485d7824cdb457466da0bf7d42f81c5228931281b"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "ubuntu",
+   "npm": "@expo-google-fonts/ubuntu",
+   "version": "0.4.1",
+   "faces": {
+    "regular": {
+     "path": "400Regular/Ubuntu_400Regular.ttf",
+     "sha256": "540f19be11a368130641d00ec1c354b535c0803560f598d7d062486c9278387a"
+    },
+    "italic": {
+     "path": "400Regular_Italic/Ubuntu_400Regular_Italic.ttf",
+     "sha256": "fac23c3966f8714a75646cca73d643da6bd86e9cd8d00f020d3c2349685af08b"
+    },
+    "bold": {
+     "path": "700Bold/Ubuntu_700Bold.ttf",
+     "sha256": "6dbcce3fdd846f3aebc7e1890b5ccca234806cbd84763785f7ced043a99e8268"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/Ubuntu_700Bold_Italic.ttf",
+     "sha256": "ba949bb981880e6b78002f9d026474e87138b3015266867383399c319d9a8ab6"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  },
+  {
+   "slug": "work-sans",
+   "npm": "@expo-google-fonts/work-sans",
+   "version": "0.4.2",
+   "faces": {
+    "regular": {
+     "path": "400Regular/WorkSans_400Regular.ttf",
+     "sha256": "e67985a843df0d3cdee51a3d0f329eb1774a344ad9ff0c9ab923751f1577e2a4"
+    },
+    "italic": {
+     "path": "400Regular_Italic/WorkSans_400Regular_Italic.ttf",
+     "sha256": "6b7f7002e0b0c8b261fe878658ef5551e3e59d9f6b609b04efb90dde1e2c1ada"
+    },
+    "bold": {
+     "path": "700Bold/WorkSans_700Bold.ttf",
+     "sha256": "240d125fc9f8561363dc1ea3f513501253bd70942f41468f48f0b0cafb0c82e2"
+    },
+    "bolditalic": {
+     "path": "700Bold_Italic/WorkSans_700Bold_Italic.ttf",
+     "sha256": "a5b2cad813df0aaa7d16621f2e93b5117c25e9bc788bc9a3ad218e9d6348ce34"
+    }
+   },
+   "license_file": "LICENSE_FONT"
+  }
+ ],
+ "tex": [
+  {
+   "slug": "tex-gyre-termes",
+   "stand_in_for": "Times",
+   "files": {
+    "regular": "tex-gyre/texgyretermes-regular.otf",
+    "bold": "tex-gyre/texgyretermes-bold.otf",
+    "italic": "tex-gyre/texgyretermes-italic.otf",
+    "bolditalic": "tex-gyre/texgyretermes-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-heros",
+   "stand_in_for": "Helvetica",
+   "files": {
+    "regular": "tex-gyre/texgyreheros-regular.otf",
+    "bold": "tex-gyre/texgyreheros-bold.otf",
+    "italic": "tex-gyre/texgyreheros-italic.otf",
+    "bolditalic": "tex-gyre/texgyreheros-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-pagella",
+   "stand_in_for": "Palatino",
+   "files": {
+    "regular": "tex-gyre/texgyrepagella-regular.otf",
+    "bold": "tex-gyre/texgyrepagella-bold.otf",
+    "italic": "tex-gyre/texgyrepagella-italic.otf",
+    "bolditalic": "tex-gyre/texgyrepagella-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-bonum",
+   "stand_in_for": "Bookman",
+   "files": {
+    "regular": "tex-gyre/texgyrebonum-regular.otf",
+    "bold": "tex-gyre/texgyrebonum-bold.otf",
+    "italic": "tex-gyre/texgyrebonum-italic.otf",
+    "bolditalic": "tex-gyre/texgyrebonum-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-schola",
+   "stand_in_for": "Century Schoolbook",
+   "files": {
+    "regular": "tex-gyre/texgyreschola-regular.otf",
+    "bold": "tex-gyre/texgyreschola-bold.otf",
+    "italic": "tex-gyre/texgyreschola-italic.otf",
+    "bolditalic": "tex-gyre/texgyreschola-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-cursor",
+   "stand_in_for": "Courier",
+   "files": {
+    "regular": "tex-gyre/texgyrecursor-regular.otf",
+    "bold": "tex-gyre/texgyrecursor-bold.otf",
+    "italic": "tex-gyre/texgyrecursor-italic.otf",
+    "bolditalic": "tex-gyre/texgyrecursor-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "tex-gyre-adventor",
+   "stand_in_for": "Avant Garde",
+   "files": {
+    "regular": "tex-gyre/texgyreadventor-regular.otf",
+    "bold": "tex-gyre/texgyreadventor-bold.otf",
+    "italic": "tex-gyre/texgyreadventor-italic.otf",
+    "bolditalic": "tex-gyre/texgyreadventor-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-texgyre"
+  },
+  {
+   "slug": "latin-modern-roman",
+   "stand_in_for": "Computer Modern",
+   "files": {
+    "regular": "lm/lmroman10-regular.otf",
+    "bold": "lm/lmroman10-bold.otf",
+    "italic": "lm/lmroman10-italic.otf",
+    "bolditalic": "lm/lmroman10-bolditalic.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-lmodern"
+  },
+  {
+   "slug": "latin-modern-sans",
+   "stand_in_for": "Computer Modern Sans",
+   "files": {
+    "regular": "lm/lmsans10-regular.otf",
+    "bold": "lm/lmsans10-bold.otf",
+    "italic": "lm/lmsans10-oblique.otf",
+    "bolditalic": "lm/lmsans10-boldoblique.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-lmodern"
+  },
+  {
+   "slug": "latin-modern-mono",
+   "stand_in_for": "Computer Modern Typewriter",
+   "files": {
+    "regular": "lm/lmmono10-regular.otf",
+    "italic": "lm/lmmono10-italic.otf",
+    "bold": "lm/lmmonolt10-bold.otf",
+    "bolditalic": "lm/lmmonolt10-boldoblique.otf"
+   },
+   "license": "GUST Font License (LaTeX Project Public License 1.3c); free to use, embed and redistribute",
+   "debian": "fonts-lmodern"
+  }
+ ]
+}

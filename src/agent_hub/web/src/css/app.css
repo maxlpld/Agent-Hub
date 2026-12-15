@@ -397,7 +397,7 @@ pre.code code { display: block; padding: 10px 12px; background: none; white-spac
 .wizard-steps span.on { background: var(--accent); }
 
 /* ---- narrow: SPM Studio's docked panel and phones */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   #app { grid-template-columns: 1fr; }
   .sidebar { position: fixed; inset: 0 auto 0 0; width: min(86vw, 320px); z-index: 40; transform: translateX(-102%);
     transition: transform .2s; box-shadow: var(--shadow); }
@@ -420,6 +420,17 @@ pre.code code { display: block; padding: 10px 12px; background: none; white-spac
   .ev { font-size: 10px; padding: 0 3px; }
   .hide-phone { display: none !important; }
   input, select, textarea { font-size: 16px; }            /* no zoom on iPhone */
+}
+/* 0.23.2: a tablet held upright (iPad portrait): the app menu opens as a drawer, so pages get the whole width */
+@media (min-width: 761px) and (max-width: 1024px) and (pointer: coarse) and (orientation: portrait) {
+  #app { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(60vw, 320px); z-index: 40; transform: translateX(-102%);
+    transition: transform .2s; box-shadow: var(--shadow); }
+  #app.drawer .sidebar { transform: none; display: flex; }
+  #app.drawer::after { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 39; }
+  #app.no-sidebar .sidebar { display: flex; }
+  .only-phone { display: inline-flex; }
+  input, select, textarea { font-size: 16px; }            /* no zoom on iPad */
 }
 @media print { .sidebar, .composer-wrap, .topbar .btn { display: none; } body { overflow: visible; } }
 
@@ -530,7 +541,7 @@ pre.code code { display: block; padding: 10px 12px; background: none; white-spac
 .skill-row .grow { min-width: 200px; }
 .skill-row .one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
 .collapsible > summary .chev { display: inline-flex; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .settings-nav .settings-search-row { flex: 0 0 180px; padding: 2px 6px 2px 0; }
 }
 
@@ -607,7 +618,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .comment-box .comments { margin: 0 0 6px; padding-left: 1.1em; color: var(--muted); }
 .edition .sources li { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
 .edition footer { margin-top: 18px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .paper { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .paper-list { border-right: 0; border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; padding: 6px; gap: 4px; }
   .paper-list .nav-item { width: auto; white-space: nowrap; }
@@ -622,7 +633,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .notes-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 16px 16px; }
 .notes-editor { flex: 1; min-height: 0; width: 100%; resize: none; font: inherit; line-height: 1.55; padding: 12px 14px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--input, var(--bg)); color: inherit; }
-@media (max-width: 760px) { .notes-page { padding: 8px; } }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) { .notes-page { padding: 8px; } }
 
 /* ---- Mona (0.10): wordmark, module icons, the thinking cat, usage meters, themes */
 .brand .mona-wordmark { display: inline-flex; height: 24px; color: var(--text); }
@@ -708,7 +719,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .note-title { font-size: 24px; font-weight: 700; border: 0; background: transparent; padding: 14px 0 6px; outline: none; width: 100%; }
 .note-body, .note-rendered { flex: 1; min-height: 0; width: 100%; border: 0; outline: none; resize: none; background: transparent; font: inherit; line-height: 1.6; padding: 4px 0; overflow: auto; }
 .note-foot { padding-top: 6px; border-top: 1px solid var(--border); }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .notes-shell { grid-template-columns: 1fr; }
   .notes-shell.editing .notes-side { display: none; }
   .notes-shell:not(.editing) .notes-main { display: none; }
@@ -735,7 +746,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .task .check .icon { width: 20px; height: 20px; }
 :root[data-tone="dark"] .todo-empty .mona-mascot, :root[data-tone="dark"] .notes-blank .mona-mascot { filter: invert(1); }
 .schedule .item { border-radius: 10px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .todo-main { padding: 8px 12px 90px; }
   .todo-quick { position: sticky; top: 0; z-index: 2; background: var(--window); padding: 6px 0; }
   .task { padding: 12px 6px; }
@@ -749,7 +760,7 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 
 .note-toolbar select { width: auto; max-width: 220px; flex: none; }
 .notes-filters select { max-width: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .todo { grid-template-rows: auto 1fr; }
   .todo-lists { align-items: center; }
   .todo-lists .nav-item { flex: none; height: auto; padding: 6px 10px; border-radius: 999px; }
@@ -844,11 +855,18 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .split-btn > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .split-btn > .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 4px; padding-right: 4px;
   border-left: 1px solid rgba(255, 255, 255, .35); }
-.code-main { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--side-w, 250px) 4px minmax(0, 1fr) 4px var(--chat-w, 380px);
-  border-top: 1px solid var(--border); }
-.code-main.no-side { grid-template-columns: 0 0 minmax(0, 1fr) 4px var(--chat-w, 380px); }
-.code-main.no-chat { grid-template-columns: var(--side-w, 250px) 4px minmax(0, 1fr) 0 0; }
-.code-main.no-side.no-chat { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
+/* 0.23.2: every panel has its own column, so hiding one never moves the others into its place (the editor fell into
+   the hidden file list's empty column and vanished) */
+.code-main { flex: 1; min-height: 0; display: grid; border-top: 1px solid var(--border); grid-template-rows: minmax(0, 1fr);
+  --c-side: min(var(--side-w, 250px), 24%); --c-rside: 4px; --c-rchat: 4px; --c-chat: min(var(--chat-w, 380px), 36%);
+  grid-template-columns: var(--c-side) var(--c-rside) minmax(0, 1fr) var(--c-rchat) var(--c-chat); }
+.code-main.no-side { --c-side: 0; --c-rside: 0; }
+.code-main.no-chat { --c-rchat: 0; --c-chat: 0; }
+.code-main > .code-side { grid-column: 1; grid-row: 1; }
+.code-main > .r-side { grid-column: 2; grid-row: 1; }
+.code-main > .code-center { grid-column: 3; grid-row: 1; }
+.code-main > .r-chat { grid-column: 4; grid-row: 1; }
+.code-main > .code-chat { grid-column: 5; grid-row: 1; }
 .code-main.no-side .code-side, .code-main.no-side .r-side, .code-main.no-chat .code-chat, .code-main.no-chat .r-chat { display: none; }
 .code-main > .code-welcome, .code-main > .empty { grid-column: 1 / -1; }
 .resizer { background: transparent; z-index: 2; }
@@ -1018,8 +1036,9 @@ a.pill { text-decoration: none; } a.pill:hover { color: var(--text); }
 .console-input .prompt { color: var(--accent); white-space: nowrap; }
 .term-input { flex: 1; border: 0; outline: 0; background: transparent; font-family: var(--mono); padding: 3px 0; }
 
-@media (max-width: 900px) {
-  .code-main, .code-main.no-chat, .code-main.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
+  .code-main, .code-main[class] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .code-main > * { grid-column: 1 / -1 !important; grid-row: 1 !important; }
   .code-main .resizer.col { display: none; }
   .code-main .code-side { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: min(80vw, 300px); box-shadow: var(--shadow); }
   .code-main .code-chat { position: absolute; z-index: 5; top: 0; bottom: 0; right: 0; width: min(92vw, 420px); box-shadow: var(--shadow); }
@@ -1136,7 +1155,7 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .ask-quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px 0; }
 .ask-compose { display: flex; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); align-items: flex-end; }
 .ask-in { flex: 1; border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; background: var(--surface); font: inherit; resize: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .notes-editor-pane:has(> .ask-panel) { display: flex; }
   .ask-panel { position: fixed; inset: auto 0 0 0; height: 62vh; z-index: 55; border-left: 0; border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
   .pdf-find { width: 110px; }
@@ -1149,7 +1168,7 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .pdf-reader .pdf-bar .pdf-page-in { width: 56px; flex: none; min-width: 0; padding: 3px 4px; }
 .pdf-reader .pdf-bar .pdf-find { width: 170px; flex: none; min-width: 0; padding: 4px 10px; }
 .pdf-reader .pdf-bar > span { flex: none; white-space: nowrap; }
-@media (max-width: 760px) { .pdf-reader .pdf-bar .pdf-find { width: 100px; } .pdf-reader .pdf-bar { gap: 4px; } .pdf-zoom-tools .btn:last-child { display: none; } }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) { .pdf-reader .pdf-bar .pdf-find { width: 100px; } .pdf-reader .pdf-bar { gap: 4px; } .pdf-zoom-tools .btn:last-child { display: none; } }
 
 /* 0.16: Purrview — the recap, key equations and figures */
 .paper-recap p { margin: .55em 0; line-height: 1.6; }
@@ -1187,15 +1206,17 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .doc-page .sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .doc-actions { flex-wrap: wrap !important; justify-content: flex-end; }
 .doc-actions .sep, .doc-ribbon .sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
-.doc-main { flex: 1; min-height: 0; display: grid; position: relative;
-  grid-template-columns: var(--side-w, 230px) minmax(0, 1fr) var(--pdf-w, 560px) var(--chat-w, 360px); }
-.doc-main.no-side { grid-template-columns: 0 minmax(0, 1fr) var(--pdf-w, 560px) var(--chat-w, 360px); }
-.doc-main.no-pdf { grid-template-columns: var(--side-w, 230px) minmax(0, 1fr) 0 var(--chat-w, 360px); }
-.doc-main.no-chat { grid-template-columns: var(--side-w, 230px) minmax(0, 1fr) var(--pdf-w, 560px) 0; }
-.doc-main.no-side.no-pdf { grid-template-columns: 0 minmax(0, 1fr) 0 var(--chat-w, 360px); }
-.doc-main.no-side.no-chat { grid-template-columns: 0 minmax(0, 1fr) var(--pdf-w, 560px) 0; }
-.doc-main.no-pdf.no-chat { grid-template-columns: var(--side-w, 230px) minmax(0, 1fr) 0 0; }
-.doc-main.no-side.no-pdf.no-chat { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
+.doc-main { flex: 1; min-height: 0; display: grid; position: relative; grid-template-rows: minmax(0, 1fr);
+  /* side panels never take more than their share of a smaller window: the page in the middle keeps room */
+  --c-side: min(var(--side-w, 230px), 20%); --c-pdf: min(var(--pdf-w, 560px), 46%); --c-chat: min(var(--chat-w, 360px), 32%);
+  grid-template-columns: var(--c-side) minmax(0, 1fr) var(--c-pdf) var(--c-chat); }
+.doc-main.no-side { --c-side: 0px; }
+.doc-main.no-pdf { --c-pdf: 0px; }
+.doc-main.no-chat { --c-chat: 0px; }
+.doc-main > .doc-side, .doc-main > .slide-thumbs { grid-column: 1; grid-row: 1; }
+.doc-main > .code-center, .doc-main > .slide-center { grid-column: 2; grid-row: 1; }
+.doc-main > .doc-pdf, .doc-main > .slide-props { grid-column: 3; grid-row: 1; }
+.doc-main > .doc-chat { grid-column: 4; grid-row: 1; }
 .doc-main.no-side .doc-side, .doc-main.no-pdf .doc-pdf, .doc-main.no-chat .doc-chat { display: none; }
 .doc-main > .code-welcome, .doc-main > .empty { grid-column: 1 / -1; }
 .doc-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: auto; background: var(--sidebar); border-right: 1px solid var(--border); }
@@ -1247,14 +1268,9 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .mono { font-family: var(--mono); font-size: 12.5px; }
 
 /* the presentation editor */
-.slides-main { grid-template-columns: 240px minmax(0, 1fr) 300px var(--chat-w, 360px); }
-.slides-main.no-thumbs { grid-template-columns: 0 minmax(0, 1fr) 300px var(--chat-w, 360px); }
-.slides-main.no-props { grid-template-columns: 240px minmax(0, 1fr) 0 var(--chat-w, 360px); }
-.slides-main.no-chat { grid-template-columns: 240px minmax(0, 1fr) 300px 0; }
-.slides-main.no-thumbs.no-props { grid-template-columns: 0 minmax(0, 1fr) 0 var(--chat-w, 360px); }
-.slides-main.no-thumbs.no-chat { grid-template-columns: 0 minmax(0, 1fr) 300px 0; }
-.slides-main.no-props.no-chat { grid-template-columns: 240px minmax(0, 1fr) 0 0; }
-.slides-main.no-thumbs.no-props.no-chat { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
+.slides-main { --c-side: min(240px, 18%); --c-pdf: min(300px, 26%); }
+.slides-main.no-thumbs { --c-side: 0px; }
+.slides-main.no-props { --c-pdf: 0px; }
 .slides-main.no-thumbs .slide-thumbs, .slides-main.no-props .slide-props { display: none; }
 .slide-thumbs { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: var(--sidebar); border-right: 1px solid var(--border); min-height: 0; }
 .thumb { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; padding: 4px; border-radius: 8px; border: 2px solid transparent; }
@@ -1321,9 +1337,10 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 @keyframes slide-push-out { from { transform: none; } to { transform: translateX(-100%); } }
 .print-deck { display: none; }
 @media print { .print-slide { position: relative; overflow: hidden; break-after: page; page-break-after: always; } .print-slide .slide-page { position: relative; } }
-@media (max-width: 900px) {
-  .doc-main, .doc-main.no-side, .doc-main.no-pdf, .doc-main.no-chat, .slides-main, .slides-main.no-thumbs, .slides-main.no-props, .slides-main.no-chat {
-    grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
+  /* phones and narrow windows: the page itself takes the width, the panels open over it */
+  .doc-main, .doc-main[class] { grid-template-columns: minmax(0, 1fr); }
+  .doc-main > * { grid-column: 1 / -1 !important; grid-row: 1 !important; }
   .doc-main > .doc-side, .doc-main > .slide-thumbs { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: min(80vw, 300px); box-shadow: var(--shadow); }
   .doc-main > .doc-pdf, .doc-main > .slide-props, .doc-main > .doc-chat { position: absolute; z-index: 5; top: 0; bottom: 0; right: 0; width: min(94vw, 460px); box-shadow: var(--shadow); }
   .doc-actions .btn > span:not(.icon) { display: none; }
@@ -1406,7 +1423,7 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .surface-preview img { width: 100%; height: 100%; object-fit: contain; }
 .chip.warn { border-color: var(--warn, #B7791F); color: var(--warn, #B7791F); }
 .fonts-dialog .font-row strong { font-size: 15px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .surface-pane { grid-template-columns: minmax(0, 1fr); }
   .surface-detail { position: static; order: -1; }
   .surface-preview { max-width: 180px; margin: 0 auto; }
@@ -1615,7 +1632,7 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .ab-setup h3 { font-size: 13px; margin: 12px 0 4px; }
 .print-abstract { display: none; }
 .ab-sheet-thumb { overflow: hidden; box-shadow: none; margin: 0; }
-@media (max-width: 900px) {
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   .ab-body, .ab-body.no-chat { grid-template-columns: minmax(0, 1fr); }
   .ab-chat { position: absolute; z-index: 5; top: 0; bottom: 0; right: 0; width: min(94vw, 460px); box-shadow: var(--shadow); }
   .ab-scroll { padding: 10px 6px 36px; }
@@ -1664,3 +1681,33 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .capture-wait .update-track { margin: 6px 0 10px; }
 /* 0.23.1: in the editors (Presentations, Posters, Abstract) pop-ups and notices come up at the bottom, not over the ribbon */
 body:has(.doc-ribbon) #toasts { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
+
+/* 0.23.2: page headers never draw buttons over each other. The buttons keep their size; when the header is too narrow
+   for every name, the secondary buttons show their icon only (the name stays as a tooltip and for screen readers),
+   and what still does not fit scrolls sideways instead of overlapping */
+.topbar { container-type: inline-size; container-name: topbar; }
+.code-actions, .doc-actions { min-width: 0; }
+.code-actions > *, .doc-actions > * { flex-shrink: 0; }
+.code-actions { overflow-x: auto; scrollbar-width: none; }
+.code-actions::-webkit-scrollbar { display: none; }
+/* the page measures the header (ui.js fitBars): .compact only when the buttons with their names do not fit */
+.code-actions.compact .btn:not(.primary):has(> .icon) > span:not(.icon), .doc-actions.compact .btn:not(.primary):has(> .icon) > span:not(.icon) { display: none; }
+.code-actions.compact .btn:not(.primary):has(> .icon), .doc-actions.compact .btn:not(.primary):has(> .icon) { padding-left: 9px; padding-right: 9px; }
+.doc-actions.fitting { flex-wrap: nowrap !important; }
+@container topbar (max-width: 640px) {
+  .code-actions .split-btn .btn.primary > span:not(.icon) { display: none; }
+}
+/* 0.23.2: on a narrow header the document's name stays readable (its details on one line, cut with …), the buttons
+   keep their size and scroll sideways, and the main action keeps its icon only */
+@container topbar (max-width: 760px) {
+  .topbar .titles, .doc-page > .topbar .titles, .code-page > .topbar .titles { flex: 0 1 auto; min-width: 84px; max-width: 42%; }
+  .topbar .titles .sub { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .topbar .titles .sub > * { display: inline; }
+  .topbar .titles .sub > * + * { margin-left: 6px; }
+  .code-actions > .split-btn, .doc-actions > .split-btn { order: -1; }       /* the main action first, always in reach */
+  .code-actions, .doc-actions { flex: 1 1 0; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none;
+    justify-content: flex-start; }
+  .doc-actions::-webkit-scrollbar { display: none; }
+  .doc-actions .btn:not(.primary) > span:not(.icon), .code-actions .btn > span:not(.icon) { display: none; }
+  .doc-actions .btn.primary > span:not(.icon) { display: none; }
+}

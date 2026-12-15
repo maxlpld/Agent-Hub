@@ -16,7 +16,7 @@ import { library } from './assets.js';
 
 const B = '/api/v1/docs/poster';
 const qs = (o) => '?' + new URLSearchParams(o).toString();
-const phone = () => window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+const phone = () => window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches;
 const ZOOM = 'mona-abstract-zoom';
 const CHAT = 'mona-abstract-chat';
 function store(key, value) { try { localStorage.setItem(key, String(value)); } catch {} }

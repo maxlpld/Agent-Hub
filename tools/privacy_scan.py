@@ -135,6 +135,10 @@ def scan_text(name: str, text: str) -> list[str]:
                 continue
             if label == 'e-mail address' and re.search(r'@\d', value):        # version pins like pkg@1.2.3
                 continue
+            # 0.23.2: the licence of a font that comes with Mona names its foundry's public contact; the text is kept
+            # as published (only e-mail addresses are let through there: names and everything else are still checked)
+            if label == 'e-mail address' and re.search(r'resources/fonts/[a-z0-9-]+/LICENSE\.txt$', name):
+                continue
             findings.append(f'{name}: {label}: {value[:60]}')
     findings += [f'{name}: IP address: {ip}' for ip in ip_problem(text)]
     return findings
