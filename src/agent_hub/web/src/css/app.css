@@ -1648,3 +1648,17 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .update-fill.indeterminate { width: 35%; animation: install-slide 1.4s ease-in-out infinite; }
 @keyframes install-slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .update-fill.indeterminate { animation: none; width: 100%; opacity: .5; } }
+/* 0.23: pictures in notes, photos of paper */
+.note-figure { margin: 10px 0; }
+.note-figure img { display: block; max-width: 100%; max-height: 70vh; border-radius: 8px; background: #fff; }
+.note-figure figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.capture-drawings { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.capture-drawing { margin: 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+.capture-drawing img { display: block; width: 100%; max-height: 160px; object-fit: contain; }
+.capture-drawing.big img { max-height: 55vh; }
+.capture-drawing figcaption { font-size: 12px; color: var(--muted); }
+.scan-tasks { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+.scan-task { display: flex; gap: 8px; align-items: flex-start; }
+.scan-task input[type=text] { width: 100%; box-sizing: border-box; }
+.scan-task ul { margin: 2px 0 0 18px; padding: 0; }
+.capture-wait .update-track { margin: 6px 0 10px; }

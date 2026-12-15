@@ -27,6 +27,12 @@ class NotesFileRoutes:
         r('POST', b + '/{id}/prompt', self.notes_prompt)
         r('GET', b + '/prompt/{job}', self.notes_prompt_result)
         r('DELETE', b + '/prompt/{job}', self.notes_prompt_cancel)
+        # 0.23: pictures in a note's text, and photos of paper read by a model (never kept)
+        r('POST', b + '/{id}/images', self.notes_image_add)
+        r('GET', b + '/{id}/images/{name}', self.notes_image)
+        r('POST', '/api/v1/capture', self.capture_start)
+        r('GET', '/api/v1/capture/{job}', lambda q: self._captures().get(q.params['job']))
+        r('DELETE', '/api/v1/capture/{job}', lambda q: self._captures().cancel(q.params['job']))
         # 0.16: signatures (drawn or imported once, used on every device)
         r('GET', '/api/v1/signatures', lambda q: {'signatures': self._notes().signatures.list()})
         r('POST', '/api/v1/signatures', self.signature_add)
@@ -37,6 +43,34 @@ class NotesFileRoutes:
     # ---- helpers
     def _notes(self):
         return self.engine.organizer.notes
+
+    def _captures(self):
+        if getattr(self.engine, 'captures', None) is None:
+            from ..capture import Captures
+            self.engine.captures = Captures(self.engine.root, lambda: self.engine.backends)
+        return self.engine.captures
+
+    # ---- 0.23: pictures and photos of paper
+    def notes_image_add(self, q):
+        raw, _ = self._raw_body(q)
+        out = self._notes().add_image(q.params['id'], urllib.parse.unquote(q.q('name', 'picture.jpg')), raw)
+        return out
+
+    def notes_image(self, q):
+        data, mime = self._notes().image(q.params['id'], urllib.parse.unquote(q.params['name']))
+        return 200, data, mime
+
+    def capture_start(self, q):
+        """A photo of handwritten notes, a handwritten to-do list or a sketch, as the body (``?kind=notes|todo|
+        sketch&backend=&local=1``). The photo is read by the model, then deleted; ``GET /capture/{job}`` gives
+        the result once."""
+        from ..capture import CaptureError
+        raw, _ = self._raw_body(q)
+        try:
+            return self._captures().start(q.q('kind', ''), raw, q.q('backend', 'auto') or 'auto',
+                                          q.q('local', '') in ('1', 'true'))
+        except CaptureError as exc:
+            raise ValueError(str(exc)) from None
 
     def _changed_note(self, note_id: str, **extra):
         self.engine.events.publish('organizer.changed', kind='notes', note=note_id, **extra)

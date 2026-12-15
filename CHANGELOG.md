@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.23.0 — Photos of paper, and pictures in notes
+
+- **A photo of handwritten notes becomes a note.** In Notes, the camera button (beside New, and the picture button
+  of an open note): on a phone the camera opens; a model that reads pictures (Claude, Codex, Pi, an API account
+  with OpenAI, Anthropic or Gemini, or a local vision model; Auto, or the one you choose once) writes the page as
+  Markdown — headings, lists, formulas, words it could not read marked [?] — for you to check, then as a new note or
+  into the open one. Drawings on the page become clean SVG pictures in their place.
+- **A photo of a handwritten to-do list becomes tasks**, with the list named in its heading (or the open list),
+  ticked items done, dates, priorities and subtasks; untick or correct before they are added.
+- **A sketch is redrawn cleanly**: by the model as a tidy vector drawing, or without AI on the computer where Mona
+  runs (the paper, its squares and shadows left out, the strokes smoothed). Kept as SVG, sharp at any size.
+- **The photos are not kept.** The phone sends a smaller copy; the engine keeps it in memory or, for Claude Code,
+  Codex and Pi, in a private temporary folder, and deletes it as soon as the model has read it, with the agent's
+  own record of that session. Results are read once and forgotten; leftovers after a crash go at the next start.
+- **Pictures in notes**: take a photo or add pictures to a Markdown note; they are made upright and at most
+  2400 px, shown in Preview, and deleted a day after they leave the note (all of them with the note).
+
 ## 0.22.0 — Scientific Graphics, a design studio, and the page and its PDF in the same font
 
 - **Scientific Graphics** in Presentations and Posters (ribbon, right-click menu, Ctrl+Shift+G with nothing

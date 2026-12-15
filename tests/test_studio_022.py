@@ -304,6 +304,8 @@ def _open_deck(handle, api, browser, path, errors, **ctx_kw):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(handle.url + '/#/slides')
     page.wait_for_selector('.slide-stage .slide-page')
+    # a notice about a font the runner lacks may sit over the ribbon for a few seconds: out of the clicks' way
+    page.add_style_tag(content='#toasts { pointer-events: none !important; } #toasts * { pointer-events: none !important; }')
     return page
 
 
@@ -398,8 +400,12 @@ def test_palette_favourites_without_hex_codes_or_a_theme_change(hub):
         page.click('.props-body .swatch-btn >> nth=0')                       # Fill › favourites
         assert page.inner_text('.swatch-pop .swatch-title >> nth=0').startswith('Scientific Graphics')
         page.click('.swatch-pop [data-colour="#78499E"]')                    # Iris (sputtering)
-        page.wait_for_timeout(1900)
-        deck = api.get(S + '/deck' + q(path=d['path']))['deck']
+        end = time.time() + 20                                                # saved after a pause (slower runners)
+        while True:
+            deck = api.get(S + '/deck' + q(path=d['path']))['deck']
+            if deck['slides'][0]['items'][-1].get('fill_color') == '#78499E' or time.time() > end:
+                break
+            time.sleep(0.25)
         assert deck['slides'][0]['items'][-1]['fill_color'] == '#78499E'
         assert deck['theme'] == theme_before                                  # no theme was applied
         assert errors == []
@@ -503,7 +509,9 @@ def test_the_raster_export_draws_what_the_editor_shows(hub):
         ink = [i for i, (a, b) in enumerate(zip(editor.getdata(), export.getdata())) if a < 200 or b < 200]
         values = list(diff.getdata())
         over = sum(1 for i in ink if values[i] > 64)
-        assert ink and over / len(ink) < 0.01, f'{over} of {len(ink)} inked pixels differ'
+        if not (ink and over / len(ink) < 0.01):                              # say where, to find the cause
+            box = Image.frombytes('L', diff.size, bytes(255 if v > 64 else 0 for v in values)).getbbox()
+        assert ink and over / len(ink) < 0.01, f'{over} of {len(ink)} inked pixels differ, within {box}'
         # the PDF of the slides: one page per slide, at the slide's size, the same picture
         r = api.call('POST', S + '/pdf', {'path': d['path'], 'pages': [data], 'title': 'Fidelity'})
         from pypdf import PdfReader
