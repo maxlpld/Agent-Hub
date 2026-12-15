@@ -80,6 +80,17 @@ def webengine_available() -> bool:
         return False
 
 
+def installed_version() -> str:
+    """The Mona version installed on disk now (after an update: newer than the version this process runs)."""
+    try:
+        import importlib
+        from importlib import metadata
+        importlib.invalidate_caches()
+        return metadata.version('agent-hub')
+    except Exception:
+        return ''
+
+
 class _UiDispatcher(QObject):
     """Created on the GUI thread; ``run.emit(fn)`` from the engine thread runs ``fn`` on the GUI thread."""
     run = Signal(object)
@@ -301,7 +312,12 @@ class Bridge(QObject):
         """This app's own version and whether it can update itself (the standalone app; a host updates Mona its
         own way)."""
         from . import __version__
-        return json.dumps({'version': __version__, 'can': current_host().name == 'standalone'})
+        # 0.22: "installed" is the version on disk. When it differs from the version this window runs, an update
+        # was installed and the window was not restarted yet (restart_needed): the page finishes the job.
+        installed = installed_version() or __version__
+        return json.dumps({'version': __version__, 'can': current_host().name == 'standalone', 'installed': installed,
+                           'restart_needed': installed != __version__, 'updating': bool(self._updating),
+                           'last': dict(getattr(self, '_update_state', None) or {})})
 
     @Slot(result=bool)
     def updateApp(self) -> bool:
@@ -314,6 +330,7 @@ class Bridge(QObject):
         self._dispatcher = dispatcher
 
         def emit(**kw):
+            self._update_state = dict(kw)                 # a page that was reloaded meanwhile reads it again
             text = json.dumps(kw)
             dispatcher.run.emit(lambda: self.updateProgress.emit(text))
 
@@ -326,7 +343,13 @@ class Bridge(QObject):
                 if release.get('error'):
                     raise RuntimeError(release['error'])
                 if not release.get('newer'):
-                    emit(state='done', percent=100, message='Already up to date', version=release.get('version', ''))
+                    emit(state='done', percent=100, message='Already up to date', version=release.get('version', ''),
+                         restart=False)
+                    return
+                if installed_version() == release.get('version'):
+                    # 0.22: the release is on disk already (an update this window was never restarted after):
+                    # nothing to download, only the restart is missing
+                    emit(state='done', percent=100, message='Installed', version=release['version'], restart=True)
                     return
                 wheel = updates.download(release, data_dir() / 'updates',
                                          progress=lambda pct: emit(state='running', percent=pct,
@@ -341,7 +364,7 @@ class Bridge(QObject):
                 import sys
                 subprocess.run([sys.executable, '-c', 'from agent_hub.app import refresh_desktop_entry as r; r()'],
                                capture_output=True, timeout=60, check=False)
-                emit(state='done', percent=100, message='Installed', version=release['version'])
+                emit(state='done', percent=100, message='Installed', version=release['version'], restart=True)
             except Exception as exc:
                 emit(state='failed', percent=0, message='Not installed', error=str(exc)[:400])
             finally:

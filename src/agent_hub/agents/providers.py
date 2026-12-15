@@ -24,27 +24,47 @@ def request_chat(provider:str, model:str, messages:list[dict], api_key:str='',ba
     return request_chat_full(provider, model, messages, api_key, base, timeout)['text']
 
 
-def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str='',base:str='',timeout:int=90,max_tokens:int=4096) -> dict:
-    """``{'text', 'model', 'usage'}``; usage only as reported by the provider (else empty)."""
+def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str='',base:str='',timeout:int=90,max_tokens:int=4096,
+                      image:tuple|None=None) -> dict:
+    """``{'text', 'model', 'usage'}``; usage only as reported by the provider (else empty). ``image`` (0.23):
+    ``(bytes, mime)`` shown to the model with the last user message (a photo of handwritten notes, a sketch)."""
     if not model.strip():raise ValueError('Select a model ID first')
     url=endpoint(provider,base)
     clipped=[{'role':m['role'],'content':m['content']} for m in messages[-25:] if m.get('role') in ('user','assistant')]
     while clipped and clipped[0]['role']!='user':clipped.pop(0)   # providers expect a user turn first
     if not clipped:raise ValueError('Nothing to send')
+    picture=None
+    if image:
+        import base64
+        picture=(base64.b64encode(image[0]).decode('ascii'),image[1] or 'image/jpeg')
     if provider=='anthropic':
         dest=url+'/messages'
+        if picture:
+            clipped[-1]={'role':'user','content':[{'type':'image','source':{'type':'base64','media_type':picture[1],'data':picture[0]}},
+                                                  {'type':'text','text':clipped[-1]['content']}]}
         payload={'model':model,'max_tokens':max_tokens,'messages':clipped}
         headers={'x-api-key':api_key,'anthropic-version':'2023-06-01'}
     elif provider=='gemini':
-        dest=url+'/models/'+quote(model,safe='')+':generateContent'
-        payload={'contents':[{'role': 'model' if m['role']=='assistant' else 'user','parts':[{'text':m['content']}]} for m in clipped]}
+        # 0.22: a model id copied with its "models/" prefix works too (the address has the prefix once)
+        name=model.strip()
+        if name.startswith('models/'):name=name[len('models/'):]
+        dest=url+'/models/'+quote(name,safe='')+':generateContent'
+        payload={'contents':[{'role': 'model' if m['role']=='assistant' else 'user','parts':[{'text':m['content']}]} for m in clipped],
+                 'generationConfig':{'maxOutputTokens':max_tokens}}
+        if picture:
+            payload['contents'][-1]['parts'].insert(0,{'inline_data':{'mime_type':picture[1],'data':picture[0]}})
         headers={'x-goog-api-key':api_key}
     elif provider=='ollama':
         dest=url+'/api/chat'
+        if picture:
+            clipped[-1]=dict(clipped[-1],images=[picture[0]])
         payload={'model':model,'messages':clipped,'stream':False}
         headers={}
     elif provider in ('openai','openrouter','custom'):
         dest=url+'/chat/completions'
+        if picture:
+            clipped[-1]={'role':'user','content':[{'type':'text','text':clipped[-1]['content']},
+                                                  {'type':'image_url','image_url':{'url':f'data:{picture[1]};base64,{picture[0]}'}}]}
         payload={'model':model,'messages':clipped,'stream':False}
         headers={'Authorization':'Bearer '+api_key}
     else:raise ValueError('Unknown provider')
@@ -70,7 +90,15 @@ def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str=
     if provider=='anthropic':
         output=''.join(p.get('text','') for p in result.get('content',[]) if p.get('type')=='text')
     elif provider=='gemini':
-        output=''.join(p.get('text','') for c in result.get('candidates',[]) for p in c.get('content',{}).get('parts',[]))
+        # the answer only: a "thought" part (a thinking model's notes) is not part of it
+        output=''.join(p.get('text','') for c in result.get('candidates',[])[:1] for p in (c.get('content') or {}).get('parts',[])
+                       if isinstance(p,dict) and not p.get('thought'))
+        if not output:
+            # 0.22: say why there is no text (blocked, or cut off before any text) instead of a bare failure
+            blocked=str((result.get('promptFeedback') or {}).get('blockReason') or '')
+            finish=str((result.get('candidates') or [{}])[0].get('finishReason') or '')
+            if blocked:raise RuntimeError('The provider blocked this request ('+blocked.lower().replace('_',' ')+').')
+            if finish and finish!='STOP':raise RuntimeError('The model stopped before answering ('+finish.lower().replace('_',' ')+').')
     elif provider=='ollama':
         output=result.get('message',{}).get('content','')
     else:

@@ -135,6 +135,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Natural-language quick add | ✓ | ✓ | ✓ | |
 | Tasks with a deadline in the calendar, linked both ways | ✓ | ✓ | ✓ | |
 | Deadlines as notifications (iPhone included) | ✓ | ✓ | ✓ | |
+| 0.23: a photo of a handwritten list becomes tasks (list from its heading, ticks, dates, priorities, subtasks), checked before they are added | ✓ | ✓ | web view | the photo is deleted once read |
 
 ## Notes (0.11, files 0.15)
 
@@ -151,6 +152,9 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | A PDF of a Markdown or text note | ✓ | ✓ | web view | WeasyPrint or Chromium when there, otherwise Mona's own writer |
 | Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex, Pi |
 | Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and Purrview | ✓ | ✓ | web view | print PDF too |
+| 0.23: pictures in a note: take a photo or add pictures; made small and upright, shown in Preview | ✓ | ✓ | web view | `![caption](picture:name)` |
+| 0.23: a photo of handwritten notes becomes Markdown (headings, lists, formulas), as a new note or into the open one; drawings on the page become clean SVG pictures in their place | ✓ | ✓ | web view | the photo is deleted once read |
+| 0.23: a photo of a sketch is redrawn as a clean vector drawing, by the model, or without AI on the computer where Mona runs (paper, squares and shadows left out, strokes smoothed) | ✓ | ✓ | web view | |
 
 ## E-mail
 
@@ -205,6 +209,29 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | One button from abstract to poster: title, authors, affiliations, text, figures with captions and references placed on a poster; "From the abstract" later updates them where the boxes are | ✓ | ✓ | |
 | Posters edited with the presentation editor on one page of a poster size (A0, A1, 36 × 48 in; portrait or landscape); PDF at the size of the paper | ✓ | ✓ | import from .pptx |
 | Mona's pane in the abstract editor: the chat works in the project folder | ✓ | ✓ | |
+
+## Design studio, Scientific Graphics and document fonts (0.22)
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Scientific Graphics in Presentations and Posters: symbols (filled and outline), surface frames by material and face (all 48, the (111) salt terminations included), ready-made blocks and full pages; thumbnails and search; works offline | ✓ | ✓ | `resources/scientific_graphics`, built by `tools/build_scientific_graphics.py` |
+| Surface frames: the pastel lattice and an empty picture box for the scan (fit inside), label and acquisition settings as editable text, one group; Add / Change the scan, Change the surface; Insert frame or Use as page background (this page or every page) | ✓ | ✓ | schematic lattices |
+| Colour favourites: the Scientific Graphics palette preloaded, plus your own colours, next to every colour of the slide, poster and abstract editors; the palette as a theme only when asked | ✓ | ✓ | interface themes unchanged |
+| Templates: "Scientific Graphics" presentation template and two A0 poster templates; SVG files and pages kept as templates | ✓ | ✓ | |
+| Assets: your own pictures and drawings, groups, Create asset (the studio), Edit (a copy by default; "Keep original" off replaces it), import and export as a bundle | ✓ | ✓ | `<documents>/Templates/Assets` |
+| Editing: groups, layers (name, hide, lock, order), one step forward or back, align and space evenly, polygons, stars, free paths with editable points, crop, flip, ellipse mask, picture adjustments, recolouring an SVG, background fit | ✓ | ✓ | the .pptx keeps groups and outlines |
+| One source of fonts: the editors use the font files of the computer where Mona runs, the exports the same files; a missing font is named with "Add a font…" | ✓ | ✓ | Settings: File › Document fonts |
+| Export as SVG (vector), print to PDF at the poster's paper size, PDF and PNG drawn from the page itself | n/a | ✓ | |
+
+## Notes to prompt, AI accounts, LaTeX, updates (0.22)
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Dictate into a note: the microphone of the message box, Ctrl+Space, hold F11 | ✓ | ✓ | words go to the caret |
+| Notes → prompt: the model you choose writes a structured prompt; read and change it, then send it to a new or existing chat or project with the model you choose there | ✓ | ✓ | |
+| AI accounts: Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, xAI, Groq, Together, Fireworks, Cerebras, Perplexity, local servers; Find models; several models per account | ✓ | ✓ | |
+| LaTeX out of the box: the installers and the first start install Mona's own LaTeX engine where there is none; Settings › Code › LaTeX has one button with progress | ✓ | ✓ | `agent-hub latex status | install` |
+| One Update button updates the server and the app window together; a window updated but not restarted is finished | ✓ | ✓ | |
 
 ## Interface and host
 

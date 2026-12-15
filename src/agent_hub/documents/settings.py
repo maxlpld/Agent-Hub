@@ -45,6 +45,8 @@ DEFAULTS = {
     'poster_size': 'A0 portrait',
     'formula_preamble': '\\usepackage{amsmath,amssymb,bm}\n\\usepackage{siunitx}',
     'formula_autorender': True,
+    'latex_auto_install': True,     # 0.22: no LaTeX where Mona runs → its own engine is installed by itself, once
+    'latex_auto_tried': False,
     'overleaf_server': 'https://www.overleaf.com',
     'overleaf_git_url': '',         # '' → derived from the server (git.overleaf.com for overleaf.com)
     'overleaf_projects': [],        # [{"name": ..., "id": ..., "url": ...}]

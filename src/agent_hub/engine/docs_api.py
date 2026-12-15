@@ -21,6 +21,7 @@ class DocsRoutes:
         r('POST', b + '/import/{kind}', lambda q: d().import_project(q.params['kind'], self._dq(q, 'name'), _raw(q)))
         # ---- LaTeX
         r('GET', b + '/latex', lambda q: d().latex_overview())
+        r('GET', b + '/latex/status', lambda q: d().latex_status())             # 0.22
         r('POST', b + '/latex', lambda q: d().latex_create(str(q.get('name', '')), str(q.get('template', ''))))
         r('POST', b + '/latex/import', lambda q: d().latex_import(_raw(q), self._dq(q, 'name')))
         r('POST', b + '/latex/open', lambda q: d().latex_open_folder(str(q.get('path', ''))), local=True)
@@ -104,6 +105,36 @@ class DocsRoutes:
         r('POST', b + '/slides/png', lambda q: (200, d().slides_png_zip(str(q.get('path', '')), list(q.get('pages') or [])),
                                                 'application/zip'))
         r('POST', b + '/formula', lambda q: d().formula(q.body or {}))
+        # ---- document fonts (0.22): one source for the editors and the exports
+        f = b + '/fonts'
+        r('GET', f, lambda q: d().fonts_overview())
+        r('POST', f + '/resolve', lambda q: d().fonts_resolve(list(q.get('families') or [])))
+        r('GET', f + '/face', self.docs_font_face)
+        r('POST', f + '/add', lambda q: d().fonts_add(self._dq(q, 'name'), _raw(q)))
+        r('DELETE', f + '/file', lambda q: d().fonts_remove(self._dq(q, 'name')))
+        # ---- assets (0.22): the Scientific Graphics kit, the user's asset library, colour favourites
+        a = b + '/assets'
+        r('GET', a, lambda q: d().assets_overview())
+        r('GET', a + '/file', self.docs_asset_file)
+        r('POST', a + '/place', lambda q: d().assets_place(str(q.get('path', '')), str(q.get('id', ''))))
+        r('POST', a + '/add', lambda q: d().assets_add(self._dq(q, 'name'), _raw(q), self._dq(q, 'kind') or 'asset',
+                                                      self._dq(q, 'group')))
+        r('PATCH', a + '/item', lambda q: d().assets_update(str(q.get('id', '')), q.body or {}))
+        r('DELETE', a + '/item', lambda q: d().assets_remove(self._dq(q, 'id')))
+        r('POST', a + '/duplicate', lambda q: d().assets_duplicate(str(q.get('id', '')), str(q.get('name', ''))))
+        r('POST', a + '/export', lambda q: (200, d().assets_export(list(q.get('ids') or [])), 'application/zip'))
+        r('POST', a + '/import', lambda q: d().assets_import(_raw(q), self._dq(q, 'name')))
+        r('PUT', a + '/favourites', lambda q: d().assets_favourites(list(q.get('colours') or [])))
+        r('POST', a + '/studio', lambda q: d().assets_studio(str(q.get('name', '')), float(q.get('width') or 512),
+                                                            float(q.get('height') or 512), str(q.get('edit', ''))))
+        r('POST', a + '/studio/save', lambda q: d().assets_studio_save(
+            str(q.get('path', '')), str(q.get('picture', '')), str(q.get('name', '')), str(q.get('edit', '')),
+            bool(q.get('keep_original', True)), str(q.get('group', ''))))
+        r('POST', a + '/layout', lambda q: d().assets_layout(str(q.get('path', '')), str(q.get('id', '')),
+                                                            str(q.get('mode', ''))))
+        r('POST', a + '/page', lambda q: d().assets_save_page(str(q.get('path', '')), q.get('deck'),
+                                                             int(q.get('index') or 0), str(q.get('name', ''))))
+        r('GET', a + '/page', lambda q: d().assets_page(self._dq(q, 'path'), self._dq(q, 'id')))
         # ---- posters (0.21): conference projects with an abstract and its poster
         p = b + '/poster'
         r('GET', p, lambda q: d().poster_overview())
@@ -143,6 +174,14 @@ class DocsRoutes:
 
     def docs_latex_raw(self, q):
         data, ctype = self.engine.documents.latex_raw(self._dq(q, 'path'), self._dq(q, 'file'))
+        return 200, data, ctype
+
+    def docs_font_face(self, q):
+        data, ctype = self.engine.documents.fonts_face(self._dq(q, 'family'), self._dq(q, 'style') or 'regular')
+        return 200, data, ctype
+
+    def docs_asset_file(self, q):
+        data, ctype = self.engine.documents.assets_file(self._dq(q, 'id'))
         return 200, data, ctype
 
     def docs_poster_media(self, q):

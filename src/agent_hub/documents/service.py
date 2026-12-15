@@ -19,6 +19,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import assets as asset_library
 from . import deck as deck_model
 from . import latex_project, overleaf, poster, protocol, render, richdoc, settings, store, templates, tex, tex_packages
 
@@ -145,7 +146,7 @@ class Documents:
     def update_settings(self, changes: dict) -> dict:
         settings.configure(self.root)
         changes = {k: v for k, v in (changes or {}).items() if k in settings.DEFAULTS and k not in (
-            'recent_latex', 'recent_slides', 'migrated_from')}
+            'recent_latex', 'recent_slides', 'migrated_from', 'latex_auto_tried')}
         conf = settings.save(changes)
         self.changed('settings')
         return self.public_settings(conf)
@@ -219,7 +220,8 @@ class Documents:
             p = settings.slides_root(conf) / str(path)
         p = deck_model.deck_file(p.resolve())
         if not (self._inside(p, settings.slides_root(conf)) or str(p) in conf['recent_slides']
-                or str(p.parent) in conf['recent_slides'] or self._inside(p, settings.posters_root(conf))):
+                or str(p.parent) in conf['recent_slides'] or self._inside(p, settings.posters_root(conf))
+                or self._inside(p, asset_library.studio_root(conf))):      # 0.22: a drawing of the asset studio
             raise PermissionError('This is not one of your presentations')
         if not p.is_file():
             raise KeyError('no such presentation')
@@ -658,10 +660,43 @@ class Documents:
 
     def engine_install(self) -> dict:
         """0.20: install Mona's own LaTeX engine into its data folder (no administrator); a job like
-        ``latex_install`` (``GET …/latex/install/{id}``)."""
+        ``latex_install`` (``GET …/latex/install/{id}``). 0.22: one install at a time — a second request while one
+        runs gets the running job, so the button, the installer and the automatic install never overlap."""
         from . import tex_install
+        running = next((j for j in self.installs.values() if j.get('engine') and j.get('running')), None)
+        if running is not None:
+            return running
         return self._job(lambda log: (True, 'LaTeX is ready: ' + tex_install.install_engine(log)), packages=[],
                          engine=True)
+
+    def latex_status(self) -> dict:
+        """0.22: is there a LaTeX on the computer where Mona runs, which one, and is an install going on?"""
+        from . import tex_install
+        found = tex.available_engines()
+        own = str(tex_install.tools_dir())
+        job = next((j for j in self.installs.values() if j.get('engine') and j.get('running')), None)
+        last = next((j for j in reversed(list(self.installs.values())) if j.get('engine') and not j.get('running')), None)
+        conf = self.conf()
+        return {'installed': bool(found), 'engines': sorted(found),
+                'own': any(str(path).startswith(own) for path in found.values()),
+                'where': 'Mona\'s own engine' if found and all(str(p).startswith(own) for p in found.values())
+                else ('the LaTeX of this computer' if found else ''),
+                'job': job, 'last': last, 'auto': bool(conf.get('latex_auto_install', True)),
+                'hint': tex.install_hint()}
+
+    def auto_latex(self) -> dict | None:
+        """0.22: at the first start on a computer without LaTeX, Mona's own engine is installed in the background
+        (once; Settings › Code › LaTeX turns this off). Returns the job, or ``None`` when there is nothing to do."""
+        if os.environ.get('AGENT_HUB_NO_AUTO_REFRESH'):
+            return None
+        try:
+            conf = self.conf()
+            if not conf.get('latex_auto_install', True) or conf.get('latex_auto_tried') or tex.available_engines():
+                return None
+            settings.save({'latex_auto_tried': True})
+            return self.engine_install()
+        except Exception:
+            return None
 
     @staticmethod
     def package_search(text: str) -> dict:
@@ -754,6 +789,10 @@ class Documents:
     def slides_overview(self) -> dict:
         self.ensure()
         conf = self.conf()
+        try:
+            asset_library.ensure_templates(conf)            # 0.22: the Scientific Graphics templates, once
+        except Exception:
+            pass
         root = settings.slides_root(conf)
         decks = []
         for folder in sorted((p for p in root.iterdir() if p.is_dir() and not p.name.startswith('.')),
@@ -766,6 +805,7 @@ class Documents:
         return {'root': str(root), 'decks': decks, 'recent': recent, 'layouts': deck_model.LAYOUTS,
                 'sizes': list(settings.SLIDE_SIZES),
                 'poster_sizes': {name: list(size) for name, size in settings.POSTER_SIZES.items()},     # 0.21
+                'poster_paper': {name: list(size) for name, size in settings.POSTER_PAPER.items()},     # 0.22 (mm)
                 'templates': [self._template(t) for t in templates.list_templates('slides')],
                 'settings': self.public_settings(conf), 'tex': bool(tex.which('pdflatex') or tex.which('lualatex')),
                 'pptx': _has_pptx()}
@@ -817,7 +857,8 @@ class Documents:
         file = self.deck_path(path)
         conf = self.conf()
         is_poster = self._inside(file, settings.posters_root(conf))     # 0.21: a poster is not a recent presentation
-        if not is_poster and str(file) not in conf['recent_slides'][:1]:
+        is_studio = self._inside(file, asset_library.studio_root(conf))  # 0.22: nor is a drawing of the studio
+        if not is_poster and not is_studio and str(file) not in conf['recent_slides'][:1]:
             settings.add_recent('slides', file)
         return {'path': str(file), 'folder': str(file.parent), 'deck': deck_model.load(file),
                 'mtime': file.stat().st_mtime, 'poster': is_poster,
@@ -895,7 +936,8 @@ class Documents:
                 data = (rasters or {}).get(item.get('id'))
                 if not data:
                     return None
-                out = folder / f"{item['id']}.png"
+                name = re.sub(r'[^A-Za-z0-9_\-]', '_', str(item['id']))
+                out = folder / (name + ('.jpg' if str(data).startswith('data:image/jpeg') else '.png'))
                 out.write_bytes(base64.b64decode(str(data).split(',', 1)[-1]))
                 return out
             try:
@@ -928,6 +970,142 @@ class Documents:
                 z.writestr(f'{file.parent.name}_slide_{n:02d}.png', base64.b64decode(str(page).split(',', 1)[-1]))
         return buffer.getvalue()
 
+    # ================================================================ assets (0.22)
+    def assets_overview(self) -> dict:
+        """The Scientific Graphics kit, the user's asset library and the colour favourites."""
+        return asset_library.overview(self.conf())
+
+    def assets_file(self, asset_id: str) -> tuple[bytes, str]:
+        return asset_library.read(asset_id, self.conf())
+
+    def assets_place(self, path: str, asset_id: str) -> dict:
+        """Copy an asset into a deck's media (the deck's own upload path): ``{'src', 'kind', 'w', 'h'}``."""
+        file = self.deck_path(path)
+        return asset_library.place(file.parent, asset_id, self.conf())
+
+    def assets_add(self, name: str, data: bytes, kind: str = 'asset', group: str = '') -> dict:
+        try:
+            entry = asset_library.add(data, name or 'asset.svg', kind=kind or 'asset', group=group, conf=self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('assets')
+        return entry
+
+    def assets_update(self, asset_id: str, changes: dict) -> dict:
+        entry = asset_library.update(asset_id, changes or {}, self.conf())
+        self.changed('assets')
+        return entry
+
+    def assets_remove(self, asset_id: str) -> dict:
+        out = asset_library.remove(asset_id, self.conf())
+        self.changed('assets')
+        return out
+
+    def assets_duplicate(self, asset_id: str, name: str = '') -> dict:
+        try:
+            entry = asset_library.duplicate(asset_id, name, self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('assets')
+        return entry
+
+    def assets_export(self, ids: list | None = None) -> bytes:
+        return asset_library.export_bundle([str(i) for i in ids or []] or None, self.conf())
+
+    def assets_import(self, data: bytes, name: str = '') -> dict:
+        """A bundle, a Scientific Graphics kit archive, a .zip of pictures, or one picture."""
+        try:
+            if Path(name or '').suffix.lower() in asset_library.IMAGE_SUFFIXES:
+                out = {'added': [asset_library.add(data, name, conf=self.conf())], 'skipped': 0, 'favourites': 0}
+            else:
+                out = asset_library.import_bundle(data, name, self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('assets')
+        return out
+
+    def assets_favourites(self, colours: list) -> dict:
+        asset_library.set_favourites(colours, self.conf())
+        self.changed('assets')
+        return {'colours': asset_library.colour_groups(self.conf())}
+
+    def assets_studio(self, name: str = '', width: float = 512, height: float = 512, edit: str = '') -> dict:
+        try:
+            return asset_library.studio_new(name, width, height, edit, self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+
+    def assets_studio_save(self, path: str, picture: str, name: str = '', edit: str = '',
+                           keep_original: bool = True, group: str = '') -> dict:
+        """Keep the studio's drawing as an asset. ``picture``: the SVG text, or a ``data:image/png`` address."""
+        file = self.deck_path(path)
+        picture = str(picture or '')
+        if picture.startswith('data:image/png'):
+            data, suffix = base64.b64decode(picture.split(',', 1)[-1]), '.png'
+        else:
+            data, suffix = picture.encode('utf8'), '.svg'
+        try:
+            entry = asset_library.studio_save(file, data, suffix, name=name, edit=edit, keep_original=keep_original,
+                                              group=group, conf=self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('assets')
+        return entry
+
+    def assets_layout(self, path: str, layout_id: str, mode: str = '') -> dict:
+        """A ready-made block, full page or surface frame (``frame:<surface>``) as items for this deck's page."""
+        file = self.deck_path(path)
+        deck = deck_model.load(file)
+        return asset_library.build_layout(file.parent, layout_id, (deck['width'], deck['height']), mode=mode,
+                                          conf=self.conf())
+
+    def assets_save_page(self, path: str, deck: dict | None, index: int, name: str) -> dict:
+        file = self.deck_path(path)
+        try:
+            entry = asset_library.save_page(deck or deck_model.load(file), int(index), name, file.parent, self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('assets')
+        return entry
+
+    def assets_page(self, path: str, asset_id: str) -> dict:
+        """A page template as a slide ready to add to this deck (pictures copied, items scaled to its size)."""
+        file = self.deck_path(path)
+        deck = deck_model.load(file)
+        try:
+            return asset_library.load_page(asset_id, file.parent, (deck['width'], deck['height']), self.conf())
+        except asset_library.AssetError as exc:
+            raise DocError(str(exc)) from exc
+
+    # ================================================================ document fonts (0.22)
+    def fonts_overview(self) -> dict:
+        """The fonts documents can use: those of the computer where Mona runs and the ones added to Mona."""
+        from . import fonts
+        return {'fonts': fonts.listing(), 'added': fonts.added(), 'folder': str(fonts.user_dir())}
+
+    def fonts_resolve(self, families: list) -> dict:
+        from . import fonts
+        return fonts.report([str(f) for f in families or []][:80])
+
+    def fonts_face(self, family: str, style: str = 'regular') -> tuple[bytes, str]:
+        from . import fonts
+        return fonts.face_file(family, style or 'regular')
+
+    def fonts_add(self, name: str, data: bytes) -> dict:
+        from . import fonts
+        try:
+            out = fonts.add(data, name)
+        except fonts.FontError as exc:
+            raise DocError(str(exc)) from exc
+        self.changed('fonts')
+        return out
+
+    def fonts_remove(self, file_name: str) -> dict:
+        from . import fonts
+        out = fonts.remove(file_name)
+        self.changed('fonts')
+        return out
+
     def formula(self, body: dict) -> dict:
         return render.formula(str(body.get('source') or ''), str(body.get('color') or '#000000'),
                               float(body.get('width_pt') or 400), str(body.get('align') or 'center'),
@@ -940,6 +1118,10 @@ class Documents:
     def poster_overview(self) -> dict:
         conf = self.conf()
         poster.ensure(conf)
+        try:
+            asset_library.ensure_templates(conf)            # 0.22: the Scientific Graphics poster templates, once
+        except Exception:
+            pass
         return {'root': str(settings.posters_root(conf)), 'projects': poster.list_projects(conf),
                 'templates': {'abstract': poster.list_templates('abstract', conf),
                               'poster': poster.list_templates('poster', conf)},

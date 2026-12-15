@@ -746,10 +746,20 @@ def export_abstract(folder: Path, fmt: str) -> tuple[bytes, str, str, dict]:
         except (KeyError, PermissionError, OSError):
             return None
     if fmt in ('html', 'pdf'):
-        page = richdoc.standalone_html(doc['html'], doc, media_file, title)
         if fmt == 'html':
+            page = richdoc.standalone_html(doc['html'], doc, media_file, title)
             return page.encode('utf8'), stem + '.html', mime, info
         from ..newspaper import render as pdf_render
+        from . import fonts
+        # 0.22: the PDF is typeset with the very font files the editor shows (the fonts of the computer where Mona
+        # runs, or the ones added to Mona), embedded in the file; a font that is missing is named, never swapped
+        # silently
+        families = richdoc.doc_families(doc)
+        info['fonts'] = fonts.report(families)
+        embed = pdf_render.renderer_name() == 'chromium'
+        page = richdoc.standalone_html(doc['html'], doc, media_file, title,
+                                       fonts.face_css(families, embed=embed, actual=True))
+        page = fonts.rename_families(page, fonts.actual_names(families))
         try:
             pdf = pdf_render.render_pdf(page, doc['page']['size'])
         except RuntimeError as exc:

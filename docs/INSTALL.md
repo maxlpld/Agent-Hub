@@ -82,6 +82,13 @@ sudo bash install.sh               # user "agenthub", /opt/agent-hub, systemd se
 or Docker Compose: `docker compose up -d --build` with the release's `docker-compose.yml` (published on 127.0.0.1
 only).
 
+## LaTeX
+
+The installers check whether the computer has LaTeX. When it has none, Mona's own LaTeX engine is installed into its
+data folder (about 15 MB, no administrator), so documents and formulas compile at once; `--no-latex` skips this on
+the desktop. Later: Settings › Code › LaTeX › **Install LaTeX**, or `agent-hub latex install`. `agent-hub latex
+status` says what is there.
+
 ## Update
 
 Settings › Updates › Update now (on the engine computer) or Update the server (on a phone or a PC connected to

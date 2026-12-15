@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.23.0 — Photos of paper, and pictures in notes
+
+- **A photo of handwritten notes becomes a note.** In Notes, the camera button (beside New, and the picture button
+  of an open note): on a phone the camera opens; a model that reads pictures (Claude, Codex, Pi, an API account
+  with OpenAI, Anthropic or Gemini, or a local vision model; Auto, or the one you choose once) writes the page as
+  Markdown — headings, lists, formulas, words it could not read marked [?] — for you to check, then as a new note or
+  into the open one. Drawings on the page become clean SVG pictures in their place.
+- **A photo of a handwritten to-do list becomes tasks**, with the list named in its heading (or the open list),
+  ticked items done, dates, priorities and subtasks; untick or correct before they are added.
+- **A sketch is redrawn cleanly**: by the model as a tidy vector drawing, or without AI on the computer where Mona
+  runs (the paper, its squares and shadows left out, the strokes smoothed). Kept as SVG, sharp at any size.
+- **The photos are not kept.** The phone sends a smaller copy; the engine keeps it in memory or, for Claude Code,
+  Codex and Pi, in a private temporary folder, and deletes it as soon as the model has read it, with the agent's
+  own record of that session. Results are read once and forgotten; leftovers after a crash go at the next start.
+- **Pictures in notes**: take a photo or add pictures to a Markdown note; they are made upright and at most
+  2400 px, shown in Preview, and deleted a day after they leave the note (all of them with the note).
+
+## 0.22.0 — Scientific Graphics, a design studio, and the page and its PDF in the same font
+
+- **Scientific Graphics** in Presentations and Posters (ribbon, right-click menu, Ctrl+Shift+G with nothing
+  selected): 103 symbols with filled and outline variants, 48 surface frames by material and face (the (111) salt
+  terminations included, Ag⁺ sputtering beside generic sputtering), ready-made blocks and full pages; search and
+  thumbnails, offline. A symbol is placed and selected at once, undo takes it back. A surface frame is the pastel
+  lattice with an empty picture box for the scan (fit inside, so axes and scale bars stay), its label and the
+  acquisition settings, as one group: add or change the scan, change the surface, or use the lattice as the page
+  background (this page or every page; what is on the page stays). Everything placed is copied into the deck's own
+  media, so it survives save, reopen, duplicate and .zip.
+- **Colour favourites**: the Scientific Graphics palette is preloaded next to every colour of the slide, poster and
+  abstract editors, with your own colours below; the palette as a theme is a separate, explicit action. New
+  templates: "Scientific Graphics" (16:9) and two A0 posters.
+- **The design studio**: groups (move and resize together; Alt+click reaches one item), a Layers tab (name, hide,
+  lock, drag to reorder), one step forward or back, align and space evenly, polygons, stars, free paths with
+  editable points, crop, flip, ellipse mask, picture adjustments, recolouring an SVG, background fit, Export as SVG.
+  **Assets**: your own pictures and drawings, Create asset (this editor on a canvas of its own), Edit (a copy by
+  default; untick "Keep original" to replace it), SVG files and pages kept as templates, import and export as a
+  bundle — also the .zip of a graphics kit.
+- **The page and its PDF use the same font.** Reproduced: the editors used the fonts of the *device* and the engine
+  the fonts of *its* computer, silently — an abstract in Calibri showed Carlito on screen and became Liberation
+  Sans in the PDF made in Docker, with other line breaks, while the PDF named fonts it did not contain. Now the
+  computer where Mona runs is the single source: the editors load its font files, the exports use the same files
+  and embed the font really used, a replacement is named, and File › Document fonts adds a font to Mona. The slide
+  export (PDF, PNG) no longer drew text on its own guess: words, bullets, underlines, strike-through and
+  see-through items are placed as the page shows them, after the fonts, pictures and formulas are really loaded.
+  Printing waits for them too (no fixed delay) and prints a poster at its paper size. docs/EXPORTS.md lists every
+  export path and how it is checked.
+- **Notes**: dictate with the microphone of the message box (Ctrl+Space, hold F11). **To prompt** turns long notes
+  into a structured prompt, written by the model you pick; read it, then send it to a new or existing chat or
+  project with the model you pick there.
+- **AI accounts**: xAI, Groq, Together, Fireworks, Cerebras and Perplexity join Gemini, OpenAI, Anthropic,
+  OpenRouter, Mistral and DeepSeek. *Find models* lists what a key can use; an account can offer several models,
+  each a choice in every model picker. Gemini: a model id with its `models/` prefix works, a thinking model's notes
+  are left out of the answer, a blocked answer says why.
+- **LaTeX out of the box**: the installers and the first start install Mona's own LaTeX engine where there is none;
+  Settings › Code › LaTeX shows what is there and has one **Install LaTeX** button with its progress.
+  `agent-hub latex status | install`.
+- **One Update button for everything**: the page no longer reloads itself when the server comes back with its new
+  version while the app window's update still runs (that left the window on the old version); a server that is
+  already current is not a failure; an app window updated on disk but never restarted is finished.
+
 ## 0.21.3 — Export saves from a Mona window of any age
 
 - **Export works in the window as it is.** The Mona window on a computer can be much older than the page it shows:

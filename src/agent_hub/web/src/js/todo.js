@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { h, icon, button, clear, toast, dialog, confirmDialog, promptDialog, put } from './ui.js';
 import { openLinkedNote } from './notes.js';
+import { photoMenu } from './capture.js';
 
 const PRIO = ['', 'low', 'medium', 'high'];
 
@@ -26,6 +27,8 @@ export class TodoView {
       h('div', { class: 'titles' }, this.titleEl), h('div', { style: { width: '220px' }, class: 'hide-phone' }, this.search)),
     h('div', { class: 'todo', style: { flex: 1, minHeight: 0 } }, this.listsEl,
       h('div', { class: 'todo-main' }, h('div', { class: 'row todo-quick' }, h('div', { style: { flex: 1 } }, this.quick),
+        // 0.23: a photo of a handwritten list becomes tasks (the photo is not kept)
+        this.scanBtn = button('Photo of a list', { icon: 'camera', iconOnly: true, kind: 'ghost', title: 'Take a photo of a handwritten to-do list: its tasks are added here', onclick: () => this.scan(this.scanBtn) }),
         button('Add', { kind: 'primary', icon: 'plus', onclick: () => this.add() })), this.tasksEl)),
     h('button', { class: 'fab only-phone', type: 'button', 'aria-label': 'New task', onclick: () => { this.quick.focus(); this.quick.scrollIntoView({ block: 'center' }); } }, icon('plus'))));
     await this.refresh();
@@ -116,6 +119,48 @@ export class TodoView {
       this.refresh();
     }
     catch (e) { toast(e.message, 'error'); }
+  }
+
+  // ------------------------------------------------------------------ 0.23: a photo of a handwritten list
+  scan(anchor) {
+    photoMenu(anchor, [{ label: 'Photo of a handwritten list', kind: 'todo', icon: 'camera', run: (r) => this.reviewScan(r) }]);
+  }
+
+  async reviewScan(r) {
+    const lists = this.meta.lists || [];
+    const here = this.current.startsWith('list:') ? this.current.slice(5) : '';
+    const target = h('select', { 'aria-label': 'Add to the list' },
+      lists.map((l) => h('option', { value: l.id, selected: l.id === here }, l.name)),
+      r.list && !lists.some((l) => l.name.toLowerCase() === r.list.toLowerCase()) ? h('option', { value: 'new' }, `New list: ${r.list}`) : null);
+    // the heading written on the paper picks the list, unless a list is open here
+    if (r.list && !here) { const same = lists.find((l) => l.name.toLowerCase() === r.list.toLowerCase()); target.value = same ? same.id : 'new'; }
+    const rows = r.tasks.map((t) => {
+      const keep = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Add this task' });
+      const title = h('input', { type: 'text', value: t.title, 'aria-label': 'Task' });
+      const extra = [t.done ? 'ticked: added as done' : '', t.due ? 'due ' + t.due.replace('T', ' ') : '', t.priority ? '!'.repeat(t.priority) : '',
+        t.subtasks.length ? `${t.subtasks.length} subtask${t.subtasks.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      return { t, keep, title, el: h('div', { class: 'scan-task' }, keep, h('div', { class: 'grow' }, title, extra ? h('small', { class: 'muted' }, extra) : null,
+        t.subtasks.length ? h('ul', { class: 'small-text' }, t.subtasks.map((s) => h('li', {}, s))) : null)) };
+    });
+    const answer = await dialog(`${r.tasks.length} task${r.tasks.length > 1 ? 's' : ''} read from the photo`, h('div', { class: 'form' },
+      h('p', { class: 'muted small-text' }, 'Untick what should not be added and correct the wording; [?] marks a word that could not be read. The photo itself was not kept.'),
+      h('label', { class: 'field' }, h('span', {}, 'Add to'), target), h('div', { class: 'scan-tasks' }, rows.map((x) => x.el))),
+    [{ label: 'Discard' }, { label: 'Add the tasks', kind: 'primary', value: () => 'ok' }]);
+    if (answer !== 'ok') return;
+    let list = target.value;
+    try {
+      if (list === 'new') list = (await api.post('/api/v1/todo/lists', { name: r.list })).id;
+      let n = 0;
+      for (const x of rows) {
+        if (!x.keep.checked || !x.title.value.trim()) continue;
+        await api.post('/api/v1/todo/tasks', { title: x.title.value.trim(), list, due: x.t.due, priority: x.t.priority, notes: x.t.notes, done: x.t.done,
+          subtasks: x.t.subtasks.map((s) => ({ title: s, done: false })) });
+        n += 1;
+      }
+      toast(n ? `${n} task${n > 1 ? 's' : ''} added` : 'Nothing was added');
+      this.current = 'list:' + list;
+      this.refresh();
+    } catch (e) { toast(e.message, 'error'); }
   }
 
   async edit(t) {

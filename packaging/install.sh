@@ -122,6 +122,11 @@ if command -v apt-get >/dev/null; then
     for pkg in fonts-liberation; do
       dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
     done
+    # 0.22: one set of document fonts on every server, so a page and its PDF show the same font everywhere: the
+    # default font of presentations (Inter) and fonts with the widths of Calibri and Cambria
+    for pkg in fonts-inter fonts-crosextra-carlito fonts-crosextra-caladea; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || paper+=("$pkg")
+    done
     if [ ${#paper[@]} -gt 0 ]; then
       say "Installing what Purrview and the LaTeX page need: ${paper[*]}"
       [ ${#need[@]} -gt 0 ] || apt-get update -qq || true
@@ -231,6 +236,16 @@ if [ "$AGENTS" = 1 ] && command -v npm >/dev/null; then
   say "Claude Code, Codex and Pi for $SERVICE_USER"
   sudo -iu "$SERVICE_USER" npm install -g -s @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent \
     || echo "note: the agents could not all be installed; the app works with API keys meanwhile."
+fi
+
+# 0.22: LaTeX out of the box. The TeX Live packages above are used when the system has them; where they could not
+# be installed (no apt, a package missing), Mona's own LaTeX engine goes into the service user's data folder.
+if sudo -iu "$SERVICE_USER" agent-hub latex status >/dev/null 2>&1; then
+  say "LaTeX: installed"
+else
+  say "LaTeX: not found; installing Mona's own LaTeX engine for $SERVICE_USER (about 15 MB)"
+  sudo -iu "$SERVICE_USER" agent-hub latex install \
+    || echo "note: LaTeX was not installed; Settings › Code › LaTeX installs it later with one button."
 fi
 
 if [ "$UPDATE" = 0 ] || [ ! -f /etc/systemd/system/agent-hub.service ]; then

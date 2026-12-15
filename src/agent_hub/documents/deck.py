@@ -5,7 +5,20 @@ A presentation is a **project folder** ``<root>/<Name>/`` containing ``<Name>.sp
 960 pt wide slide (16:9 → 960×540, 4:3 → 960×720), origin top left.
 
 Item types: ``text`` (rich text, HTML), ``latex`` (LaTeX source rendered by the editor), ``image``,
-``gif``, ``video``, ``shape`` (rect, rounded, ellipse, line, arrow, triangle).
+``gif``, ``video``, ``shape`` (rect, rounded, ellipse, line, arrow, triangle, and since 0.22 polygon, star and path).
+
+0.22 (the design studio; every field is optional, so older decks load and save unchanged):
+
+* any item: ``name`` (shown in the layer list), ``group`` (items with the same value move, resize and are
+  selected together), ``hidden`` (not drawn, not exported);
+* pictures: ``crop`` (``[left, top, right, bottom]`` fractions cut off each side), ``filters`` (brightness,
+  contrast, saturate, grayscale, sepia, invert, hue, blur), ``flip_h`` / ``flip_v``, ``mask`` (``ellipse`` or
+  ``rounded``), ``placeholder`` (an empty picture box waiting for its picture) and ``frame`` (the surface frame
+  a scan belongs to);
+* shapes: ``sides`` (polygon, star), ``inner`` (star), ``points`` (path: ``[[x, y], …]`` as fractions of the box),
+  ``closed`` and ``smooth``;
+* slides: ``background_fit`` (``cover``, ``contain`` or ``stretch``);
+* decks: the size ``custom`` keeps its own ``width`` and ``height`` (a drawing of the asset studio).
 """
 from __future__ import annotations
 
@@ -24,7 +37,13 @@ FORMAT = 'spm-deck-v1'
 SUFFIX = '.spmdeck'
 MEDIA = 'media'
 ITEM_TYPES = ('text', 'latex', 'image', 'gif', 'video', 'shape')
-SHAPES = ('rect', 'rounded', 'ellipse', 'line', 'arrow', 'triangle')
+SHAPES = ('rect', 'rounded', 'ellipse', 'line', 'arrow', 'triangle', 'polygon', 'star', 'path')
+FILTERS = {'brightness': (0.0, 3.0, 1.0), 'contrast': (0.0, 3.0, 1.0), 'saturate': (0.0, 3.0, 1.0),
+           'grayscale': (0.0, 1.0, 0.0), 'sepia': (0.0, 1.0, 0.0), 'invert': (0.0, 1.0, 0.0),
+           'hue': (-180.0, 180.0, 0.0), 'blur': (0.0, 40.0, 0.0)}      # name: (lowest, highest, neutral)
+MASKS = ('', 'ellipse', 'rounded')
+BACKGROUND_FITS = ('cover', 'contain', 'stretch')
+CUSTOM_SIZE = 'custom'
 LAYOUTS = {'title': 'Title slide', 'title_content': 'Title and content', 'two_columns': 'Two columns',
            'section': 'Section header', 'title_only': 'Title only', 'image_caption': 'Picture with caption',
            'formula': 'Title and formula', 'blank': 'Blank'}
@@ -199,7 +218,71 @@ def normalise_item(item: dict) -> dict:
     base['opacity'] = min(1.0, max(0.0, base['opacity']))
     if kind == 'shape' and base.get('shape') not in SHAPES:
         base['shape'] = 'rect'
+    _normalise_studio(base)
     return base
+
+
+def _number(value, low: float, high: float, default: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    if number != number:                                  # NaN
+        return default
+    return min(high, max(low, number))
+
+
+def _normalise_studio(item: dict):
+    """0.22: the optional fields of the design studio, kept only when they say something."""
+    for key in ('name', 'group', 'frame'):
+        if key in item:
+            text = re.sub(r'[\x00-\x1f<>]', '', str(item[key] or ''))[:80]
+            if text:
+                item[key] = text
+            else:
+                del item[key]
+    for key in ('hidden', 'flip_h', 'flip_v', 'placeholder', 'closed', 'smooth'):
+        if key in item:
+            item[key] = bool(item[key])
+    if 'crop' in item:
+        crop = item['crop'] if isinstance(item['crop'], (list, tuple)) and len(item['crop']) == 4 else None
+        if crop:
+            crop = [_number(v, 0.0, 0.95, 0.0) for v in crop]
+            if crop[0] + crop[2] > 0.95:
+                crop[2] = max(0.0, 0.95 - crop[0])
+            if crop[1] + crop[3] > 0.95:
+                crop[3] = max(0.0, 0.95 - crop[1])
+        if crop and any(crop):
+            item['crop'] = [round(v, 4) for v in crop]
+        else:
+            del item['crop']
+    if 'filters' in item:
+        found = item['filters'] if isinstance(item['filters'], dict) else {}
+        clean = {}
+        for name, (low, high, neutral) in FILTERS.items():
+            if name in found:
+                value = _number(found[name], low, high, neutral)
+                if abs(value - neutral) > 1e-6:
+                    clean[name] = round(value, 3)
+        if clean:
+            item['filters'] = clean
+        else:
+            del item['filters']
+    if 'mask' in item and item['mask'] not in MASKS:
+        del item['mask']
+    if item.get('type') == 'shape':
+        if 'sides' in item:
+            item['sides'] = int(_number(item['sides'], 3, 24, 5))
+        if 'inner' in item:
+            item['inner'] = round(_number(item['inner'], 0.05, 0.95, 0.45), 3)
+        if 'points' in item:
+            points = []
+            for p in item['points'] if isinstance(item['points'], list) else []:
+                if isinstance(p, (list, tuple)) and len(p) >= 2:
+                    points.append([round(_number(p[0], -4.0, 5.0, 0.0), 4), round(_number(p[1], -4.0, 5.0, 0.0), 4)])
+            item['points'] = points[:2000]
+        if item.get('shape') == 'path' and len(item.get('points') or []) < 2:
+            item['shape'] = 'rect'
 
 
 def normalise_slide(slide: dict) -> dict:
@@ -210,6 +293,8 @@ def normalise_slide(slide: dict) -> dict:
            'transition': slide.get('transition', 'none') if slide.get('transition') in TRANSITIONS else 'none',
            'notes': str(slide.get('notes', '') or ''),
            'items': [normalise_item(i) for i in slide.get('items', []) if isinstance(i, dict)]}
+    if slide.get('background_fit') in BACKGROUND_FITS and slide.get('background_fit') != 'cover':
+        out['background_fit'] = slide['background_fit']     # 0.22 (cover, as before, is not written)
     return out
 
 
@@ -217,9 +302,13 @@ def validate(deck: dict) -> dict:
     if not isinstance(deck, dict) or deck.get('format') != FORMAT:
         raise DeckError('Not a presentation (format spm-deck-v1)')
     size = deck.get('size', '16:9')
-    if size not in ALL_SIZES:                             # 0.21: a poster is a deck of a poster size
-        size = '16:9'
-    w, h = slide_size(size)
+    if size == CUSTOM_SIZE:                               # 0.22: a drawing of the asset studio has its own size
+        w = _number(deck.get('width'), 16.0, 8000.0, 512.0)
+        h = _number(deck.get('height'), 16.0, 8000.0, 512.0)
+    else:
+        if size not in ALL_SIZES:                         # 0.21: a poster is a deck of a poster size
+            size = '16:9'
+        w, h = slide_size(size)
     out = {'format': FORMAT, 'title': str(deck.get('title', 'Presentation')), 'size': size, 'width': w,
            'height': h, 'theme': {**DEFAULT_THEME, **(deck.get('theme') or {})},
            'formula_preamble': str(deck.get('formula_preamble', '') or ''),
@@ -384,13 +473,15 @@ def outline(deck: dict) -> list[dict]:
             elif item['type'] == 'latex':
                 texts.append('LaTeX: ' + item.get('source', ''))
             elif item['type'] in ('image', 'gif', 'video'):
-                texts.append(f'{item["type"]}: {item.get("src", "")}')
+                texts.append(f'{item["type"]}: {item.get("src", "") or "(empty picture box)"}')
             elif item['type'] == 'shape' and item.get('html'):
                 texts.append(plain_text(item['html']))
         out.append({'index': index, 'id': slide['id'], 'layout': slide.get('layout', ''),
                     'hidden': slide.get('hidden', False), 'notes': slide.get('notes', ''),
                     'items': [{'id': i['id'], 'type': i['type'], 'role': i.get('role', ''),
-                               'box': [round(i['x']), round(i['y']), round(i['w']), round(i['h'])]}
+                               'box': [round(i['x']), round(i['y']), round(i['w']), round(i['h'])],
+                               **({'group': i['group']} if i.get('group') else {}),
+                               **({'name': i['name']} if i.get('name') else {})}
                               for i in slide.get('items', [])],
                     'text': [t for t in texts if t]})
     return out

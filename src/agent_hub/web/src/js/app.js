@@ -95,6 +95,7 @@ async function boot() {
   // 0.9.2: a server pairing made in this window before is shared with every window on this computer (the app
   // and the SPM Studio panel), so the other one connects by itself
   if (b && b.rememberToken && !hostToken && state.device && state.device.kind !== 'local') call('rememberToken', api.token);
+  finishAppUpdate(b);
   await loadAll();
   applyTheme(themeChoice(state.settings, hostTheme()), hostTheme());
   if (!state.settings.first_run_done && state.device.kind === 'local') {
@@ -484,7 +485,32 @@ function onStatus(s) {
 }
 
 // 0.9.1: after an update the engine restarts; when it comes back with another version, load the new pages
+// 0.22: an update of this app window that was cut off by a page reload is finished here. The Update button leaves a
+// marker in this window; when the app then reports that a newer version is on disk than the one it runs, it is
+// restarted (still updating: when its install is done). Without the marker nothing restarts by itself: Settings ›
+// Updates says that a restart is missing and offers it.
+async function finishAppUpdate(b) {
+  let marked = false;
+  try { marked = sessionStorage.getItem('mona-updating') === '1'; } catch {}
+  if (!b || typeof b.appUpdateInfo !== 'function' || !marked) return;
+  let info = null;
+  try { info = JSON.parse(await call('appUpdateInfo')); } catch { return; }
+  const restart = () => { try { sessionStorage.removeItem('mona-updating'); } catch {} toast('Restarting the app to finish the update…'); setTimeout(() => call('restartApp'), 1200); };
+  if (info.updating && b.updateProgress) {
+    state.updating = true;
+    const onProgress = (json) => {
+      let pr = {};
+      try { pr = JSON.parse(json); } catch {}
+      if (pr.state === 'done') { try { b.updateProgress.disconnect(onProgress); } catch {} if (pr.restart !== false) restart(); else state.updating = false; }
+      else if (pr.state === 'failed') { try { b.updateProgress.disconnect(onProgress); } catch {} state.updating = false; try { sessionStorage.removeItem('mona-updating'); } catch {} toast('The app was not updated: ' + (pr.error || ''), 'error'); }
+    };
+    b.updateProgress.connect(onProgress);
+  } else if (info.restart_needed) restart();
+  else { try { sessionStorage.removeItem('mona-updating'); } catch {} }
+}
+
 async function reloadIfUpdated() {
+  if (state.updating) return;                             // 0.22: the Update button is following both halves (settings.js)
   try {
     const hello = await api.get('/api/v1/hello');
     if (state.hello && hello.version && state.hello.version && hello.version !== state.hello.version) location.reload();

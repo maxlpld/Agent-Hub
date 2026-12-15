@@ -44,3 +44,62 @@ export function toPcm16(chunks, from, to) {
   }
   return new Uint8Array(out.buffer);
 }
+
+// 0.22: dictation for any text field, the same way as in the message box: the microphone button (pressed while it
+// records), Ctrl+Space to start and stop, F11 held while speaking. The words are put at the caret, never sent.
+//   new Dictation({ button, target: () => textarea, api, toast, oninsert })
+export class Dictation {
+  constructor({ button, target, api, toast, oninsert = null }) {
+    Object.assign(this, { button, target, api, toast, oninsert });
+    this.recorder = null;
+    this.keyup = (e) => { if (e.key === 'F11' && this.recorder && this.recorder.hold) this.stop(); };
+    document.addEventListener('keyup', this.keyup);
+  }
+
+  // the two shortcuts of the message box; returns true when the key was one of them
+  key(e) {
+    if (e.ctrlKey && e.key === ' ') { e.preventDefault(); this.toggle(); return true; }
+    if (e.key === 'F11' && !e.repeat) { e.preventDefault(); this.start(true); return true; }
+    return e.key === 'F11';
+  }
+
+  toggle() { if (this.recorder) this.stop(); else this.start(false); }
+
+  async start(hold = true) {
+    if (this.recorder) return;
+    this.recorder = new Recorder();
+    this.recorder.hold = hold;
+    try { await this.recorder.start(); } catch (e) { this.recorder = null; this.toast(e.message, 'error'); return; }
+    this.button.classList.add('recording');
+    this.button.setAttribute('aria-pressed', 'true');
+  }
+
+  async stop() {
+    const rec = this.recorder;
+    this.recorder = null;
+    this.button.classList.remove('recording');
+    this.button.setAttribute('aria-pressed', 'false');
+    if (!rec) return;
+    const pcm = rec.stop();
+    if (!pcm.byteLength) return;
+    try {
+      const r = await this.api.request('POST', '/api/v1/voice/transcribe?rate=16000', pcm, { type: 'application/octet-stream' });
+      if (r.text) this.insert(r.text); else this.toast('Nothing was recognised.');
+    } catch (e) { this.toast(e.message, 'error'); }
+  }
+
+  // at the caret (or over the selection), with a space where words would touch
+  insert(text) {
+    const el = this.target();
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length; const end = el.selectionEnd ?? el.value.length;
+    const before = el.value.slice(0, start); const after = el.value.slice(end);
+    const piece = (before && !/\s$/.test(before) ? ' ' : '') + text + (after && !/^[\s.,;:!?)]/.test(after) ? ' ' : '');
+    el.setRangeText(piece, start, end, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
+    if (this.oninsert) this.oninsert(text);
+  }
+
+  destroy() { document.removeEventListener('keyup', this.keyup); if (this.recorder) { try { this.recorder.stop(); } catch {} this.recorder = null; } }
+}

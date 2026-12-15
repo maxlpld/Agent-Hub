@@ -23,6 +23,7 @@ ICONS = {
     'menu': '<path d="M4 7h16M4 12h16M4 17h16"/>',
     'plus': '<path d="M12 5v14M5 12h14"/>',
     'float': '<rect x="3.5" y="6.5" width="12" height="12" rx="1.5"/><path d="M12 3.5h8.5V12"/><path d="M20.5 3.5 13 11"/>',
+    'camera': '<path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.5" r="3.5"/>',  # 0.23: photos of paper
     'scan': '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.3"/>',
     'info': '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>',
     'search': '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
@@ -192,6 +193,25 @@ ICONS = {
     'gif': '<rect x="3.5" y="6" width="17" height="12" rx="1.5"/><path d="M10 10H8a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h2v-2H9"/><path d="M12.5 10v4"/><path d="M15 14v-4h2.5M15 12h2"/>',  # 0.18: LaTeX and Presentations
     'logs': '<path d="M5 6h14"/><path d="M5 10h14"/><path d="M5 14h9"/><path d="M5 18h6"/>',  # 0.18: LaTeX and Presentations
     'save': '<path d="M5 4.5h11l3.5 3.5V19a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5z"/><path d="M8 4.5v5h7v-5"/><rect x="7.5" y="13" width="9" height="6.5"/>',  # 0.18: LaTeX and Presentations
+    # 0.22: the design studio of the Presentations and Poster pages (Scientific Graphics, layers, paths, pictures)
+    'atom': '<circle cx="12" cy="12" r="1.7"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>',
+    'library': '<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><path d="M17 14v6M14 17h6"/>',
+    'group': '<rect x="3.5" y="3.5" width="17" height="17" rx="1.5" stroke-dasharray="2.5 3"/><rect x="7" y="7" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>',
+    'ungroup': '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/><path d="M14 6h5v5M10 18H5v-5" stroke-dasharray="2 2.6"/>',
+    'layers': '<path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/><path d="M3.5 16.5 12 21l8.5-4.5"/>',
+    'crop': '<path d="M7 3v14h14"/><path d="M3 7h14v14"/>',
+    'pen': '<path d="M4 20c2.5-7 4.5-11 8-14l6 6c-3 3.5-7 5.5-14 8z"/><path d="M4 20l6.5-6.5"/><circle cx="11.5" cy="12.5" r="1.3"/>',
+    'nodes': '<path d="M5 18C8 6 16 6 19 18"/><rect x="3.2" y="16.2" width="3.6" height="3.6" rx=".6"/><rect x="17.2" y="16.2" width="3.6" height="3.6" rx=".6"/><rect x="10.2" y="7.2" width="3.6" height="3.6" rx=".6"/>',
+    'flip-h': '<path d="M12 3.5v17" stroke-dasharray="2.2 2.6"/><path d="M9 7 4 12l5 5z"/><path d="M15 7l5 5-5 5z"/>',
+    'flip-v': '<path d="M3.5 12h17" stroke-dasharray="2.2 2.6"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5z"/>',
+    'lock': '<rect x="5.5" y="10.5" width="13" height="9.5" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+    'unlock': '<rect x="5.5" y="10.5" width="13" height="9.5" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.700-1.400"/>',
+    'forward': '<rect x="4" y="9" width="11" height="11" rx="1.2"/><path d="M9 6V4.5h10.5V15H18"/><path d="M12 12.5 9.5 15M12 12.5l2.5 2.5" transform="translate(-2.5 1)"/>',
+    'backward': '<rect x="9" y="4" width="11" height="11" rx="1.2"/><path d="M6 9H4.5v10.5H15V18"/>',
+    'distribute': '<path d="M4 4v16M20 4v16"/><rect x="8" y="7" width="3" height="10" rx=".8"/><rect x="13" y="9" width="3" height="6" rx=".8"/>',
+    'font': '<path d="M5 19 11 5h2l6 14"/><path d="M7.6 14h8.800"/>',
+    'filters': '<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.5" r="5.5"/>',
+    'prompt-magic': '<path d="M5 6h9M5 10h6M5 14h4"/><path d="M14.5 20.5 20 15l-2-2-5.5 5.5v2z"/><path d="M17 4.5v3M15.5 6h3"/>',
 }
 
 _cache = {}

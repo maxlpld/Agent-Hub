@@ -6,11 +6,14 @@
 #   bash install-desktop.sh                       # install version @VERSION@ for this user, with the app icon
 #   bash install-desktop.sh --server URL          # and open your Agent Hub server (its https address on your tailnet)
 #   bash install-desktop.sh --wheel FILE          # install a wheel you downloaded
-#   options: --no-shortcut (no desktop shortcut) · --no-start (do not open the app at the end)
+#   options: --no-shortcut (no desktop shortcut) · --no-start (do not open the app at the end) ·
+#            --no-latex (do not install LaTeX when this computer has none)
 #
 # What it does: creates ~/.local/share/agent-hub-app/venv with Agent Hub and its desktop parts, links the command
 # ~/.local/bin/agent-hub, adds Agent Hub to the applications menu with its icon (and a desktop shortcut), then
 # opens it. At the first start the app asks how to work: your own server, cloud AI accounts, or local models.
+# LaTeX: when this computer has none, Mona's own LaTeX engine is installed into Mona's data folder (about 15 MB, no
+# administrator), so documents and formulas compile out of the box; a LaTeX you already have is used as it is.
 # Updates: Settings › Updates › Update now. Nothing is installed system-wide.
 set -euo pipefail
 
@@ -20,6 +23,7 @@ WHEEL=""
 SERVER=""
 SHORTCUT=1
 START=1
+LATEX=1
 HOME_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/agent-hub-app"
 BIN="$HOME/.local/bin"
 
@@ -30,6 +34,7 @@ while [ $# -gt 0 ]; do
     --version) VERSION="$2"; shift ;;
     --no-shortcut) SHORTCUT=0 ;;
     --no-start) START=0 ;;
+    --no-latex) LATEX=0 ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -63,6 +68,17 @@ if [ "$SHORTCUT" = 1 ]; then
   "$HOME_DIR/venv/bin/agent-hub" install-desktop || true
 else
   "$HOME_DIR/venv/bin/agent-hub" install-desktop --no-desktop-shortcut || true
+fi
+
+# 0.22: LaTeX out of the box. With --server the documents compile on the server, which has its own LaTeX.
+if [ "$LATEX" = 1 ] && [ -z "$SERVER" ]; then
+  if "$HOME_DIR/venv/bin/agent-hub" latex status >/dev/null 2>&1; then
+    echo "LaTeX: found on this computer."
+  else
+    echo "LaTeX: not found on this computer; installing Mona's own LaTeX engine (about 15 MB)…"
+    "$HOME_DIR/venv/bin/agent-hub" latex install \
+      || echo "note: LaTeX was not installed (no network?). Mona works without it; Settings › Code › LaTeX installs it later."
+  fi
 fi
 
 echo

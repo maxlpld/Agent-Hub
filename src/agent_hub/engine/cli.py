@@ -1,7 +1,9 @@
 """``agent-hub serve`` (headless engine), ``agent-hub pair`` (a pairing code for a phone or a PC),
 ``agent-hub service install|remove|status`` (keep running in the background), ``agent-hub tailscale``
 (print the Tailscale Serve command), ``agent-hub code allow|deny|status`` (0.13.2: the Code page from paired
-devices, decided on the engine's own computer — on a server, the only way to turn it on)."""
+devices, decided on the engine's own computer — on a server, the only way to turn it on),
+``agent-hub latex status|install`` (0.22: is there a LaTeX here, and install Mona's own engine when there is none —
+what the installers run, so LaTeX works out of the box)."""
 from __future__ import annotations
 
 import argparse
@@ -106,6 +108,31 @@ def code_cmd(args) -> int:
     return 0
 
 
+def latex_cmd(args) -> int:
+    """``status``: exit code 0 when a LaTeX engine is found. ``install``: nothing to do when there is one; else
+    Mona's own engine goes into its data folder (no administrator, about 15 MB)."""
+    from ..documents import settings as doc_settings
+    from ..documents import tex, tex_install
+    from .runner import data_root
+    doc_settings.configure(data_root())
+    found = tex.available_engines()
+    if found:
+        print('LaTeX is installed:', ', '.join(f'{name} ({path})' for name, path in sorted(found.items())))
+        return 0
+    if args.action == 'status':
+        print('LaTeX is not installed on this computer. Install it with: agent-hub latex install')
+        return 1
+    try:
+        path = tex_install.install_engine(print)
+    except Exception as exc:
+        print('LaTeX could not be installed:', exc, file=sys.stderr)
+        print('Mona works without it; Settings › Code › LaTeX installs it later with one button.', file=sys.stderr)
+        return 1
+    doc_settings.save({'latex_auto_tried': True})
+    print('LaTeX is ready:', path)
+    return 0
+
+
 def service_cmd(args) -> int:
     from . import service
     if args.action == 'install':
@@ -134,6 +161,9 @@ def main(argv) -> int:
     p = sub.add_parser('code', help='let paired devices use the Code page (it runs programs on this computer)')
     p.add_argument('action', choices=['allow', 'deny', 'status'])
     p.add_argument('--python', default=None, help='Python used to create virtual environments ("" = found)')
+    p = sub.add_parser('latex', help='is LaTeX installed here? install Mona\'s own engine when it is not')
+    p.add_argument('action', choices=['status', 'install'])
+    p.add_argument('--data', help='data folder')
     p = sub.add_parser('service', help='background service (keep running after the window closes)')
     p.add_argument('action', choices=['install', 'remove', 'status'])
     p.add_argument('--port', type=int, default=8765)
@@ -147,4 +177,4 @@ def main(argv) -> int:
     if getattr(args, 'data', None):
         import os
         os.environ['AGENT_HUB_DATA'] = args.data
-    return {'serve': serve, 'pair': pair, 'service': service_cmd, 'code': code_cmd}[args.command](args)
+    return {'serve': serve, 'pair': pair, 'service': service_cmd, 'code': code_cmd, 'latex': latex_cmd}[args.command](args)
