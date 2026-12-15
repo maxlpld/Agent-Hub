@@ -152,9 +152,12 @@ def _forget_agent_session(kind: str, folder: Path, started: float):
     try:
         if kind == 'claude-code':
             name = re.sub(r'[^A-Za-z0-9]', '-', str(folder.resolve()))
-            for base in (home / '.claude' / 'projects', Path(os.environ.get('CLAUDE_CONFIG_DIR', '')) / 'projects'):
+            bases = [home / '.claude' / 'projects']
+            if os.environ.get('CLAUDE_CONFIG_DIR'):
+                bases.append(Path(os.environ['CLAUDE_CONFIG_DIR']) / 'projects')
+            for base in bases:
                 target = base / name
-                if base.name and target.is_dir():
+                if target.is_dir():
                     shutil.rmtree(target, ignore_errors=True)
         elif kind in ('codex', 'pi'):
             roots = [home / '.codex' / 'sessions'] if kind == 'codex' else [home / '.pi' / 'agent' / 'sessions']

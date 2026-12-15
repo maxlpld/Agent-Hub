@@ -72,6 +72,11 @@ def stand_in(tmp_path, monkeypatch):
     exe.parent.mkdir()
     exe.write_text(STAND_IN.replace('#!/usr/bin/env python3', '#!' + sys.executable), encoding='utf8')
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    if sys.platform == 'win32':                          # Windows runs no script by its first line: a .cmd, as npm makes
+        script = exe.with_suffix('.py')
+        exe.rename(script)
+        exe = exe.with_suffix('.cmd')
+        exe.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding='utf8')
     return {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude', 'executable': str(exe), 'model': 'sonnet',
             'home': home, 'seen': seen}
 
