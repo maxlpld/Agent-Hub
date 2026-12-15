@@ -192,16 +192,16 @@ def ask_subscription(backend: dict, kind: str, folder: Path, name: str, run=subp
     try:
         if backend.get('kind') == 'codex':
             args = [exe, 'exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-i', name, '-']
-            r = run(args, input=prompt or prompt_for(kind), capture_output=True, text=True,     # the picture: -i
+            r = run(args, input=prompt or prompt_for(kind), capture_output=True, text=True, encoding='utf-8', errors='replace',     # the picture: -i
                     timeout=TIMEOUT, cwd=str(folder), env=env)
             out = r.stdout
         elif backend.get('kind') == 'pi':
             args = [exe, '-p', '@' + name, prompt or prompt_for(kind)]              # the picture: @file
-            r = run(args, capture_output=True, text=True, timeout=TIMEOUT, cwd=str(folder), env=env)
+            r = run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=TIMEOUT, cwd=str(folder), env=env)
             out = r.stdout
         else:
             args = [exe, '-p', '--output-format', 'json', '--allowedTools', 'Read']
-            r = run(args, input=text, capture_output=True, text=True, timeout=TIMEOUT, cwd=str(folder), env=env)
+            r = run(args, input=text, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=TIMEOUT, cwd=str(folder), env=env)
             out = r.stdout
             try:
                 data = json.loads(r.stdout)

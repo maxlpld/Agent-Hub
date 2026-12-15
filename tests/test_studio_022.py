@@ -304,6 +304,8 @@ def _open_deck(handle, api, browser, path, errors, **ctx_kw):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(handle.url + '/#/slides')
     page.wait_for_selector('.slide-stage .slide-page')
+    # a notice about a font the runner lacks may sit over the ribbon for a few seconds: out of the clicks' way
+    page.add_style_tag(content='#toasts { pointer-events: none !important; } #toasts * { pointer-events: none !important; }')
     return page
 
 

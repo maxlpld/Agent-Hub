@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAND_IN = r'''#!/usr/bin/env python3
 # stand-in for Claude Code in print mode: checks the photo is there, answers per kind, leaves a "session" file
 import json, os, sys
+sys.stdin.reconfigure(encoding='utf-8')        # as Claude Code reads it
 prompt = sys.stdin.read()
 assert os.path.isfile('photo.jpg'), 'no photo'
 open(os.environ['CAPTURE_SEEN'], 'a').write(os.getcwd() + '\n')
@@ -204,7 +205,7 @@ def test_photos_of_notes_lists_and_sketches_are_read_then_deleted(hub):
         job = raw(api, 'POST', '/api/v1/capture?kind=' + kind + '&backend=claude-code', photo)
         assert job['state'] == 'running' and job['label'] == 'Claude'
         r = wait(api, job['id'])
-        assert r['state'] == 'done', r
+        assert r['state'] == 'done', r['error']
         assert r['photo_kept'] is False
         results[kind] = r['result']
         api.call('GET', '/api/v1/capture/' + job['id'], expect=404)   # read once: then forgotten
