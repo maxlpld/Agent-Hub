@@ -3,8 +3,9 @@
 ## 0.23.1 — Release notes for everything since 0.21.3
 
 0.22.0 was never released on its own: it went out inside 0.23.0, whose release page listed only the 0.23.0
-changes. This release changes nothing in the app; it carries the complete list, and from now on a release page
-lists every version merged since the previous release.
+changes. This release carries the complete list, and from now on a release page lists every version merged since the
+previous release. One change in the app: in Presentations, Posters and Abstract, pop-ups and notices (such as a
+missing font) come up at the bottom of the window, no longer over the ribbon's buttons.
 
 **Since 0.21.3 (0.22.0 and 0.23.0):**
 

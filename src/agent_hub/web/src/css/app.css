@@ -1662,3 +1662,5 @@ pre.code-line { margin: 6px 0; padding: 6px 10px; background: var(--code-bg); bo
 .scan-task input[type=text] { width: 100%; box-sizing: border-box; }
 .scan-task ul { margin: 2px 0 0 18px; padding: 0; }
 .capture-wait .update-track { margin: 6px 0 10px; }
+/* 0.23.1: in the editors (Presentations, Posters, Abstract) pop-ups and notices come up at the bottom, not over the ribbon */
+body:has(.doc-ribbon) #toasts { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); flex-direction: column-reverse; }
