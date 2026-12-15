@@ -28,7 +28,7 @@ export async function openPdf(data, askPassword) {
   return task.promise;
 }
 
-function phone() { return window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches; }
+function phone() { return window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches; }
 
 export class PdfReader {
   constructor(opts) {

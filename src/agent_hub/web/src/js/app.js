@@ -1,6 +1,6 @@
 // Agent Hub web interface: one page for the app window, SPM Studio's panel, browsers and the iPhone web app.
 import { api, ApiError } from './api.js';
-import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark } from './ui.js';
+import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark, fitBars } from './ui.js';
 import { initBridge, bridge, call, applyHostTheme, hostTheme, readHostTheme, appSystemDark } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView, meetingPopup } from './calendar.js';
@@ -52,6 +52,7 @@ function keepWindowInPlace() {
 
 async function boot() {
   keepWindowInPlace();
+  fitBars();                                               // 0.23.2: headers never draw buttons over each other
   const theme = safeGet('agent-hub-theme');
   if (theme) document.documentElement.dataset.theme = theme;
   await initBridge();
@@ -273,7 +274,7 @@ export function menuButton() {
     // 0.9.1: on a wide window this button only shows while the sidebar is hidden, and brings it back
     if (els.app.classList.contains('no-sidebar')) {          // the side panel was closed: this button brings it back
       toggleSidebar();
-      if (!window.matchMedia('(max-width: 760px)').matches) return;
+      if (!window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px), (min-width: 761px) and (max-width: 1024px) and (pointer: coarse) and (orientation: portrait)').matches) return;
     }
     els.app.classList.add('drawer');
     const first = els.sidebar.querySelector('.nav-item');

@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / 'src' / 'agent_hub'
 SKIP = ('__pycache__', '.pyc')
-BUILT = ('web/dist',)            # built at release time from web/src: not part of the vendored tree
+BUILT = ('web/dist', 'resources/fonts')   # built at release time (web/src, tools/fetch_fonts.py): not vendored
 
 
 def tree_sha256(folder: Path) -> str:
@@ -42,6 +42,10 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / 'src'))
     from agent_hub import __version__
     from agent_hub.host import CONTRACT
+    # 0.23.2: the document fonts that come with Mona are part of every wheel
+    if os.environ.get('MONA_NO_FONTS') != '1' and subprocess.run([sys.executable, str(ROOT / 'tools' / 'fetch_fonts.py')]).returncode:
+        print('the document fonts could not be built (tools/fetch_fonts.py); MONA_NO_FONTS=1 builds without them')
+        return 1
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
     for old in dist.glob('agent_hub-*.whl'):

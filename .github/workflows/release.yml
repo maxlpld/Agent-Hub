@@ -70,7 +70,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Qt runtime libraries
-        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxkbcommon-x11-0 xvfb
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxkbcommon-x11-0 xvfb fonts-texgyre fonts-lmodern
       - name: Version matches the tag
         run: |
           version=$(python -c "import re; print(re.search(r\"__version__ = '(.+)'\", open('src/agent_hub/__init__.py').read()).group(1))")
@@ -81,6 +81,7 @@ jobs:
         run: |
           python -m pip install -e ".[test,server]" numpy setuptools wheel
           python -m playwright install --with-deps chromium
+          python tools/fetch_fonts.py           # 0.23.2: the document fonts that come with Mona (in the wheel)
           python tools/privacy_scan.py
           python -m pytest -q -rfEs
       - name: Build

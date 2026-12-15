@@ -127,7 +127,7 @@ export async function fontsDialog(families = [], onchange = null) {
     try { ov = await api.get(B); } catch (e) { put(body, h('p', { class: 'muted' }, e.message)); return; }
     forgetFonts();
     const infos = families.length ? await ensureFonts(families) : [];
-    const label = { exact: 'installed', substitute: 'same widths', fallback: 'missing', none: 'missing' };
+    const label = { exact: 'installed', substitute: 'same widths', similar: 'similar font', fallback: 'missing', none: 'missing' };
     put(body,
       h('p', { class: 'muted small-text' }, 'Documents are shown and exported with the fonts of the computer where Mona runs, so the page and its PDF match on every device. A font added here is used everywhere at once.'),
       infos.length ? h('div', { class: 'section' }, h('h3', {}, 'Fonts of this document'), infos.map((i) => h('div', { class: 'list-row font-row', 'data-status': i.status },
@@ -146,7 +146,7 @@ export async function fontsDialog(families = [], onchange = null) {
           }
           if (files.length) { await render(); if (onchange) onchange(); }
         } }))),
-      h('p', { class: 'muted small-text' }, `${(ov.fonts || []).length} font families are installed where Mona runs. On a server, installing a font package there works too.`));
+      h('p', { class: 'muted small-text' }, `${(ov.fonts || []).length} font families can be used, ${(ov.fonts || []).filter((f) => f.source === 'mona').length} of them come with Mona (common and publisher fonts, with stand-ins of the same widths for Times New Roman, Arial, Calibri, Cambria, Georgia, Palatino and Computer Modern).`));
   };
   await render();
   return dialog('Document fonts', body, [{ label: 'Close', kind: 'primary' }]);

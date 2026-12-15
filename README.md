@@ -1,5 +1,11 @@
 # Mona
 
+> [!WARNING]
+> **The current release supports Linux only** — Mona on a Linux server (Docker or not) or a Linux PC, used from
+> the Linux desktop app, a browser, or an **iPhone or iPad** (Safari, or the web app added to the Home Screen).
+> **Windows and macOS are not supported by the current release** and are not tested: the installers may still
+> run there, but expect problems. Support for them will come back in a later release.
+
 <img src="docs/mona-wordmark.svg" alt="Mona" height="56">
 
 Mona is your own AI assistant: one app for your AI agents and the work you do with them — chats and projects,
@@ -7,7 +13,8 @@ code, LaTeX, presentations, a daily newspaper of the papers that matter to you, 
 e-mail. It runs on your computer or on your own server, and you use it from the PC, a browser or the phone.
 Nothing leaves on your behalf without your click.
 
-Linux, macOS, Windows · iPhone and Android as an installable web app · MIT licence.
+Linux (server and desktop) · iPhone and iPad, Android as an installable web app · MIT licence. Windows and macOS: not
+supported by the current release (see above).
 
 ## Install
 

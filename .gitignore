@@ -5,3 +5,4 @@ dist/
 *.egg-info/
 .venv/
 src/agent_hub/web/dist/
+src/agent_hub/resources/fonts/

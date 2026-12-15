@@ -45,12 +45,34 @@ METRIC = {
     'calibri': ('Carlito',), 'cambria': ('Caladea',), 'georgia': ('Gelasio',),
     'palatino': ('TeX Gyre Pagella', 'Palatino Linotype', 'P052', 'Book Antiqua'),
     'palatino linotype': ('TeX Gyre Pagella', 'Palatino', 'P052'),
+    'book antiqua': ('TeX Gyre Pagella', 'Palatino Linotype', 'Palatino', 'P052'),
+    'bookman': ('TeX Gyre Bonum', 'URW Bookman'), 'bookman old style': ('TeX Gyre Bonum', 'URW Bookman'),
+    'itc bookman': ('TeX Gyre Bonum', 'URW Bookman'),
+    'century schoolbook': ('TeX Gyre Schola', 'C059'), 'new century schoolbook': ('TeX Gyre Schola', 'C059'),
+    'avant garde': ('TeX Gyre Adventor', 'URW Gothic'), 'itc avant garde gothic': ('TeX Gyre Adventor', 'URW Gothic'),
+    'helvetica neue': ('TeX Gyre Heros', 'Liberation Sans', 'Arimo'),
+    'computer modern': ('Latin Modern Roman', 'CMU Serif'), 'cmu serif': ('Latin Modern Roman',),
+    'latin modern': ('Latin Modern Roman',), 'lmodern': ('Latin Modern Roman',),
+    'computer modern sans': ('Latin Modern Sans', 'CMU Sans Serif'), 'cmu sans serif': ('Latin Modern Sans',),
+    'computer modern typewriter': ('Latin Modern Mono', 'CMU Typewriter Text'), 'cmu typewriter text': ('Latin Modern Mono',),
+    'times new roman ps': ('Liberation Serif', 'Tinos', 'TeX Gyre Termes'), 'timesnewroman': ('Liberation Serif', 'Tinos'),
+    'arialmt': ('Liberation Sans', 'Arimo'), 'arial narrow': ('Liberation Sans Narrow', 'TeX Gyre Heros Cn'),
     'liberation serif': ('Times New Roman', 'Tinos'), 'liberation sans': ('Arial', 'Arimo'),
     'liberation mono': ('Courier New', 'Cousine'),
 }
 # fonts of a similar look (other widths): named in the report as a fallback, never as "the same"
 LOOKALIKE = {
     'garamond': ('EB Garamond', 'Cormorant Garamond', 'Crimson Text', 'Gelasio'),
+    'adobe garamond pro': ('EB Garamond',), 'minion pro': ('Crimson Pro', 'EB Garamond', 'Source Serif 4'),
+    'minion': ('Crimson Pro', 'EB Garamond'), 'charter': ('Charis SIL', 'XCharter'), 'bitstream charter': ('Charis SIL',),
+    'baskerville': ('Libre Baskerville',), 'baskerville old face': ('Libre Baskerville',),
+    'stix': ('STIX Two Text',), 'stix two': ('STIX Two Text',), 'stixgeneral': ('STIX Two Text',),
+    'myriad pro': ('Source Sans 3', 'PT Sans'), 'myriad': ('Source Sans 3',), 'frutiger': ('Source Sans 3', 'Fira Sans'),
+    'gill sans': ('Lato', 'Source Sans 3'), 'futura': ('Outfit', 'Montserrat'), 'franklin gothic': ('Libre Franklin',),
+    'consolas': ('Source Code Pro', 'JetBrains Mono', 'DejaVu Sans Mono'), 'menlo': ('DejaVu Sans Mono', 'JetBrains Mono'),
+    'monaco': ('DejaVu Sans Mono', 'Source Code Pro'), 'sf pro': ('Inter',), 'sf pro text': ('Inter',),
+    'san francisco': ('Inter',), '-apple-system': ('Inter',), 'system-ui': ('Inter',), 'segoe ui': ('Open Sans', 'Noto Sans'),
+    'aptos': ('Inter', 'Open Sans'), 'calibri light': ('Carlito',), 'century gothic': ('TeX Gyre Adventor', 'Montserrat'),
     'verdana': ('DejaVu Sans',), 'tahoma': ('DejaVu Sans', 'Liberation Sans'),
     'trebuchet ms': ('Fira Sans', 'DejaVu Sans'), 'segoe ui': ('Inter', 'Noto Sans', 'Liberation Sans'),
     'inter': ('Inter Display', 'Liberation Sans', 'Arimo', 'Arial', 'Helvetica'),
@@ -86,6 +108,11 @@ def user_dir() -> Path:
     return folder
 
 
+def bundled_dir() -> Path:
+    """0.23.2: the document fonts that come with Mona (tools/fetch_fonts.py): about 60 families, common and academic."""
+    return Path(__file__).resolve().parents[1] / 'resources' / 'fonts'
+
+
 def system_dirs() -> list[Path]:
     if _only_dirs is not None:
         return list(_only_dirs)
@@ -100,7 +127,7 @@ def system_dirs() -> list[Path]:
                 home / '.local' / 'share' / 'fonts']
         extra = os.environ.get('MONA_FONT_DIRS', '')
         dirs += [Path(p) for p in extra.split(os.pathsep) if p]
-    return dirs + list(_extra_dirs)
+    return dirs + list(_extra_dirs) + [bundled_dir()]      # Mona's own fonts last: an installed font wins
 
 
 def use_dirs(only=None, extra=None):
@@ -272,6 +299,7 @@ def catalogue(refresh: bool = False) -> dict:
         fresh: dict = {}
         families: dict = {}
         mine = user_dir().resolve()
+        ours = bundled_dir().resolve()
         for folder in system_dirs() + [user_dir()]:
             if not folder.is_dir():
                 continue
@@ -290,9 +318,11 @@ def catalogue(refresh: bool = False) -> dict:
                         entry = {'stamp': stamp, 'faces': read_faces(path)}
                     fresh[str(path)] = entry
                     added = Path(root).resolve().is_relative_to(mine)
+                    bundled = Path(root).resolve().is_relative_to(ours)
                     for face in entry['faces']:
                         fam = families.setdefault(face['family'].lower(), {'family': face['family'],
-                                                                           'source': 'system', 'faces': []})
+                                                                           'source': 'mona' if bundled else 'system',
+                                                                           'faces': []})
                         if added:
                             fam['source'] = 'added'
                         fam['faces'].append(dict(face, file=str(path), added=added))
@@ -354,7 +384,8 @@ def resolve(family: str) -> dict:
     """Which real font stands for ``family`` on the computer where Mona runs.
 
     ``{'requested', 'family', 'status', 'styles': [...], 'missing_styles': [...], 'message'}`` with ``status``:
-    ``exact`` (the font itself), ``substitute`` (another font drawn to the same widths), ``fallback`` (the font is
+    ``exact`` (the font itself), ``substitute`` (another font drawn to the same widths), ``similar`` (0.23.2: a
+    font of the same style, other widths), ``fallback`` (the font is
     missing: the named font is used instead, in the editor and in every export) or ``none`` (no font at all)."""
     requested = clean_family(family)
     fonts = catalogue()
@@ -367,8 +398,13 @@ def resolve(family: str) -> dict:
             if name.lower() in fonts:
                 status, entry = 'substitute', fonts[name.lower()]
                 break
+        if entry is None:                               # 0.23.2: a close look-alike is "similar", not "missing"
+            for name in LOOKALIKE.get(low, ()):
+                if name.lower() in fonts:
+                    status, entry = 'similar', fonts[name.lower()]
+                    break
         if entry is None:
-            for name in LOOKALIKE.get(low, ()) + GENERIC[generic_of(requested)]:
+            for name in GENERIC[generic_of(requested)]:
                 if name.lower() in fonts:
                     status, entry = 'fallback', fonts[name.lower()]
                     break
@@ -386,8 +422,10 @@ def resolve(family: str) -> dict:
     if status == 'exact':
         message = ''
     elif status == 'substitute':
-        message = (f'“{requested}” is not installed where Mona runs: “{actual}”, a font drawn to the same widths, '
-                   'is shown and exported instead (same line breaks).')
+        message = (f'“{actual}”, drawn to the same widths as “{requested}”, is shown and exported (same line breaks).')
+    elif status == 'similar':
+        message = (f'“{actual}”, a font of the same style as “{requested}”, is shown and exported. Lines may break '
+                   f'a little differently from the original; to use “{requested}” itself, add its font file.')
     else:
         message = (f'“{requested}” is not installed where Mona runs: “{actual}” is shown and exported instead. '
                    f'To use “{requested}”, add its font file to Mona (Add a font…).')

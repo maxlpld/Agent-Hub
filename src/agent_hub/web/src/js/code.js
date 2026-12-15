@@ -47,10 +47,13 @@ export class CodeView {
     this.extraContext = '';
     this.early = {};
     this.sizes = Object.assign({ side: 250, chat: 380, panel: 220, panelOpen: true, chatOpen: true, sideOpen: true }, load(SIZES, true) || {});
-    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {    // a phone: the editor first
+    if (window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches) {    // a phone: the editor first
       this.sizes.sideOpen = false;
       this.sizes.chatOpen = false;
     }
+    // 0.23.2: turning a phone or tablet across the phone width closes the side panels (phone) or brings back the
+    // ones you had open (tablet, computer), so a page never ends up covered by its own panels after a rotation
+    if (window.matchMedia) window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').addEventListener('change', (e) => this.phoneChanged(e.matches));
   }
 
   conf() { return this.state.settings || {}; }
@@ -241,6 +244,15 @@ export class CodeView {
         onChange: (text) => this.edited(text), onSave: () => this.save(), onCursor: (cur) => this.renderStatus(cur) });
     }
     this.buildPanel();
+  }
+
+  phoneChanged(isPhone) {
+    const saved = load(SIZES, true) || {};
+    for (const k of ['sideOpen', 'chatOpen']) this.sizes[k] = isPhone ? false : (k in saved ? saved[k] : { sideOpen: true, chatOpen: true }[k]);
+    if (!this.mainEl || !this.mainEl.isConnected) return;
+    this.applySizes();
+    if (this.renderTop) this.renderTop();
+    if (this.editor) requestAnimationFrame(() => this.editor.fit && this.editor.fit());
   }
 
   applySizes() {
@@ -533,7 +545,7 @@ export class CodeView {
     } else if (opts.line) t.line = opts.line;
     if (!opts.background) {
       this.activate(t.path);
-      if (this.sizes.sideOpen && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) this.toggle('sideOpen');
+      if (this.sizes.sideOpen && window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches) this.toggle('sideOpen');
     } else this.renderTabs();
     this.rememberTabs();
   }

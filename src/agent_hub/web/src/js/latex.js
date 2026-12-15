@@ -45,7 +45,7 @@ function load(key, json = false) {
 }
 const qs = (o) => '?' + new URLSearchParams(o).toString();
 const baseName = (p) => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
-const phone = () => window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
+const phone = () => window.matchMedia && window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').matches;
 
 // Pick local files (Upload, Insert figure, Import): resolves with the chosen File objects
 export function pickFiles(accept = '', multiple = false) {
@@ -79,7 +79,12 @@ export class LatexView {
     this.zoom = 'width';
     this.sizes = Object.assign({ side: 230, pdf: 560, chat: 360, sideOpen: true, pdfOpen: true, chatOpen: false, logsOpen: false },
       load(SIZES, true) || {});
+    // 0.23.2: hiding the file list made the editor vanish and the PDF switch was easy to miss: everything shown again once
+    if ((this.sizes.layout || 0) < 2) { Object.assign(this.sizes, { sideOpen: true, pdfOpen: true, layout: 2 }); store(SIZES, this.sizes); }
     if (phone()) Object.assign(this.sizes, { sideOpen: false, pdfOpen: false, chatOpen: false });
+    // 0.23.2: turning a phone or tablet across the phone width closes the side panels (phone) or brings back the
+    // ones you had open (tablet, computer), so a page never ends up covered by its own panels after a rotation
+    if (window.matchMedia) window.matchMedia('(max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px)').addEventListener('change', (e) => this.phoneChanged(e.matches));
   }
 
   // ================================================================== mounting
@@ -290,6 +295,16 @@ export class LatexView {
     this.applySizes();
   }
 
+  phoneChanged(isPhone) {
+    const saved = load(SIZES, true) || {};
+    for (const k of ['sideOpen', 'pdfOpen', 'chatOpen']) this.sizes[k] = isPhone ? false : (k in saved ? saved[k] : { sideOpen: true, pdfOpen: true, chatOpen: false }[k]);
+    if (!this.mainEl || !this.mainEl.isConnected) return;
+    this.applySizes();
+    if (this.renderTop) this.renderTop();
+    if (this.sizes.pdfOpen) this.renderPdf();
+    if (this.editor) requestAnimationFrame(() => this.editor.fit());
+  }
+
   applySizes() {
     const s = this.sizes;
     this.mainEl.style.setProperty('--side-w', s.side + 'px');
@@ -332,7 +347,7 @@ export class LatexView {
         button(info.compiling ? 'Compiling…' : 'Recompile', { icon: 'run', kind: 'primary', title: 'Compile the project (Ctrl+Enter)', onclick: () => this.compile() }),
         button('Compile options', { icon: 'chevron-down', iconOnly: true, kind: 'primary', onclick: (e) => this.compileMenu(e.currentTarget) })),
       button('Logs', { icon: 'logs', kind: this.sizes.logsOpen ? 'ghost active' : 'ghost', title: 'Errors, warnings and the raw log', onclick: () => { this.toggle('logsOpen'); if (this.sizes.logsOpen && !this.sizes.pdfOpen) this.toggle('pdfOpen'); } }),
-      button('PDF', { icon: 'file-pdf', iconOnly: true, kind: this.sizes.pdfOpen ? 'ghost active' : 'ghost', onclick: () => this.toggle('pdfOpen') }));
+      button('PDF', { icon: 'file-pdf', kind: this.sizes.pdfOpen ? 'ghost active' : 'ghost', title: this.sizes.pdfOpen ? 'Hide the live PDF' : 'Show the live PDF', onclick: () => this.toggle('pdfOpen') }));
   }
 
   async setConf(changes) {
