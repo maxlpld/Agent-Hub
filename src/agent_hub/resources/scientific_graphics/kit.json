@@ -1,0 +1,3129 @@
+{
+ "version": 8,
+ "palette": [
+  {
+   "name": "Copper",
+   "hex": "#BB5419",
+   "role": "RT nc-AFM"
+  },
+  {
+   "name": "Ink",
+   "hex": "#182E39",
+   "role": "Text"
+  },
+  {
+   "name": "Tide",
+   "hex": "#006D70",
+   "role": "STM"
+  },
+  {
+   "name": "Seafoam",
+   "hex": "#89DACC",
+   "role": "Rule and highlight"
+  },
+  {
+   "name": "Berry",
+   "hex": "#BF3159",
+   "role": "Emphasis"
+  },
+  {
+   "name": "Mist",
+   "hex": "#EBF6F4",
+   "role": "Panel background"
+  },
+  {
+   "name": "Slate",
+   "hex": "#526975",
+   "role": "Secondary text"
+  },
+  {
+   "name": "Cobalt",
+   "hex": "#315EB3",
+   "role": "LT nc-AFM"
+  },
+  {
+   "name": "Iris",
+   "hex": "#78499E",
+   "role": "Sputtering"
+  },
+  {
+   "name": "Paper",
+   "hex": "#FFFFFF",
+   "role": "Background"
+  },
+  {
+   "name": "Fern",
+   "hex": "#417548",
+   "role": "Deposition"
+  },
+  {
+   "name": "Mulberry",
+   "hex": "#A33866",
+   "role": "Heating"
+  }
+ ],
+ "symbols": [
+  {
+   "id": "rt-nc-afm",
+   "label": "RT nc-AFM",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/rt-nc-afm.svg",
+   "keywords": "room temperature atomic force microscopy"
+  },
+  {
+   "id": "rt-nc-afm-label",
+   "label": "RT nc-AFM label",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/rt-nc-afm-label.svg",
+   "keywords": ""
+  },
+  {
+   "id": "rt-nc-afm-compact",
+   "label": "RT nc-AFM compact",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/rt-nc-afm-compact.svg",
+   "keywords": ""
+  },
+  {
+   "id": "lt-nc-afm",
+   "label": "LT nc-AFM",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/lt-nc-afm.svg",
+   "keywords": "low temperature atomic force microscopy"
+  },
+  {
+   "id": "lt-nc-afm-label",
+   "label": "LT nc-AFM label",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/lt-nc-afm-label.svg",
+   "keywords": ""
+  },
+  {
+   "id": "lt-nc-afm-compact",
+   "label": "LT nc-AFM compact",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/lt-nc-afm-compact.svg",
+   "keywords": ""
+  },
+  {
+   "id": "stm",
+   "label": "STM",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/stm.svg",
+   "keywords": "scanning tunnelling microscopy"
+  },
+  {
+   "id": "stm-label",
+   "label": "STM label",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/stm-label.svg",
+   "keywords": ""
+  },
+  {
+   "id": "stm-compact",
+   "label": "STM compact",
+   "group": "Methods",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/stm-compact.svg",
+   "keywords": ""
+  },
+  {
+   "id": "evaporator-deposition",
+   "label": "Evaporator deposition",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "evaporator-deposition-line",
+   "file": "symbols/evaporator-deposition.svg",
+   "keywords": "evaporation molecule deposit"
+  },
+  {
+   "id": "evaporator-deposition-line",
+   "label": "Evaporator deposition",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "evaporator-deposition",
+   "file": "symbols/evaporator-deposition-line.svg",
+   "keywords": "evaporation molecule deposit"
+  },
+  {
+   "id": "spray-deposition",
+   "label": "Spray deposition",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "spray-deposition-line",
+   "file": "symbols/spray-deposition.svg",
+   "keywords": "electrospray deposit"
+  },
+  {
+   "id": "spray-deposition-line",
+   "label": "Spray deposition",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "spray-deposition",
+   "file": "symbols/spray-deposition-line.svg",
+   "keywords": "electrospray deposit"
+  },
+  {
+   "id": "annealing",
+   "label": "Annealing",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "annealing-line",
+   "file": "symbols/annealing.svg",
+   "keywords": "heating anneal temperature"
+  },
+  {
+   "id": "annealing-line",
+   "label": "Annealing",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "annealing",
+   "file": "symbols/annealing-line.svg",
+   "keywords": "heating anneal temperature"
+  },
+  {
+   "id": "ag-sputtering",
+   "label": "Ag⁺ sputtering",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "ag-sputtering-line",
+   "file": "symbols/ag-sputtering.svg",
+   "keywords": "silver ion Ag+ sputter clean"
+  },
+  {
+   "id": "sputtering",
+   "label": "Sputtering",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "sputtering-line",
+   "file": "symbols/sputtering.svg",
+   "keywords": "ion sputter clean argon"
+  },
+  {
+   "id": "ag-sputtering-line",
+   "label": "Ag⁺ sputtering",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "ag-sputtering",
+   "file": "symbols/ag-sputtering-line.svg",
+   "keywords": "silver ion Ag+ sputter clean"
+  },
+  {
+   "id": "sputtering-line",
+   "label": "Sputtering",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "sputtering",
+   "file": "symbols/sputtering-line.svg",
+   "keywords": "ion sputter clean argon"
+  },
+  {
+   "id": "rf-heater",
+   "label": "RF heater",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "rf-heater-line",
+   "file": "symbols/rf-heater.svg",
+   "keywords": "heating radio frequency"
+  },
+  {
+   "id": "rf-heater-line",
+   "label": "RF heater",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "rf-heater",
+   "file": "symbols/rf-heater-line.svg",
+   "keywords": "heating radio frequency"
+  },
+  {
+   "id": "co-tip",
+   "label": "CO tip",
+   "group": "Preparation",
+   "variant": "filled",
+   "pair": "co-tip-line",
+   "file": "symbols/co-tip.svg",
+   "keywords": "carbon monoxide functionalised tip"
+  },
+  {
+   "id": "co-tip-line",
+   "label": "CO tip",
+   "group": "Preparation",
+   "variant": "outline",
+   "pair": "co-tip",
+   "file": "symbols/co-tip-line.svg",
+   "keywords": "carbon monoxide functionalised tip"
+  },
+  {
+   "id": "open-question",
+   "label": "Open question",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "open-question-line",
+   "file": "symbols/open-question.svg",
+   "keywords": ""
+  },
+  {
+   "id": "open-question-line",
+   "label": "Open question",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "open-question",
+   "file": "symbols/open-question-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "thinking",
+   "label": "Thinking",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "thinking-line",
+   "file": "symbols/thinking.svg",
+   "keywords": ""
+  },
+  {
+   "id": "thinking-line",
+   "label": "Thinking",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "thinking",
+   "file": "symbols/thinking-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "hypothesis",
+   "label": "Hypothesis",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "hypothesis-line",
+   "file": "symbols/hypothesis.svg",
+   "keywords": ""
+  },
+  {
+   "id": "hypothesis-line",
+   "label": "Hypothesis",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "hypothesis",
+   "file": "symbols/hypothesis-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "discussion",
+   "label": "Discussion",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "discussion-line",
+   "file": "symbols/discussion.svg",
+   "keywords": ""
+  },
+  {
+   "id": "discussion-line",
+   "label": "Discussion",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "discussion",
+   "file": "symbols/discussion-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "information",
+   "label": "Information",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "information-line",
+   "file": "symbols/information.svg",
+   "keywords": ""
+  },
+  {
+   "id": "information-line",
+   "label": "Information",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "information",
+   "file": "symbols/information-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "key-point",
+   "label": "Key point",
+   "group": "Discussion",
+   "variant": "filled",
+   "pair": "key-point-line",
+   "file": "symbols/key-point.svg",
+   "keywords": ""
+  },
+  {
+   "id": "key-point-line",
+   "label": "Key point",
+   "group": "Discussion",
+   "variant": "outline",
+   "pair": "key-point",
+   "file": "symbols/key-point-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "confirmed",
+   "label": "Confirmed",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "confirmed-line",
+   "file": "symbols/confirmed.svg",
+   "keywords": ""
+  },
+  {
+   "id": "confirmed-line",
+   "label": "Confirmed",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "confirmed",
+   "file": "symbols/confirmed-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "rejected",
+   "label": "Rejected",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "rejected-line",
+   "file": "symbols/rejected.svg",
+   "keywords": ""
+  },
+  {
+   "id": "rejected-line",
+   "label": "Rejected",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "rejected",
+   "file": "symbols/rejected-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "caution",
+   "label": "Caution",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "caution-line",
+   "file": "symbols/caution.svg",
+   "keywords": ""
+  },
+  {
+   "id": "caution-line",
+   "label": "Caution",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "caution",
+   "file": "symbols/caution-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "pending",
+   "label": "Pending",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "pending-line",
+   "file": "symbols/pending.svg",
+   "keywords": ""
+  },
+  {
+   "id": "pending-line",
+   "label": "Pending",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "pending",
+   "file": "symbols/pending-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "repeat",
+   "label": "Repeat",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "repeat-line",
+   "file": "symbols/repeat.svg",
+   "keywords": ""
+  },
+  {
+   "id": "repeat-line",
+   "label": "Repeat",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "repeat",
+   "file": "symbols/repeat-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "paused",
+   "label": "Paused",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "paused-line",
+   "file": "symbols/paused.svg",
+   "keywords": ""
+  },
+  {
+   "id": "paused-line",
+   "label": "Paused",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "paused",
+   "file": "symbols/paused-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "in-progress",
+   "label": "In progress",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "in-progress-line",
+   "file": "symbols/in-progress.svg",
+   "keywords": ""
+  },
+  {
+   "id": "in-progress-line",
+   "label": "In progress",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "in-progress",
+   "file": "symbols/in-progress-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "next-step",
+   "label": "Next step",
+   "group": "Status",
+   "variant": "filled",
+   "pair": "next-step-line",
+   "file": "symbols/next-step.svg",
+   "keywords": ""
+  },
+  {
+   "id": "next-step-line",
+   "label": "Next step",
+   "group": "Status",
+   "variant": "outline",
+   "pair": "next-step",
+   "file": "symbols/next-step-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "probe",
+   "label": "Probe",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "probe-line",
+   "file": "symbols/probe.svg",
+   "keywords": "tip cantilever"
+  },
+  {
+   "id": "probe-line",
+   "label": "Probe",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "probe",
+   "file": "symbols/probe-line.svg",
+   "keywords": "tip cantilever"
+  },
+  {
+   "id": "bias",
+   "label": "Bias",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "bias-line",
+   "file": "symbols/bias.svg",
+   "keywords": "voltage"
+  },
+  {
+   "id": "bias-line",
+   "label": "Bias",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "bias",
+   "file": "symbols/bias-line.svg",
+   "keywords": "voltage"
+  },
+  {
+   "id": "temperature",
+   "label": "Temperature",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "temperature-line",
+   "file": "symbols/temperature.svg",
+   "keywords": ""
+  },
+  {
+   "id": "temperature-line",
+   "label": "Temperature",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "temperature",
+   "file": "symbols/temperature-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "oscillation",
+   "label": "Oscillation",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "oscillation-line",
+   "file": "symbols/oscillation.svg",
+   "keywords": ""
+  },
+  {
+   "id": "oscillation-line",
+   "label": "Oscillation",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "oscillation",
+   "file": "symbols/oscillation-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "spectrum",
+   "label": "Spectrum",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "spectrum-line",
+   "file": "symbols/spectrum.svg",
+   "keywords": "spectroscopy"
+  },
+  {
+   "id": "spectrum-line",
+   "label": "Spectrum",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "spectrum",
+   "file": "symbols/spectrum-line.svg",
+   "keywords": "spectroscopy"
+  },
+  {
+   "id": "scan",
+   "label": "Scan",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "scan-line",
+   "file": "symbols/scan.svg",
+   "keywords": ""
+  },
+  {
+   "id": "scan-line",
+   "label": "Scan",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "scan",
+   "file": "symbols/scan-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "surface",
+   "label": "Surface",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "surface-line",
+   "file": "symbols/surface.svg",
+   "keywords": ""
+  },
+  {
+   "id": "surface-line",
+   "label": "Surface",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "surface",
+   "file": "symbols/surface-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "charge",
+   "label": "Charge",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "charge-line",
+   "file": "symbols/charge.svg",
+   "keywords": ""
+  },
+  {
+   "id": "charge-line",
+   "label": "Charge",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "charge",
+   "file": "symbols/charge-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "discharge",
+   "label": "Discharge",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "discharge-line",
+   "file": "symbols/discharge.svg",
+   "keywords": ""
+  },
+  {
+   "id": "discharge-line",
+   "label": "Discharge",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "discharge",
+   "file": "symbols/discharge-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "distance",
+   "label": "Distance",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "distance-line",
+   "file": "symbols/distance.svg",
+   "keywords": ""
+  },
+  {
+   "id": "distance-line",
+   "label": "Distance",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "distance",
+   "file": "symbols/distance-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "lattice",
+   "label": "Lattice",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "lattice-line",
+   "file": "symbols/lattice.svg",
+   "keywords": "crystal surface atoms"
+  },
+  {
+   "id": "lattice-line",
+   "label": "Lattice",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "lattice",
+   "file": "symbols/lattice-line.svg",
+   "keywords": "crystal surface atoms"
+  },
+  {
+   "id": "target",
+   "label": "Target",
+   "group": "Lab",
+   "variant": "filled",
+   "pair": "target-line",
+   "file": "symbols/target.svg",
+   "keywords": ""
+  },
+  {
+   "id": "target-line",
+   "label": "Target",
+   "group": "Lab",
+   "variant": "outline",
+   "pair": "target",
+   "file": "symbols/target-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "compare",
+   "label": "Compare",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "compare-line",
+   "file": "symbols/compare.svg",
+   "keywords": ""
+  },
+  {
+   "id": "compare-line",
+   "label": "Compare",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "compare",
+   "file": "symbols/compare-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "increase",
+   "label": "Increase",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "increase-line",
+   "file": "symbols/increase.svg",
+   "keywords": ""
+  },
+  {
+   "id": "increase-line",
+   "label": "Increase",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "increase",
+   "file": "symbols/increase-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "decrease",
+   "label": "Decrease",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "decrease-line",
+   "file": "symbols/decrease.svg",
+   "keywords": ""
+  },
+  {
+   "id": "decrease-line",
+   "label": "Decrease",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "decrease",
+   "file": "symbols/decrease-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "zoom",
+   "label": "Zoom",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "zoom-line",
+   "file": "symbols/zoom.svg",
+   "keywords": ""
+  },
+  {
+   "id": "zoom-line",
+   "label": "Zoom",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "zoom",
+   "file": "symbols/zoom-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "reference",
+   "label": "Reference",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "reference-line",
+   "file": "symbols/reference.svg",
+   "keywords": ""
+  },
+  {
+   "id": "reference-line",
+   "label": "Reference",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "reference",
+   "file": "symbols/reference-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "contact",
+   "label": "Contact",
+   "group": "Navigation",
+   "variant": "filled",
+   "pair": "contact-line",
+   "file": "symbols/contact.svg",
+   "keywords": ""
+  },
+  {
+   "id": "contact-line",
+   "label": "Contact",
+   "group": "Navigation",
+   "variant": "outline",
+   "pair": "contact",
+   "file": "symbols/contact-line.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-a",
+   "label": "Panel a",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-a.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-b",
+   "label": "Panel b",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-b.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-c",
+   "label": "Panel c",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-c.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-d",
+   "label": "Panel d",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-d.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-e",
+   "label": "Panel e",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-e.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-f",
+   "label": "Panel f",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-f.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-1",
+   "label": "Panel 1",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-1.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-2",
+   "label": "Panel 2",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-2.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-3",
+   "label": "Panel 3",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-3.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-4",
+   "label": "Panel 4",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-4.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-5",
+   "label": "Panel 5",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-5.svg",
+   "keywords": ""
+  },
+  {
+   "id": "panel-6",
+   "label": "Panel 6",
+   "group": "Panels",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/panel-6.svg",
+   "keywords": ""
+  },
+  {
+   "id": "arrow",
+   "label": "Arrow",
+   "group": "Annotation",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/arrow.svg",
+   "keywords": ""
+  },
+  {
+   "id": "span",
+   "label": "Span",
+   "group": "Annotation",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/span.svg",
+   "keywords": ""
+  },
+  {
+   "id": "leader",
+   "label": "Leader",
+   "group": "Annotation",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/leader.svg",
+   "keywords": ""
+  },
+  {
+   "id": "bracket",
+   "label": "Bracket",
+   "group": "Annotation",
+   "variant": "filled",
+   "pair": "",
+   "file": "symbols/bracket.svg",
+   "keywords": ""
+  }
+ ],
+ "surfaces": [
+  {
+   "id": "ag-111",
+   "label": "Ag(111)",
+   "material": "Ag",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/ag-111.svg"
+  },
+  {
+   "id": "ag-100",
+   "label": "Ag(100)",
+   "material": "Ag",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/ag-100.svg"
+  },
+  {
+   "id": "ag-110",
+   "label": "Ag(110)",
+   "material": "Ag",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/ag-110.svg"
+  },
+  {
+   "id": "au-111",
+   "label": "Au(111)",
+   "material": "Au",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/au-111.svg"
+  },
+  {
+   "id": "au-100",
+   "label": "Au(100)",
+   "material": "Au",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/au-100.svg"
+  },
+  {
+   "id": "au-110",
+   "label": "Au(110)",
+   "material": "Au",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/au-110.svg"
+  },
+  {
+   "id": "cu-111",
+   "label": "Cu(111)",
+   "material": "Cu",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/cu-111.svg"
+  },
+  {
+   "id": "cu-100",
+   "label": "Cu(100)",
+   "material": "Cu",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/cu-100.svg"
+  },
+  {
+   "id": "cu-110",
+   "label": "Cu(110)",
+   "material": "Cu",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/cu-110.svg"
+  },
+  {
+   "id": "pb-111",
+   "label": "Pb(111)",
+   "material": "Pb",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/pb-111.svg"
+  },
+  {
+   "id": "pb-100",
+   "label": "Pb(100)",
+   "material": "Pb",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/pb-100.svg"
+  },
+  {
+   "id": "pb-110",
+   "label": "Pb(110)",
+   "material": "Pb",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/pb-110.svg"
+  },
+  {
+   "id": "al-111",
+   "label": "Al(111)",
+   "material": "Al",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/al-111.svg"
+  },
+  {
+   "id": "al-100",
+   "label": "Al(100)",
+   "material": "Al",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/al-100.svg"
+  },
+  {
+   "id": "al-110",
+   "label": "Al(110)",
+   "material": "Al",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/al-110.svg"
+  },
+  {
+   "id": "pt-111",
+   "label": "Pt(111)",
+   "material": "Pt",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/pt-111.svg"
+  },
+  {
+   "id": "pt-100",
+   "label": "Pt(100)",
+   "material": "Pt",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/pt-100.svg"
+  },
+  {
+   "id": "pt-110",
+   "label": "Pt(110)",
+   "material": "Pt",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/pt-110.svg"
+  },
+  {
+   "id": "pd-111",
+   "label": "Pd(111)",
+   "material": "Pd",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/pd-111.svg"
+  },
+  {
+   "id": "pd-100",
+   "label": "Pd(100)",
+   "material": "Pd",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/pd-100.svg"
+  },
+  {
+   "id": "pd-110",
+   "label": "Pd(110)",
+   "material": "Pd",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/pd-110.svg"
+  },
+  {
+   "id": "ni-111",
+   "label": "Ni(111)",
+   "material": "Ni",
+   "face": "(111)",
+   "description": "Triangular lattice",
+   "file": "surfaces/ni-111.svg"
+  },
+  {
+   "id": "ni-100",
+   "label": "Ni(100)",
+   "material": "Ni",
+   "face": "(100)",
+   "description": "Square lattice",
+   "file": "surfaces/ni-100.svg"
+  },
+  {
+   "id": "ni-110",
+   "label": "Ni(110)",
+   "material": "Ni",
+   "face": "(110)",
+   "description": "Rectangular rows",
+   "file": "surfaces/ni-110.svg"
+  },
+  {
+   "id": "kcl-001",
+   "label": "KCl(001)",
+   "material": "KCl",
+   "face": "(001)",
+   "description": "K⁺ and Cl⁻ · alternating sites",
+   "file": "surfaces/kcl-001.svg"
+  },
+  {
+   "id": "kcl-110",
+   "label": "KCl(110)",
+   "material": "KCl",
+   "face": "(110)",
+   "description": "K⁺ and Cl⁻ · alternating rows",
+   "file": "surfaces/kcl-110.svg"
+  },
+  {
+   "id": "kcl-111-k-plus",
+   "label": "KCl(111) K⁺",
+   "material": "KCl",
+   "face": "(111) · K⁺ termination",
+   "description": "K⁺ termination · ideal polar plane",
+   "file": "surfaces/kcl-111-k-plus.svg"
+  },
+  {
+   "id": "kcl-111-cl-minus",
+   "label": "KCl(111) Cl⁻",
+   "material": "KCl",
+   "face": "(111) · Cl⁻ termination",
+   "description": "Cl⁻ termination · ideal polar plane",
+   "file": "surfaces/kcl-111-cl-minus.svg"
+  },
+  {
+   "id": "nacl-001",
+   "label": "NaCl(001)",
+   "material": "NaCl",
+   "face": "(001)",
+   "description": "Na⁺ and Cl⁻ · alternating sites",
+   "file": "surfaces/nacl-001.svg"
+  },
+  {
+   "id": "nacl-110",
+   "label": "NaCl(110)",
+   "material": "NaCl",
+   "face": "(110)",
+   "description": "Na⁺ and Cl⁻ · alternating rows",
+   "file": "surfaces/nacl-110.svg"
+  },
+  {
+   "id": "nacl-111-na-plus",
+   "label": "NaCl(111) Na⁺",
+   "material": "NaCl",
+   "face": "(111) · Na⁺ termination",
+   "description": "Na⁺ termination · ideal polar plane",
+   "file": "surfaces/nacl-111-na-plus.svg"
+  },
+  {
+   "id": "nacl-111-cl-minus",
+   "label": "NaCl(111) Cl⁻",
+   "material": "NaCl",
+   "face": "(111) · Cl⁻ termination",
+   "description": "Cl⁻ termination · ideal polar plane",
+   "file": "surfaces/nacl-111-cl-minus.svg"
+  },
+  {
+   "id": "kbr-001",
+   "label": "KBr(001)",
+   "material": "KBr",
+   "face": "(001)",
+   "description": "K⁺ and Br⁻ · alternating sites",
+   "file": "surfaces/kbr-001.svg"
+  },
+  {
+   "id": "kbr-110",
+   "label": "KBr(110)",
+   "material": "KBr",
+   "face": "(110)",
+   "description": "K⁺ and Br⁻ · alternating rows",
+   "file": "surfaces/kbr-110.svg"
+  },
+  {
+   "id": "kbr-111-k-plus",
+   "label": "KBr(111) K⁺",
+   "material": "KBr",
+   "face": "(111) · K⁺ termination",
+   "description": "K⁺ termination · ideal polar plane",
+   "file": "surfaces/kbr-111-k-plus.svg"
+  },
+  {
+   "id": "kbr-111-br-minus",
+   "label": "KBr(111) Br⁻",
+   "material": "KBr",
+   "face": "(111) · Br⁻ termination",
+   "description": "Br⁻ termination · ideal polar plane",
+   "file": "surfaces/kbr-111-br-minus.svg"
+  },
+  {
+   "id": "nabr-001",
+   "label": "NaBr(001)",
+   "material": "NaBr",
+   "face": "(001)",
+   "description": "Na⁺ and Br⁻ · alternating sites",
+   "file": "surfaces/nabr-001.svg"
+  },
+  {
+   "id": "nabr-110",
+   "label": "NaBr(110)",
+   "material": "NaBr",
+   "face": "(110)",
+   "description": "Na⁺ and Br⁻ · alternating rows",
+   "file": "surfaces/nabr-110.svg"
+  },
+  {
+   "id": "nabr-111-na-plus",
+   "label": "NaBr(111) Na⁺",
+   "material": "NaBr",
+   "face": "(111) · Na⁺ termination",
+   "description": "Na⁺ termination · ideal polar plane",
+   "file": "surfaces/nabr-111-na-plus.svg"
+  },
+  {
+   "id": "nabr-111-br-minus",
+   "label": "NaBr(111) Br⁻",
+   "material": "NaBr",
+   "face": "(111) · Br⁻ termination",
+   "description": "Br⁻ termination · ideal polar plane",
+   "file": "surfaces/nabr-111-br-minus.svg"
+  },
+  {
+   "id": "lif-001",
+   "label": "LiF(001)",
+   "material": "LiF",
+   "face": "(001)",
+   "description": "Li⁺ and F⁻ · alternating sites",
+   "file": "surfaces/lif-001.svg"
+  },
+  {
+   "id": "lif-110",
+   "label": "LiF(110)",
+   "material": "LiF",
+   "face": "(110)",
+   "description": "Li⁺ and F⁻ · alternating rows",
+   "file": "surfaces/lif-110.svg"
+  },
+  {
+   "id": "lif-111-li-plus",
+   "label": "LiF(111) Li⁺",
+   "material": "LiF",
+   "face": "(111) · Li⁺ termination",
+   "description": "Li⁺ termination · ideal polar plane",
+   "file": "surfaces/lif-111-li-plus.svg"
+  },
+  {
+   "id": "lif-111-f-minus",
+   "label": "LiF(111) F⁻",
+   "material": "LiF",
+   "face": "(111) · F⁻ termination",
+   "description": "F⁻ termination · ideal polar plane",
+   "file": "surfaces/lif-111-f-minus.svg"
+  },
+  {
+   "id": "ki-001",
+   "label": "KI(001)",
+   "material": "KI",
+   "face": "(001)",
+   "description": "K⁺ and I⁻ · alternating sites",
+   "file": "surfaces/ki-001.svg"
+  },
+  {
+   "id": "ki-110",
+   "label": "KI(110)",
+   "material": "KI",
+   "face": "(110)",
+   "description": "K⁺ and I⁻ · alternating rows",
+   "file": "surfaces/ki-110.svg"
+  },
+  {
+   "id": "ki-111-k-plus",
+   "label": "KI(111) K⁺",
+   "material": "KI",
+   "face": "(111) · K⁺ termination",
+   "description": "K⁺ termination · ideal polar plane",
+   "file": "surfaces/ki-111-k-plus.svg"
+  },
+  {
+   "id": "ki-111-i-minus",
+   "label": "KI(111) I⁻",
+   "material": "KI",
+   "face": "(111) · I⁻ termination",
+   "description": "I⁻ termination · ideal polar plane",
+   "file": "surfaces/ki-111-i-minus.svg"
+  }
+ ],
+ "frame": {
+  "w": 600,
+  "h": 668,
+  "items": [
+   {
+    "k": "lattice",
+    "x": 0,
+    "y": 0,
+    "w": 600,
+    "h": 600
+   },
+   {
+    "k": "fig",
+    "x": 86,
+    "y": 86,
+    "w": 428,
+    "h": 428
+   },
+   {
+    "k": "text",
+    "x": 4,
+    "y": 614,
+    "w": 200,
+    "h": 39,
+    "t": "Ag(111)",
+    "c": "#182E39",
+    "s": 27,
+    "bold": 1
+   },
+   {
+    "k": "text",
+    "x": 214,
+    "y": 620,
+    "w": 380,
+    "h": 32,
+    "t": "Scan size  ·  Bias  ·  Setpoint",
+    "c": "#526975",
+    "s": 20,
+    "bold": 0
+   }
+  ]
+ },
+ "layouts": [
+  {
+   "id": "rt-nc-afm-result",
+   "name": "RT nc-AFM result",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Main observation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 150,
+     "w": 650,
+     "h": 422,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 581,
+     "w": 650,
+     "h": 24,
+     "s": 18,
+     "t": "a    Measurement and scale",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 750,
+     "y": 157,
+     "w": 48,
+     "h": 48,
+     "n": "rt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 810,
+     "y": 167.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "RT nc-AFM",
+     "c": "#BB5419",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 251,
+     "w": 385,
+     "h": 32,
+     "s": 24,
+     "t": "Acquisition settings",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 301,
+     "w": 390,
+     "h": 28,
+     "s": 21,
+     "t": "T = 295 K     Δf = … Hz",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 395,
+     "w": 390,
+     "h": 32,
+     "s": 24,
+     "t": "Interpretation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 445.0,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 480.7,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 516.4,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "lt-nc-afm-result",
+   "name": "LT nc-AFM result",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Main observation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 150,
+     "w": 650,
+     "h": 422,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 581,
+     "w": 650,
+     "h": 24,
+     "s": 18,
+     "t": "a    Measurement and scale",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 750,
+     "y": 157,
+     "w": 48,
+     "h": 48,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 810,
+     "y": 167.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 251,
+     "w": 385,
+     "h": 32,
+     "s": 24,
+     "t": "Acquisition settings",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 301,
+     "w": 390,
+     "h": 28,
+     "s": 21,
+     "t": "T = 5 K     Δf = … Hz",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 395,
+     "w": 390,
+     "h": 32,
+     "s": 24,
+     "t": "Interpretation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 445.0,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 480.7,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 516.4,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "stm-result",
+   "name": "STM result",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Main observation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 150,
+     "w": 650,
+     "h": 422,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 581,
+     "w": 650,
+     "h": 24,
+     "s": 18,
+     "t": "a    Measurement and scale",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 750,
+     "y": 157,
+     "w": 48,
+     "h": 48,
+     "n": "stm"
+    },
+    {
+     "k": "text",
+     "x": 810,
+     "y": 167.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "STM",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 251,
+     "w": 385,
+     "h": 32,
+     "s": 24,
+     "t": "Acquisition settings",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 301,
+     "w": 390,
+     "h": 28,
+     "s": 21,
+     "t": "V = … mV     I = … pA",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 395,
+     "w": 390,
+     "h": 32,
+     "s": 24,
+     "t": "Interpretation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 445.0,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 480.7,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 750,
+     "y": 516.4,
+     "w": 395,
+     "h": 28,
+     "s": 21,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "rt-and-lt-comparison",
+   "name": "RT and LT comparison",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Temperature dependence",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "badge",
+     "x": 48,
+     "y": 145,
+     "w": 48,
+     "h": 48,
+     "n": "rt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 108,
+     "y": 155.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "RT nc-AFM",
+     "c": "#BB5419",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 211,
+     "w": 537,
+     "h": 354,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 574,
+     "w": 537,
+     "h": 24,
+     "s": 18,
+     "t": "a    Room temperature",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 615,
+     "y": 145,
+     "w": 48,
+     "h": 48,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 675,
+     "y": 155.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 615,
+     "y": 211,
+     "w": 537,
+     "h": 354,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 615,
+     "y": 574,
+     "w": 537,
+     "h": 24,
+     "s": 18,
+     "t": "b    Low temperature",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "three-methods",
+   "name": "Three methods",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Complementary measurements",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "badge",
+     "x": 48,
+     "y": 152,
+     "w": 48,
+     "h": 48,
+     "n": "rt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 108,
+     "y": 162.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "RT nc-AFM",
+     "c": "#BB5419",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 222,
+     "w": 352,
+     "h": 352,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 583,
+     "w": 352,
+     "h": 24,
+     "s": 18,
+     "t": "a    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 424,
+     "y": 152,
+     "w": 48,
+     "h": 48,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 484,
+     "y": 162.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 424,
+     "y": 222,
+     "w": 352,
+     "h": 352,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 424,
+     "y": 583,
+     "w": 352,
+     "h": 24,
+     "s": 18,
+     "t": "b    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 800,
+     "y": 152,
+     "w": 48,
+     "h": 48,
+     "n": "stm"
+    },
+    {
+     "k": "text",
+     "x": 860,
+     "y": 162.56,
+     "w": 250,
+     "h": 31,
+     "s": 23,
+     "t": "STM",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 800,
+     "y": 222,
+     "w": 352,
+     "h": 352,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 800,
+     "y": 583,
+     "w": 352,
+     "h": 24,
+     "s": 18,
+     "t": "c    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "four-panels",
+   "name": "Four panels",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Measurement series",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 140,
+     "w": 539,
+     "h": 196,
+     "r": 13
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 345,
+     "w": 539,
+     "h": 23,
+     "s": 17,
+     "t": "a    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 613,
+     "y": 140,
+     "w": 539,
+     "h": 196,
+     "r": 13
+    },
+    {
+     "k": "text",
+     "x": 613,
+     "y": 345,
+     "w": 539,
+     "h": 23,
+     "s": 17,
+     "t": "b    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 390,
+     "w": 539,
+     "h": 196,
+     "r": 13
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 595,
+     "w": 539,
+     "h": 23,
+     "s": 17,
+     "t": "c    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 613,
+     "y": 390,
+     "w": 539,
+     "h": 196,
+     "r": 13
+    },
+    {
+     "k": "text",
+     "x": 613,
+     "y": 595,
+     "w": 539,
+     "h": 23,
+     "s": 17,
+     "t": "d    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "map-and-profile",
+   "name": "Map and profile",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Spatial variation",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 146,
+     "w": 440,
+     "h": 440,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 595,
+     "w": 440,
+     "h": 24,
+     "s": 18,
+     "t": "a    Scan area and scale",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 526,
+     "y": 146,
+     "w": 626,
+     "h": 307,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 526,
+     "y": 462,
+     "w": 626,
+     "h": 24,
+     "s": 18,
+     "t": "b    Line profile",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 526,
+     "y": 514,
+     "w": 620,
+     "h": 31,
+     "s": 23,
+     "t": "What changes along the profile?",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 526,
+     "y": 559,
+     "w": 625,
+     "h": 27,
+     "s": 20,
+     "t": "Report the fitted value and uncertainty.",
+     "c": "#182E39",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "full-width-figure",
+   "name": "Full-width figure",
+   "kind": "slide",
+   "w": 1200,
+   "h": 675,
+   "items": [
+    {
+     "k": "text",
+     "x": 48,
+     "y": 29,
+     "w": 1000,
+     "h": 22,
+     "s": 16,
+     "t": "Author name    /    Research group",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 66,
+     "w": 1104,
+     "h": 49,
+     "s": 36,
+     "t": "Main result",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 48,
+     "y": 144,
+     "w": 1104,
+     "h": 437,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 48,
+     "y": 590,
+     "w": 1104,
+     "h": 24,
+     "s": 18,
+     "t": "Figure caption and experimental conditions",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "a0-two-studies",
+   "name": "A0: two studies",
+   "kind": "poster",
+   "w": 1000,
+   "h": 1414,
+   "items": [
+    {
+     "k": "text",
+     "x": 50,
+     "y": 36,
+     "w": 890,
+     "h": 23,
+     "s": 17,
+     "t": "Department    /    Institution",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 86,
+     "w": 900,
+     "h": 58,
+     "s": 43,
+     "t": "Research title",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 158,
+     "w": 900,
+     "h": 28,
+     "s": 21,
+     "t": "Author name    ·    Co-authors",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "rect",
+     "x": 50,
+     "y": 214,
+     "w": 900,
+     "h": 3,
+     "c": "#89DACC"
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 248,
+     "w": 900,
+     "h": 35,
+     "s": 26,
+     "t": "Research question",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 297,
+     "w": 900,
+     "h": 26,
+     "s": 19,
+     "t": "Summarise the system and the comparison in one sentence.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 50,
+     "y": 365,
+     "w": 43,
+     "h": 43,
+     "n": "rt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 105,
+     "y": 374.46,
+     "w": 250,
+     "h": 28,
+     "s": 21,
+     "t": "RT nc-AFM",
+     "c": "#BB5419",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 50,
+     "y": 428,
+     "w": 436,
+     "h": 395,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 832,
+     "w": 436,
+     "h": 24,
+     "s": 18,
+     "t": "a    Acquisition parameters",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 514,
+     "y": 365,
+     "w": 43,
+     "h": 43,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 569,
+     "y": 374.46,
+     "w": 250,
+     "h": 28,
+     "s": 21,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "fig",
+     "x": 514,
+     "y": 428,
+     "w": 436,
+     "h": 395,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 514,
+     "y": 832,
+     "w": 436,
+     "h": 24,
+     "s": 18,
+     "t": "b    Acquisition parameters",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 50,
+     "y": 912,
+     "w": 500,
+     "h": 244,
+     "r": 16
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1165,
+     "w": 500,
+     "h": 24,
+     "s": 18,
+     "t": "c    Quantitative comparison",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 593,
+     "y": 920,
+     "w": 352,
+     "h": 34,
+     "s": 25,
+     "t": "Interpretation",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 593,
+     "y": 978.0,
+     "w": 350,
+     "h": 24,
+     "s": 18,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 593,
+     "y": 1008.6,
+     "w": 350,
+     "h": 24,
+     "s": 18,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 593,
+     "y": 1039.2,
+     "w": 350,
+     "h": 24,
+     "s": 18,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "rect",
+     "x": 50,
+     "y": 1226,
+     "w": 900,
+     "h": 3,
+     "c": "#89DACC"
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1252,
+     "w": 900,
+     "h": 34,
+     "s": 25,
+     "t": "Main conclusion",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1304,
+     "w": 900,
+     "h": 26,
+     "s": 19,
+     "t": "State the result and its uncertainty.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1361,
+     "w": 900,
+     "h": 20,
+     "s": 15,
+     "t": "Contact    /    References    /    Acknowledgements",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "a0-three-methods",
+   "name": "A0: three methods",
+   "kind": "poster",
+   "w": 1000,
+   "h": 1414,
+   "items": [
+    {
+     "k": "text",
+     "x": 50,
+     "y": 36,
+     "w": 890,
+     "h": 23,
+     "s": 17,
+     "t": "Department    /    Institution",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 86,
+     "w": 900,
+     "h": 58,
+     "s": 43,
+     "t": "Research title",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 158,
+     "w": 900,
+     "h": 28,
+     "s": 21,
+     "t": "Author name    ·    Co-authors",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "rect",
+     "x": 50,
+     "y": 214,
+     "w": 900,
+     "h": 3,
+     "c": "#89DACC"
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 248,
+     "w": 900,
+     "h": 35,
+     "s": 26,
+     "t": "Research question",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 297,
+     "w": 900,
+     "h": 26,
+     "s": 19,
+     "t": "Summarise the system and the comparison in one sentence.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 50,
+     "y": 352,
+     "w": 393,
+     "h": 224,
+     "r": 15
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 585,
+     "w": 393,
+     "h": 22,
+     "s": 16,
+     "t": "a    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 488,
+     "y": 356,
+     "w": 42,
+     "h": 42,
+     "n": "rt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 542,
+     "y": 365.24,
+     "w": 250,
+     "h": 27,
+     "s": 20,
+     "t": "RT nc-AFM",
+     "c": "#BB5419",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 432.0,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 464.3,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 496.6,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 50,
+     "y": 640,
+     "w": 393,
+     "h": 224,
+     "r": 15
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 873,
+     "w": 393,
+     "h": 22,
+     "s": 16,
+     "t": "b    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 488,
+     "y": 644,
+     "w": 42,
+     "h": 42,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 542,
+     "y": 653.24,
+     "w": 250,
+     "h": 27,
+     "s": 20,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 720.0,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 752.3,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 784.6,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 50,
+     "y": 928,
+     "w": 393,
+     "h": 224,
+     "r": 15
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1161,
+     "w": 393,
+     "h": 22,
+     "s": 16,
+     "t": "c    Figure caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "badge",
+     "x": 488,
+     "y": 932,
+     "w": 42,
+     "h": 42,
+     "n": "stm"
+    },
+    {
+     "k": "text",
+     "x": 542,
+     "y": 941.24,
+     "w": 250,
+     "h": 27,
+     "s": 20,
+     "t": "STM",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 1008.0,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 1040.3,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 488,
+     "y": 1072.6,
+     "w": 446,
+     "h": 26,
+     "s": 19,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "rect",
+     "x": 50,
+     "y": 1226,
+     "w": 900,
+     "h": 3,
+     "c": "#89DACC"
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1252,
+     "w": 900,
+     "h": 34,
+     "s": 25,
+     "t": "Main conclusion",
+     "c": "#182E39",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1304,
+     "w": 900,
+     "h": 26,
+     "s": 19,
+     "t": "State the result and its uncertainty.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 50,
+     "y": 1361,
+     "w": 900,
+     "h": 20,
+     "s": 15,
+     "t": "Contact    /    References    /    Acknowledgements",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "figure-and-caption",
+   "name": "Figure and caption",
+   "kind": "block",
+   "w": 600,
+   "h": 486,
+   "items": [
+    {
+     "k": "fig",
+     "x": 10,
+     "y": 10,
+     "w": 580,
+     "h": 415,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 10,
+     "y": 434,
+     "w": 580,
+     "h": 27,
+     "s": 20,
+     "t": "a    Figure caption and scale",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "text-section",
+   "name": "Text section",
+   "kind": "block",
+   "w": 640,
+   "h": 290,
+   "items": [
+    {
+     "k": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 290,
+     "r": 18,
+     "c": "#F0F6F6"
+    },
+    {
+     "k": "text",
+     "x": 34,
+     "y": 28,
+     "w": 570,
+     "h": 38,
+     "s": 28,
+     "t": "Section heading",
+     "c": "#006D70",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 34,
+     "y": 95.0,
+     "w": 570,
+     "h": 32,
+     "s": 24,
+     "t": "Describe the observation.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 34,
+     "y": 135.8,
+     "w": 570,
+     "h": 32,
+     "s": 24,
+     "t": "Give the relevant settings.",
+     "c": "#182E39",
+     "bold": 0
+    },
+    {
+     "k": "text",
+     "x": 34,
+     "y": 176.6,
+     "w": 570,
+     "h": 32,
+     "s": 24,
+     "t": "Explain the comparison.",
+     "c": "#182E39",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "method-and-settings",
+   "name": "Method and settings",
+   "kind": "block",
+   "w": 640,
+   "h": 182,
+   "items": [
+    {
+     "k": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 640,
+     "h": 182,
+     "r": 18,
+     "c": "#F0F6F6"
+    },
+    {
+     "k": "badge",
+     "x": 32,
+     "y": 26,
+     "w": 53,
+     "h": 53,
+     "n": "lt-nc-afm"
+    },
+    {
+     "k": "text",
+     "x": 97,
+     "y": 37.66,
+     "w": 250,
+     "h": 34,
+     "s": 25,
+     "t": "LT nc-AFM",
+     "c": "#315EB3",
+     "bold": 1
+    },
+    {
+     "k": "text",
+     "x": 32,
+     "y": 104,
+     "w": 570,
+     "h": 31,
+     "s": 23,
+     "t": "T = 5 K     V = … V     Δf = … Hz",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  },
+  {
+   "id": "open-question",
+   "name": "Open question",
+   "kind": "block",
+   "w": 840,
+   "h": 146,
+   "items": [
+    {
+     "k": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 840,
+     "h": 146,
+     "r": 18,
+     "c": "#F0F6F6"
+    },
+    {
+     "k": "badge",
+     "x": 36,
+     "y": 41,
+     "w": 60,
+     "h": 60,
+     "n": "open-question"
+    },
+    {
+     "k": "text",
+     "x": 123,
+     "y": 50,
+     "w": 675,
+     "h": 39,
+     "s": 29,
+     "t": "What remains to be tested?",
+     "c": "#182E39",
+     "bold": 1
+    }
+   ]
+  },
+  {
+   "id": "paired-figures",
+   "name": "Paired figures",
+   "kind": "block",
+   "w": 1000,
+   "h": 490,
+   "items": [
+    {
+     "k": "fig",
+     "x": 10,
+     "y": 10,
+     "w": 480,
+     "h": 418,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 10,
+     "y": 437,
+     "w": 480,
+     "h": 28,
+     "s": 21,
+     "t": "a    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    },
+    {
+     "k": "fig",
+     "x": 510,
+     "y": 10,
+     "w": 480,
+     "h": 418,
+     "r": 19
+    },
+    {
+     "k": "text",
+     "x": 510,
+     "y": 437,
+     "w": 480,
+     "h": 28,
+     "s": 21,
+     "t": "b    Panel caption",
+     "c": "#526975",
+     "bold": 0
+    }
+   ]
+  }
+ ]
+}

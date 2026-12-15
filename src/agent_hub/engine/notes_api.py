@@ -23,6 +23,10 @@ class NotesFileRoutes:
         r('PUT', b + '/{id}/position', self.notes_position)
         r('POST', b + '/{id}/tool', self.notes_tool)
         r('POST', b + '/{id}/ask', self.notes_ask)
+        # 0.22: long written or dictated notes → a structured prompt, written by the model the user picks
+        r('POST', b + '/{id}/prompt', self.notes_prompt)
+        r('GET', b + '/prompt/{job}', self.notes_prompt_result)
+        r('DELETE', b + '/prompt/{job}', self.notes_prompt_cancel)
         # 0.16: signatures (drawn or imported once, used on every device)
         r('GET', '/api/v1/signatures', lambda q: {'signatures': self._notes().signatures.list()})
         r('POST', '/api/v1/signatures', self.signature_add)
@@ -199,6 +203,105 @@ class NotesFileRoutes:
             raise ApiError(400, str(exc))
         return self._apply(first, result, op)
 
+    # ---- 0.22: notes → prompt
+    PROMPT_BRIEF = (
+        'Turn the notes below into one clear, well-structured prompt for an AI assistant. The notes may be long, '
+        'dictated, repetitive or out of order.\n\n'
+        'Write the prompt so that it can be sent as it is:\n'
+        '- start with the goal in one or two sentences;\n'
+        '- then the context the assistant needs (only what the notes say: invent nothing);\n'
+        '- then the task as numbered steps or requirements, in a sensible order;\n'
+        '- then constraints, preferences and what to avoid;\n'
+        '- then the expected result and its format;\n'
+        '- end with "Open questions" only if the notes leave something essential undecided.\n'
+        'Keep every concrete detail (names, numbers, file names, deadlines). Write in the language of the notes. '
+        'Use plain Markdown headings. Answer with the prompt only: no introduction, no comment, no code fence '
+        'around it. Do not carry out the task, use no tool and change no file.')
+
+    def notes_prompt(self, q):
+        """``{backend, text, style}``: ask the chosen model to rewrite the note (or ``text``, e.g. a selection) as
+        a structured prompt. The work runs as a short chat of its own, so every kind of model can do it and its
+        usage is counted like any other; ``GET …/notes/prompt/{job}`` gives the result. Returns ``{job}``."""
+        body = q.body if isinstance(q.body, dict) else {}
+        note = self._notes().raw(q.params['id'])
+        text = str(body.get('text') or '').strip()
+        if not text:
+            text = (self._notes().files.text(note['id']) if note.get('kind') == 'file'
+                    else str(note.get('body') or '')).strip()
+        if not text:
+            raise ValueError('this note is empty: write or dictate something first')
+        cut = text[:CONTEXT_CHARS]
+        backend = str(body.get('backend') or 'auto')
+        extra = str(body.get('style') or '').strip()[:600]
+        message = (self.PROMPT_BRIEF + ('\n\nAlso: ' + extra if extra else '') +
+                   f"\n\nTitle of the notes: {note.get('title') or 'Untitled'}\n\nNotes:\n\"\"\"\n{cut}\n\"\"\"" +
+                   ('\n\n(The notes were cut here: they are longer.)' if len(text) > CONTEXT_CHARS else ''))
+
+        def go():
+            store = self.engine.store
+            if backend != 'auto' and not any(b.get('key') == backend for b in self.engine.backends):
+                raise ValueError('this model is not available now: pick another one')
+            chat = store.new_chat(project='', backend=backend, title='Prompt from: ' + (note.get('title') or 'a note')[:60])
+            chat.update(archived=True, helper='notes-prompt', note=note['id'])          # not in the chat list
+            store.save_chat(chat)
+            run = self.engine.run_for(chat['id'])
+            meta = {'display': 'Write a prompt from my notes', 'prompt': message, 'note': note['id']}
+            if not run.send('Write a prompt from my notes', backend, meta=meta):
+                raise RuntimeError('the model could not be started')
+            return {'job': chat['id'], 'run': run.snapshot()}
+        return self.call(go)
+
+    def notes_prompt_result(self, q):
+        """``{state: 'running' | 'done' | 'error' | 'asking', text, model, backend, error}``. The helper chat is
+        removed once its result was read."""
+        cid = q.params['job']
+
+        def get():
+            store = self.engine.store
+            chat = store.get_chat(cid)
+            if chat is None or chat.get('helper') != 'notes-prompt':
+                raise KeyError('no such prompt job')
+            run = self.engine.runs.get(cid)
+            state = run.state if run is not None else 'done'
+            snap = run.snapshot() if run is not None else {}
+            if run is not None and (run.busy or state in ('queued', 'running')):
+                return {'state': 'running', 'text': snap.get('partial', ''), 'info': snap.get('info', '')}
+            if state == 'approval' or snap.get('approvals') or snap.get('route') or snap.get('budget'):
+                return {'state': 'asking', 'chat': cid, 'text': '',
+                        'error': 'The model asks for an answer before it goes on: open its chat to reply.'}
+            answers = [m for m in chat.get('messages') or [] if m.get('role') == 'assistant' and m.get('content')]
+            text = _strip_fence(answers[-1]['content']) if answers else ''
+            out = {'state': 'done' if text else 'error', 'text': text, 'model': (answers[-1].get('model') if answers else '') or
+                   snap.get('model', ''), 'backend': snap.get('backend') or chat.get('backend', ''),
+                   'error': '' if text else (snap.get('error') or 'The model gave no answer.')}
+            if run is not None:
+                run.shutdown()
+                self.engine.runs.pop(cid, None)
+            store.delete_chat(cid)
+            self.engine.chats_changed(cid)
+            return out
+        return self.call(get)
+
+    def notes_prompt_cancel(self, q):
+        cid = q.params['job']
+
+        def stop():
+            chat = self.engine.store.get_chat(cid)
+            if chat is None or chat.get('helper') != 'notes-prompt':
+                raise KeyError('no such prompt job')
+            run = self.engine.runs.get(cid)
+            if run is not None:
+                try:
+                    run.stop()
+                except Exception:
+                    pass
+                run.shutdown()
+                self.engine.runs.pop(cid, None)
+            self.engine.store.delete_chat(cid)
+            self.engine.chats_changed(cid)
+            return {'cancelled': cid}
+        return self.call(stop)
+
     # ---- Ask Mona about a note, a page or a passage
     def notes_ask(self, q):
         """``{question, selection, page, action}``: a message to Mona in the note's own chat (made the first time),
@@ -255,3 +358,11 @@ class NotesFileRoutes:
         self._changed_note(note['id'])
         return out
 
+
+
+def _strip_fence(text: str) -> str:
+    """A prompt a model wrapped in one code fence after all, without the fence."""
+    import re
+    text = str(text or '').strip()
+    m = re.fullmatch(r'```[a-zA-Z]*\n(.*?)\n```', text, flags=re.S)
+    return (m.group(1) if m else text).strip()

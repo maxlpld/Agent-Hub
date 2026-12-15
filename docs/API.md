@@ -125,6 +125,8 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 | GET | `/api/v1/providers` | provider catalogue and direct connections (`has_key`, never the key) |
 | POST | `/api/v1/providers` | `{provider, model, label?, base?, api_key?}` (the key goes to the keyring / vault) |
 | DELETE | `/api/v1/providers/{id}` | |
+| PATCH | `/api/v1/providers/{id}` | 0.22: `{model, enabled: [...], label}` — the main model of an account and the other models it offers (each one a choice of its own in every model picker: `api:<id>:<model>`) |
+| POST | `/api/v1/providers/models` | 0.22: the models an account offers — `{id}` of a saved account, or `{provider, base, api_key}` of one being added (the key is used for this request only) → `{models}`; Gemini lists only models that answer in a chat |
 
 ## The Code page (0.13)
 
@@ -237,6 +239,7 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 | GET / POST | `/api/v1/docs/latex/install` | the package manager / install or update packages `{packages, update}` |
 | GET | `/api/v1/docs/latex/install/{id}` | progress of an installation |
 | POST | `/api/v1/docs/latex/engine` | install Mona's own LaTeX engine into its data folder (no administrator) → a job as above |
+| GET | `/api/v1/docs/latex/status` | 0.22: `{installed, engines, own, where, job, last, auto, hint}` — is there a LaTeX where Mona runs, and an install going on (one at a time: `…/latex/engine` answers the running job) |
 | GET | `/api/v1/docs/latex/packages` | `?search=` packages by name or description (CTAN's catalogue) → `{packages: [{key, name, caption, installed}]}` |
 | POST | `/api/v1/docs/latex/package` | `{name}` install one package with what the computer has → a job as above |
 | GET | `/api/v1/docs/overleaf` | sync settings (whether a token is saved, never the token) |
@@ -274,6 +277,28 @@ A project is a folder of `<documents>/Posters/`: `project.json`, `abstract.json`
 | POST / DELETE | `/api/v1/docs/poster/template` | save a project's abstract or poster as a template `{project, kind, name}` / delete one (`?kind=&name=`) |
 | POST | `/api/v1/docs/poster/poster` | create the poster `{project, size, template, from_abstract}`: title, authors, text and figures of the abstract are placed on it |
 | POST | `/api/v1/docs/poster/sync` | bring the poster up to date with the abstract `{project}` → `{changed, added}` |
+
+### Assets, Scientific Graphics and document fonts (0.22)
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/v1/docs/assets` | the Scientific Graphics kit (symbols, surfaces, frame and layout geometry), the user's library, colour favourites (`colours`: the preloaded Scientific Graphics group, then "My colours") and the palette theme |
+| GET | `/api/v1/docs/assets/file` | `?id=symbol:<id>`, `surface:<id>` or a library id → the picture |
+| POST | `/api/v1/docs/assets/place` | `{path, id}`: copy an asset into the deck's own `media/` → `{src, kind, w, h, name}` (portable: saved, copied, zipped with the deck) |
+| POST | `/api/v1/docs/assets/layout` | `{path, id, mode?}`: a ready-made block, page, or surface frame (`frame:<surface>`) as native items for this deck's page, fitted and grouped → `{items, box, mode, name, group}` |
+| POST | `/api/v1/docs/assets/add` | a picture as the body (`?name=&kind=asset|template&group=`); an SVG is cleaned (scripts, handlers, outside links) |
+| PATCH / DELETE | `/api/v1/docs/assets/item` | rename, regroup, tag `{id, name, group, tags}` / delete (`?id=`) |
+| POST | `/api/v1/docs/assets/duplicate` | `{id, name?}` |
+| POST | `/api/v1/docs/assets/export` | `{ids: []}` (empty: everything) → a bundle `.zip` with `mona-asset-bundle.json` |
+| POST | `/api/v1/docs/assets/import` | a bundle, a Scientific Graphics kit archive, a `.zip` of pictures, or one picture (`?name=`) → `{added, skipped, favourites}` |
+| PUT | `/api/v1/docs/assets/favourites` | `{colours: ['#RRGGBB', …]}` — the user's own colours |
+| POST | `/api/v1/docs/assets/studio` | `{name, width, height, edit?}`: a one-page drawing for the asset studio (`edit`: start from a copy of that asset) → `{path, edit, editable}` |
+| POST | `/api/v1/docs/assets/studio/save` | `{path, picture (SVG text or PNG data address), name, edit, keep_original}`; with `edit` and `keep_original: false` the user's asset is replaced, otherwise a new one is added (the kit is never replaced) |
+| POST / GET | `/api/v1/docs/assets/page` | keep a page as a template `{path, deck?, index, name}` / that template as a slide for this deck (`?path=&id=`, pictures copied, items scaled) |
+| GET | `/api/v1/docs/fonts` | the font families documents can use where Mona runs, and the fonts added to Mona |
+| POST | `/api/v1/docs/fonts/resolve` | `{families}` → `{fonts: [{requested, family, status: exact | substitute | fallback | none, styles, missing_styles, message}], problems}` |
+| GET | `/api/v1/docs/fonts/face` | `?family=&style=regular|bold|italic|bolditalic` → the font file the editors load (the one the exports use) |
+| POST / DELETE | `/api/v1/docs/fonts/add`, `/api/v1/docs/fonts/file` | add a font file (`?name=`, .ttf .otf .ttc) / remove one (`?name=`) |
 
 Event: `docs.changed {kind: latex | slides | poster | settings, path, by: you | agent | compile | overleaf | abstract, …}`.
 
@@ -329,6 +354,8 @@ Event: `docs.changed {kind: latex | slides | poster | settings, path, by: you | 
 | POST | `/api/v1/notes/{id}/tool` | `{op, args, others, as_new}`: run one operation (`pdf.compress`, `pdf.rotate`, `pdf.keep`, `pdf.delete`, `pdf.reverse`, `pdf.extract`, `pdf.split`, `pdf.merge`, `pdf.protect`, `pdf.unlock`, `pdf.metadata`, `pdf.sign` (`{placements: [{page, rect, signature}]}`), `pdf.annotate`, `pdf.text`, `pdf.images`, `image.edit`, `image.compress`, `image.convert`, `image.pdf`, `text.pdf`); answers `{note}` (changed in place, Undo keeps the old file) or `{created: [notes]}`, and `text` |
 | POST | `/api/v1/notes/tools/merge` | `{ids}`: PDFs merged, or pictures put into one PDF, as a new note |
 | POST | `/api/v1/notes/{id}/ask` | `{question, selection, page}`: a message in the note's own chat (made the first time) with the note's text and the passage; answers `{chat, run}` |
+| POST | `/api/v1/notes/{id}/prompt` | 0.22: `{backend, text?, style?}` — the chosen model rewrites the note (or `text`) as a structured prompt, in a hidden chat of its own → `{job}` |
+| GET / DELETE | `/api/v1/notes/prompt/{job}` | `{state: running | done | error | asking, text, model, backend, error}` (the hidden chat is removed once read) / cancel |
 | GET | `/api/v1/signatures` | 0.16: the saved signatures `{signatures: [{id, name, width, height, created}]}` |
 | POST | `/api/v1/signatures` | 0.16: the body is a picture (a drawn PNG, or a photo or scan of a signature; a light background becomes transparent, the border is cut); `?name=` |
 | GET | `/api/v1/signatures/{sid}/image` | 0.16: the signature as a transparent PNG |

@@ -127,6 +127,8 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         r('GET', '/api/v1/providers', self.providers)
         r('POST', '/api/v1/providers', self.add_provider)
         r('DELETE', '/api/v1/providers/{id}', self.remove_provider)
+        r('PATCH', '/api/v1/providers/{id}', self.update_provider)             # 0.22
+        r('POST', '/api/v1/providers/models', self.provider_models)            # 0.22
         # ---- skills and tool servers
         r('GET', '/api/v1/skills', self.skills)
         r('POST', '/api/v1/skills/prepare', self.skill_prepare)
@@ -933,7 +935,10 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         from .. import updates
         release = updates.check()
         if release.get('error') or not release.get('newer'):
-            return {'ok': False, 'error': release.get('error') or 'Already up to date.', 'version': release.get('version')}
+            # 0.22: "current" tells the page that nothing was wrong: this engine simply has the release already (the
+            # one button then still updates the app window of the device that pressed it)
+            return {'ok': False, 'error': release.get('error') or 'Already up to date.', 'version': release.get('version'),
+                    'current': not release.get('error')}
         if q.get('hosted'):                       # inside a host app: into the user versions folder
             if (q.device or {}).get('kind') != 'local':
                 raise PermissionError('a host app updates its own copy from this computer')
@@ -1024,6 +1029,29 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
                                  str(q.get('base', '')), str(q.get('api_key', '')))
         self.call(self.engine.refresh_backends, timeout=60)
         return dict(conn, has_key=bool(ss.api_key(conn)))
+
+    def update_provider(self, q):
+        """0.22: ``{model, enabled: [...], label}`` — the main model of an account and the others to offer."""
+        from .. import settings_store as ss
+        body = q.body if isinstance(q.body, dict) else {}
+        fields = {k: body[k] for k in ('model', 'enabled', 'label') if k in body}
+        if 'model' in fields and not str(fields['model']).strip():
+            raise ValueError('an account needs a model')
+        if 'label' in fields:
+            fields['label'] = str(fields['label'])[:60]
+        conn = ss.update_connection(q.params['id'], **fields)
+        self.call(self.engine.refresh_backends, timeout=60)
+        return dict(conn, has_key=bool(ss.api_key(conn)))
+
+    def provider_models(self, q):
+        """0.22: the models an account offers: ``{id}`` of a saved account, or ``{provider, base, api_key}`` of one
+        being added (the key is used for this one request and not stored)."""
+        from .. import settings_store as ss
+        models = ss.discover_models(str(q.get('provider', '')), str(q.get('base', '')), str(q.get('api_key', '')),
+                                    str(q.get('id', '')))
+        if q.get('id'):
+            ss.update_connection(str(q.get('id')), models=models[:400])
+        return {'models': models[:400]}
 
     def remove_provider(self, q):
         from .. import settings_store as ss

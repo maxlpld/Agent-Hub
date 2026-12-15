@@ -82,6 +82,12 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
                         'group': 'local' if local else 'api', 'tools': False, 'provider': c['provider'],
                         'wire': meta['wire'], 'model': c['model'], 'base': c.get('base', ''), 'connection': c,
                         'account': c.get('label', ''), 'note': 'runs on this computer' if local else 'billed per token'})
+            # 0.22: the other models chosen for this account, each a choice of its own in every model picker
+            for extra in c.get('enabled') or []:
+                if not isinstance(extra, str) or not extra or extra == c['model']:
+                    continue
+                out.append(dict(out[-1], key=f"api:{c['id']}:{extra}", model=extra,
+                                label=f"{c.get('label') or meta['label']} · {extra}"))
         # a host's single legacy connection (e.g. SPM Studio's "Direct API" provider + model)
         if conf.get('provider') and conf.get('model') and conf.get('provider') != 'ollama':
             from .agents.security import CredentialStore

@@ -1,0 +1,26 @@
+figure.figsize: 3.5, 2.45
+figure.dpi: 144
+savefig.dpi: 600
+figure.constrained_layout.use: True
+font.family: sans-serif
+font.sans-serif: Arial, Liberation Sans, DejaVu Sans
+font.size: 9
+text.color: 182E39
+axes.labelcolor: 182E39
+axes.edgecolor: 526975
+axes.linewidth: .75
+axes.spines.top: False
+axes.spines.right: False
+axes.prop_cycle: cycler('color', ['BB5419','315EB3','006D70']) + cycler('linestyle', ['-', '--', ':'])
+xtick.color: 182E39
+ytick.color: 182E39
+xtick.labelsize: 8
+ytick.labelsize: 8
+lines.linewidth: 1.65
+lines.markersize: 4
+legend.frameon: False
+legend.fontsize: 8
+pdf.fonttype: 42
+svg.fonttype: none
+image.interpolation: nearest
+image.cmap: cividis

@@ -84,6 +84,10 @@ def start(root: Path | None = None, host: str = '127.0.0.1', port: int = 0, tick
             tick = Ticker(engine)
             engine.ticker = tick
             engine.loop.call_soon(tick.start)
+            try:                                          # 0.22: no LaTeX here yet → Mona's own engine, once
+                engine.documents.auto_latex()
+            except Exception:
+                pass
         handle = Handle(engine, server, lock, tick)
         engine.handle = handle
         return handle

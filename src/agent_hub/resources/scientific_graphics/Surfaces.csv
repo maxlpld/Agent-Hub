@@ -1,0 +1,49 @@
+Material,Face,Description,Filename
+Ag,(111),Triangular lattice,Ag(111).svg
+Ag,(100),Square lattice,Ag(100).svg
+Ag,(110),Rectangular rows,Ag(110).svg
+Au,(111),Triangular lattice,Au(111).svg
+Au,(100),Square lattice,Au(100).svg
+Au,(110),Rectangular rows,Au(110).svg
+Cu,(111),Triangular lattice,Cu(111).svg
+Cu,(100),Square lattice,Cu(100).svg
+Cu,(110),Rectangular rows,Cu(110).svg
+Pb,(111),Triangular lattice,Pb(111).svg
+Pb,(100),Square lattice,Pb(100).svg
+Pb,(110),Rectangular rows,Pb(110).svg
+Al,(111),Triangular lattice,Al(111).svg
+Al,(100),Square lattice,Al(100).svg
+Al,(110),Rectangular rows,Al(110).svg
+Pt,(111),Triangular lattice,Pt(111).svg
+Pt,(100),Square lattice,Pt(100).svg
+Pt,(110),Rectangular rows,Pt(110).svg
+Pd,(111),Triangular lattice,Pd(111).svg
+Pd,(100),Square lattice,Pd(100).svg
+Pd,(110),Rectangular rows,Pd(110).svg
+Ni,(111),Triangular lattice,Ni(111).svg
+Ni,(100),Square lattice,Ni(100).svg
+Ni,(110),Rectangular rows,Ni(110).svg
+KCl,(001),K⁺ and Cl⁻ · alternating sites,KCl(001).svg
+KCl,(110),K⁺ and Cl⁻ · alternating rows,KCl(110).svg
+KCl,(111) · K⁺ termination,K⁺ termination · ideal polar plane,KCl(111) K⁺.svg
+KCl,(111) · Cl⁻ termination,Cl⁻ termination · ideal polar plane,KCl(111) Cl⁻.svg
+NaCl,(001),Na⁺ and Cl⁻ · alternating sites,NaCl(001).svg
+NaCl,(110),Na⁺ and Cl⁻ · alternating rows,NaCl(110).svg
+NaCl,(111) · Na⁺ termination,Na⁺ termination · ideal polar plane,NaCl(111) Na⁺.svg
+NaCl,(111) · Cl⁻ termination,Cl⁻ termination · ideal polar plane,NaCl(111) Cl⁻.svg
+KBr,(001),K⁺ and Br⁻ · alternating sites,KBr(001).svg
+KBr,(110),K⁺ and Br⁻ · alternating rows,KBr(110).svg
+KBr,(111) · K⁺ termination,K⁺ termination · ideal polar plane,KBr(111) K⁺.svg
+KBr,(111) · Br⁻ termination,Br⁻ termination · ideal polar plane,KBr(111) Br⁻.svg
+NaBr,(001),Na⁺ and Br⁻ · alternating sites,NaBr(001).svg
+NaBr,(110),Na⁺ and Br⁻ · alternating rows,NaBr(110).svg
+NaBr,(111) · Na⁺ termination,Na⁺ termination · ideal polar plane,NaBr(111) Na⁺.svg
+NaBr,(111) · Br⁻ termination,Br⁻ termination · ideal polar plane,NaBr(111) Br⁻.svg
+LiF,(001),Li⁺ and F⁻ · alternating sites,LiF(001).svg
+LiF,(110),Li⁺ and F⁻ · alternating rows,LiF(110).svg
+LiF,(111) · Li⁺ termination,Li⁺ termination · ideal polar plane,LiF(111) Li⁺.svg
+LiF,(111) · F⁻ termination,F⁻ termination · ideal polar plane,LiF(111) F⁻.svg
+KI,(001),K⁺ and I⁻ · alternating sites,KI(001).svg
+KI,(110),K⁺ and I⁻ · alternating rows,KI(110).svg
+KI,(111) · K⁺ termination,K⁺ termination · ideal polar plane,KI(111) K⁺.svg
+KI,(111) · I⁻ termination,I⁻ termination · ideal polar plane,KI(111) I⁻.svg

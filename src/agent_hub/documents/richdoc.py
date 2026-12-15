@@ -1173,9 +1173,26 @@ def to_rtf(blocks: list, doc: dict | None = None, images=None) -> bytes:
 
 
 # ============================================================================ a page that stands alone (HTML, PDF)
-def standalone_html(html: str, doc: dict | None = None, media=None, title: str = '') -> str:
+def doc_families(doc: dict | None) -> list[str]:
+    """0.22: the font names an abstract uses (its page font, the fonts of its styles and of its text)."""
+    from . import fonts
+    doc = doc or {}
+    styles = role_styles(doc)
+    names = [_first_font(styles['base'].get('font-family', '')) or 'Times New Roman']
+    names += [_first_font(props['font-family']) for props in styles.values() if props.get('font-family')]
+    names += ['Arial']                                        # the placeholder of an empty figure
+    out, seen = [], set()
+    for name in names + fonts.families_in(doc.get('html') or ''):
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    return out
+
+
+def standalone_html(html: str, doc: dict | None = None, media=None, title: str = '', font_css: str = '') -> str:
     """The abstract as one HTML file: its stylesheet, the page size for printing, pictures inside the file.
-    ``media(path) -> (bytes, mime type)`` gives the pictures of ``media/``."""
+    ``media(path) -> (bytes, mime type)`` gives the pictures of ``media/``. ``font_css`` (0.22): ``@font-face``
+    rules giving each font name of the document the very font files the editor shows (``fonts.face_css``)."""
     doc = doc or {}
     box = page_box(doc.get('page'))
     t, r, b, l_ = box['margins']
@@ -1193,6 +1210,7 @@ def standalone_html(html: str, doc: dict | None = None, media=None, title: str =
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{escape(title or doc.get("title") or "Abstract")}</title>\n<style>\n'
+            f'{font_css}\n'
             f'@page {{ size: {box["width"]}mm {box["height"]}mm; margin: {t}mm {r}mm {b}mm {l_}mm; }}\n'
             'html, body { margin: 0; padding: 0; }\n'
             f'{css}\n'

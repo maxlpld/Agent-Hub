@@ -206,6 +206,29 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Posters edited with the presentation editor on one page of a poster size (A0, A1, 36 × 48 in; portrait or landscape); PDF at the size of the paper | ✓ | ✓ | import from .pptx |
 | Mona's pane in the abstract editor: the chat works in the project folder | ✓ | ✓ | |
 
+## Design studio, Scientific Graphics and document fonts (0.22)
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Scientific Graphics in Presentations and Posters: symbols (filled and outline), surface frames by material and face (all 48, the (111) salt terminations included), ready-made blocks and full pages; thumbnails and search; works offline | ✓ | ✓ | `resources/scientific_graphics`, built by `tools/build_scientific_graphics.py` |
+| Surface frames: the pastel lattice and an empty picture box for the scan (fit inside), label and acquisition settings as editable text, one group; Add / Change the scan, Change the surface; Insert frame or Use as page background (this page or every page) | ✓ | ✓ | schematic lattices |
+| Colour favourites: the Scientific Graphics palette preloaded, plus your own colours, next to every colour of the slide, poster and abstract editors; the palette as a theme only when asked | ✓ | ✓ | interface themes unchanged |
+| Templates: "Scientific Graphics" presentation template and two A0 poster templates; SVG files and pages kept as templates | ✓ | ✓ | |
+| Assets: your own pictures and drawings, groups, Create asset (the studio), Edit (a copy by default; "Keep original" off replaces it), import and export as a bundle | ✓ | ✓ | `<documents>/Templates/Assets` |
+| Editing: groups, layers (name, hide, lock, order), one step forward or back, align and space evenly, polygons, stars, free paths with editable points, crop, flip, ellipse mask, picture adjustments, recolouring an SVG, background fit | ✓ | ✓ | the .pptx keeps groups and outlines |
+| One source of fonts: the editors use the font files of the computer where Mona runs, the exports the same files; a missing font is named with "Add a font…" | ✓ | ✓ | Settings: File › Document fonts |
+| Export as SVG (vector), print to PDF at the poster's paper size, PDF and PNG drawn from the page itself | n/a | ✓ | |
+
+## Notes to prompt, AI accounts, LaTeX, updates (0.22)
+
+| Feature | Engine | Web | Note |
+|---|---|---|---|
+| Dictate into a note: the microphone of the message box, Ctrl+Space, hold F11 | ✓ | ✓ | words go to the caret |
+| Notes → prompt: the model you choose writes a structured prompt; read and change it, then send it to a new or existing chat or project with the model you choose there | ✓ | ✓ | |
+| AI accounts: Gemini, OpenAI, Anthropic, OpenRouter, Mistral, DeepSeek, xAI, Groq, Together, Fireworks, Cerebras, Perplexity, local servers; Find models; several models per account | ✓ | ✓ | |
+| LaTeX out of the box: the installers and the first start install Mona's own LaTeX engine where there is none; Settings › Code › LaTeX has one button with progress | ✓ | ✓ | `agent-hub latex status | install` |
+| One Update button updates the server and the app window together; a window updated but not restarted is finished | ✓ | ✓ | |
+
 ## Interface and host
 
 | Feature | Engine | Web | Native | Note |

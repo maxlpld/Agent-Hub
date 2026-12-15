@@ -6,10 +6,14 @@
 // 0.15: plain-text notes, and files as notes — import (button or drop) a Markdown or text file, a PDF, a picture or
 // any file; PDFs open in the reader (highlights, Ask Mona, tools), pictures can be edited, every change is on the
 // engine, and the reading goes on where it stopped, on any device.
+// 0.22: dictate into a note with the microphone of the message box (same button, Ctrl+Space, hold F11), and turn
+// long written or dictated notes into a structured prompt — written by the model you pick, then sent to a new or an
+// existing chat or project, with the model that answers chosen again before it goes.
 import { api } from './api.js';
 import { h, icon, button, toast, dialog, confirmDialog, put, markdown, timeAgo, menu } from './ui.js';
 import { FileNoteView, AskPanel, saveBlob } from './notefile.js';
 import { kindIcon } from './preview.js';
+import { Dictation } from './voice.js';
 
 const DRAFTS = 'mona-note-drafts';
 const OPEN = 'mona-notes-open';
@@ -150,15 +154,139 @@ export class NotesView {
     const view = plain ? h('span', { class: 'chip small' }, 'Plain text') : button(this.preview ? 'Edit' : 'Preview', { kind: 'small', icon: this.preview ? 'edit' : 'eye',
       onclick: () => { if (!this.preview) this.current.body = this.body.value; this.preview = !this.preview; this.renderEditor(); } });
     const askBtn = button('Ask Mona', { kind: 'small', icon: 'ai', onclick: () => this.openAsk() });
+    // 0.22: the microphone of the message box, for the note (same button and shortcuts), and notes → prompt
+    const mic = button('Voice (hold F11, or Ctrl+Space)', { icon: 'mic', iconOnly: true, kind: 'ghost mic', onclick: () => this.dictate() });
+    mic.setAttribute('aria-pressed', 'false');
+    this.setDictation(mic);
+    const promptBtn = button('To prompt', { kind: 'small', icon: 'prompt-magic', title: 'Turn these notes into a structured prompt, then send it to a chat or a project', onclick: () => this.toPrompt() });
     const more = button('More', { kind: 'ghost small', icon: 'more', iconOnly: true, onclick: () => this.moreMenu(more) });
     const back = phone() ? button('Notes', { kind: 'ghost small', icon: 'chevron-left', onclick: async () => { await this.flush(); this.current = null; this.renderEditor(); this.refreshList(); } }) : null;
     this.saveState = h('span', {}, '');
     put(this.editorEl, h('div', { class: 'note-editor' },
-      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), pin, view, askBtn, more),
+      h('div', { class: 'note-toolbar' }, back, proj, this.tagsIn, h('span', { class: 'grow' }), mic, pin, view, promptBtn, askBtn, more),
       this.titleIn, this.preview ? this.previewEl : this.body,
       h('div', { class: 'note-foot muted small-text' }, `Created ${new Date(n.created).toLocaleDateString()}`, this.saveState)));
     if (this.ask) this.editorEl.append(this.ask.el);
     if (this.preview) this.previewEl.innerHTML = markdown(n.body || '') || '<p class="muted">Empty</p>';
+  }
+
+  // ------------------------------------------------------------------ 0.22: dictation, as in the message box
+  setDictation(button) {
+    if (this.dictation) this.dictation.destroy();
+    this.dictation = new Dictation({ button, api, toast, target: () => {
+      if (this.preview) { this.preview = false; this.renderEditor(); }          // words go into the text, not its preview
+      return this.body && this.body.isConnected ? this.body : null;
+    } });
+  }
+
+  dictate() {
+    if (this.preview && this.current && this.current.kind !== 'file') {
+      // the note is switched to its text first; the new button takes over the recording
+      this.preview = false; this.renderEditor();
+    }
+    if (this.dictation) this.dictation.toggle();
+  }
+
+  // ------------------------------------------------------------------ 0.22: notes → prompt → a chat or a project
+  backendChoices() { return [['auto', 'Auto']].concat((this.state.backends || []).map((b) => [b.key, b.label])); }
+
+  async toPrompt() {
+    const n = this.current;
+    if (!n) return;
+    await this.flush();
+    try { this.state.backends = (await api.get('/api/v1/backends')).backends; } catch {}
+    const whole = n.kind === 'file' ? '' : (this.body ? this.body.value : n.body || '');
+    const picked = this.body && this.body.selectionEnd > this.body.selectionStart ? this.body.value.slice(this.body.selectionStart, this.body.selectionEnd).trim() : '';
+    if (n.kind !== 'file' && !whole.trim()) { toast('This note is empty: write or dictate something first'); return; }
+    const model = h('select', { 'aria-label': 'Model that writes the prompt' }, this.backendChoices().map(([k, l]) => h('option', { value: k }, l)));
+    const onlySel = picked.length > 20 ? h('input', { type: 'checkbox' }) : null;
+    const style = h('input', { type: 'text', placeholder: 'Optional: for whom, how detailed, which language …', 'aria-label': 'Wishes for the prompt' });
+    const first = await dialog('Notes to prompt', h('div', { class: 'form' },
+      h('p', { class: 'muted small-text' }, 'A model rewrites your notes as one structured prompt: goal, context, steps, constraints, expected result. You read and change it before it is sent anywhere.'),
+      h('label', { class: 'field' }, h('span', {}, 'Model that writes the prompt'), model),
+      onlySel ? h('label', { class: 'check' }, onlySel, ' Only the selected text') : null,
+      h('label', { class: 'field' }, h('span', {}, 'Wishes'), style)),
+    [{ label: 'Cancel' }, { label: 'Write the prompt', kind: 'primary', icon: 'prompt-magic', value: () => 'go' }]);
+    if (first !== 'go') return;
+    const text = await this.writePrompt(n, { backend: model.value, text: onlySel && onlySel.checked ? picked : '', style: style.value.trim() });
+    if (text === null) return;
+    await this.sendPrompt(n, text, { backend: model.value, text: onlySel && onlySel.checked ? picked : '', style: style.value.trim() });
+  }
+
+  // the model at work: the prompt appears as it is written; Cancel stops it
+  async writePrompt(n, options) {
+    let job;
+    try { job = (await api.post(`/api/v1/notes/${n.id}/prompt`, options)).job; } catch (e) { toast(e.message, 'error'); return null; }
+    const preview = h('pre', { class: 'prompt-stream', 'aria-live': 'polite' }, '');
+    const state = h('span', { class: 'muted small-text', role: 'status' }, 'The model is writing…');
+    let cancelled = false; let result = null; let closeIt = null;
+    const shown = dialog('Writing the prompt', h('div', { class: 'form' }, state, preview), [{ label: 'Cancel', value: () => { cancelled = true; return 'cancel'; } }]);
+    shown.then(() => { cancelled = cancelled || !result; });
+    closeIt = () => { const o = preview.closest('.overlay'); if (o) o.remove(); };
+    while (!cancelled) {
+      await new Promise((r) => setTimeout(r, 450));
+      if (cancelled) break;
+      let r;
+      try { r = await api.get('/api/v1/notes/prompt/' + job); } catch (e) { result = { state: 'error', error: e.message }; break; }
+      if (r.state === 'running') { preview.textContent = r.text || ''; preview.scrollTop = preview.scrollHeight; if (r.info) state.textContent = r.info; continue; }
+      result = r;
+      break;
+    }
+    if (cancelled && !result) { api.del('/api/v1/notes/prompt/' + job).catch(() => {}); return null; }
+    closeIt();
+    if (result.state === 'asking') { toast(result.error, 'error'); location.hash = '#/chat/' + result.chat; return null; }
+    if (result.state !== 'done') { toast('No prompt was written: ' + (result.error || 'the model stopped'), 'error'); return null; }
+    return result.text;
+  }
+
+  // read, change, choose where it goes and which model answers, send
+  async sendPrompt(n, text, options) {
+    let chats = [];
+    try { chats = (await api.get('/api/v1/chats')).chats || []; } catch {}
+    const projects = this.state.projects || [];
+    const area = h('textarea', { class: 'prompt-text', rows: 14, 'aria-label': 'The prompt', spellcheck: 'true' });
+    area.value = text;
+    const where = h('select', { 'aria-label': 'Send to' }, [['new-chat', 'A new chat'], ['new-project', 'A new project'], ['chat', 'An existing chat'], ['project', 'An existing project']]
+      .filter(([k]) => (k !== 'chat' || chats.length) && (k !== 'project' || projects.length)).map(([k, l]) => h('option', { value: k }, l)));
+    const chatSel = h('select', { 'aria-label': 'Chat' }, chats.slice(0, 200).map((c) => h('option', { value: c.id }, (c.title || 'Chat') + (c.project ? ' · ' + this.projectName(c.project) : ''))));
+    const projSel = h('select', { 'aria-label': 'Project' }, projects.map((p) => h('option', { value: p.id, selected: p.id === n.project }, p.name)));
+    const projName = h('input', { type: 'text', placeholder: 'Project name', value: n.title || '', 'aria-label': 'Name of the new project' });
+    const model = h('select', { 'aria-label': 'Model that answers' }, this.backendChoices().map(([k, l]) => h('option', { value: k }, l)));
+    const extra = h('div', {});
+    const sync = () => {
+      const k = where.value;
+      put(extra, k === 'chat' ? h('label', { class: 'field' }, h('span', {}, 'Chat'), chatSel) : k === 'project' ? h('label', { class: 'field' }, h('span', {}, 'Project'), projSel)
+        : k === 'new-project' ? h('label', { class: 'field' }, h('span', {}, 'Name of the new project'), projName) : null);
+      if (k === 'chat') { const c = chats.find((x) => x.id === chatSel.value); model.value = (c && c.backend && [...model.options].some((o) => o.value === c.backend)) ? c.backend : 'auto'; }
+    };
+    where.addEventListener('change', sync);
+    chatSel.addEventListener('change', sync);
+    sync();
+    const answer = await dialog('Your prompt', h('div', { class: 'form prompt-dialog' }, area,
+      h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', {}, 'Send to'), where), h('label', { class: 'field grow' }, h('span', {}, 'Model that answers'), model)), extra),
+    [{ label: 'Close' }, { label: 'Copy', icon: 'copy', value: () => { navigator.clipboard.writeText(area.value).then(() => toast('Prompt copied')).catch(() => toast('Copying is not allowed here', 'error')); return false; } },
+      { label: 'Write again', icon: 'refresh', value: () => 'again' }, { label: 'Send', kind: 'primary', icon: 'send', value: () => 'send' }]);
+    if (answer === 'again') { const next = await this.writePrompt(n, options); if (next !== null) await this.sendPrompt(n, next, options); return; }
+    if (answer !== 'send') return;
+    const prompt = area.value.trim();
+    if (!prompt) { toast('The prompt is empty'); return; }
+    try {
+      let chatId = '';
+      if (where.value === 'chat') chatId = chatSel.value;
+      else {
+        let project = '';
+        if (where.value === 'project') project = projSel.value;
+        else if (where.value === 'new-project') {
+          const p = await api.post('/api/v1/projects', { name: projName.value.trim() || n.title || 'New project' });
+          project = p.id;
+          this.state.projects = (await api.get('/api/v1/projects')).projects || this.state.projects;
+        }
+        chatId = (await api.post('/api/v1/chats', { project, backend: model.value, title: (n.title || '').slice(0, 60) })).id;
+      }
+      await api.post(`/api/v1/chats/${chatId}/send`, { text: prompt, backend: model.value });
+      toast('Sent');
+      location.hash = '#/chat/' + chatId;
+    } catch (e) { toast('Not sent: ' + e.message, 'error'); }
   }
 
   moreMenu(anchor) {
@@ -166,6 +294,7 @@ export class NotesView {
     const asFile = n.kind === 'file';
     menu(anchor, [
       { label: 'Ask Mona (panel)', icon: 'ai', onclick: () => this.openAsk() },
+      { label: 'Turn into a prompt…', icon: 'prompt-magic', onclick: () => this.toPrompt() },
       !asFile ? { label: 'Make a PDF of this note', icon: 'file-pdf', onclick: () => this.textTool('text.pdf') } : null,
       !asFile ? { label: 'Download as a file', icon: 'download', onclick: () => saveBlob(new Blob([this.fields().body], { type: 'text/plain' }), (this.fields().title || 'note').replace(/[\\/:*?"<>|]+/g, '_') + (n.kind === 'txt' ? '.txt' : '.md')) } : null,
       !asFile ? { label: n.kind === 'txt' ? 'Turn into a Markdown note' : 'Turn into a plain-text note', icon: 'refresh', onclick: () => { this.current.kind = n.kind === 'txt' ? 'md' : 'txt'; this.changed(true); this.renderEditor(); } } : null,
@@ -228,6 +357,7 @@ export class NotesView {
     const viewBox = h('div', { class: 'note-file-box' });
     const editor = h('div', { class: 'note-editor file' },
       h('div', { class: 'note-toolbar' }, back, this.titleIn, h('span', { class: 'grow' }), proj, this.tagsIn, pin,
+        button('To prompt', { kind: 'small', icon: 'prompt-magic', title: 'Turn the text of this file into a structured prompt, then send it to a chat or a project', onclick: () => this.toPrompt() }),
         button('Ask Mona', { kind: 'small', icon: 'ai', onclick: () => this.openAsk() }), tools, more),
       this.body, viewBox,
       h('div', { class: 'note-foot muted small-text' }, `${(n.file || {}).name || ''} · added ${new Date(n.created).toLocaleDateString()}`, this.saveState));
@@ -427,6 +557,8 @@ export class NotesView {
 
   onKey(e) {
     const mod = e.ctrlKey || e.metaKey;
+    // 0.22: the dictation shortcuts of the message box, in a note
+    if (this.current && this.dictation && this.dictation.button.isConnected && ((e.ctrlKey && e.key === ' ') || e.key === 'F11')) { this.dictation.key(e); return; }
     if (mod && e.key === 's') { e.preventDefault(); this.flush(); }
     else if (mod && e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); this.create(); }
     else if (mod && e.key.toLowerCase() === 'e' && this.current) { e.preventDefault(); this.preview = !this.preview; this.renderEditor(); }

@@ -11,6 +11,8 @@ import { pickFiles } from './latex.js';
 import { formulaFor } from './slides.js';
 import { bridge } from './bridge.js';
 import { saveAs } from './save.js';
+import { ensureFonts, familiesIn, reportFonts, fontList, fontsDialog } from './fonts.js';
+import { library } from './assets.js';
 
 const B = '/api/v1/docs/poster';
 const qs = (o) => '?' + new URLSearchParams(o).toString();
@@ -181,6 +183,33 @@ export class AbstractEditor {
     this.refreshStatus();
     this.reportOpen();
     try { document.execCommand('styleWithCSS', false, true); document.execCommand('defaultParagraphSeparator', false, 'p'); } catch {}
+    this.fontKey = '';
+    this.loadFonts();
+  }
+
+  // 0.22: the fonts of the abstract are those of the computer where Mona runs (fonts.js) — the same files its PDF is
+  // made with, so the page and the PDF show the same font and break their lines at the same places. A font that is
+  // replaced is named once.
+  fontNames() {
+    const styles = (this.doc && this.doc.styles) || {};
+    const names = [(styles.base || {})['font-family'] || 'Times New Roman'];
+    for (const props of Object.values(styles)) if (props && props['font-family']) names.push(props['font-family']);
+    names.push('Arial');                                  // the place holder of an empty figure
+    return names.concat(familiesIn(this.page ? this.page.innerHTML : (this.doc && this.doc.html) || ''));
+  }
+
+  async loadFonts(again = false) {
+    if (!this.doc) return [];
+    const names = this.fontNames();
+    const key = names.join('|');
+    if (!again && key === this.fontKey) return this.fontInfos || [];
+    this.fontKey = key;
+    let infos = [];
+    try { infos = await ensureFonts(names); } catch { return []; }
+    this.fontInfos = infos;
+    if (this.page && this.page.isConnected) this.refreshStatus();      // the page count follows the real widths
+    reportFonts(infos);
+    return infos;
   }
 
   setHtml(html) {
@@ -321,6 +350,7 @@ export class AbstractEditor {
   fileMenu(anchor) {
     menu(anchor, [
       { label: 'Page setup…', icon: 'file', onclick: () => this.pageSetup() },
+      { label: 'Document fonts…', icon: 'font', onclick: () => fontsDialog(this.fontNames(), () => this.loadFonts(true)) },
       { label: 'Rename the project…', icon: 'rename', onclick: () => this.rename() },
       '-',
       { label: 'Save as template…', icon: 'template', onclick: () => this.saveTemplate() },
@@ -357,13 +387,14 @@ export class AbstractEditor {
         notice(`The PDF has ${r.pages} pages — the limit is ${r.page_limit}.`, { iconName: 'warning', detail: 'Shorten the text, make the figure smaller, or change the limit in File › Page setup.' });
       }
       for (const w of r.warnings || []) notice('Check the file: something could not be put in it.', { iconName: 'warning', detail: w, seconds: 14 });
+      if (format === 'pdf' && r.fonts) reportFonts(r.fonts.fonts || [], 'the PDF shows the same fonts as this page');     // 0.22
     } catch (e) {
       // without a PDF renderer on the engine computer a browser can still print to a PDF file
       if (format === 'pdf' && /PDF renderer/.test(e.message) && !bridge()) { toast('No PDF renderer where Mona runs: choose “Save as PDF” in the print window.'); this.print(); } else toast(e.message, 'error');
     } finally { if (t) t.remove(); }
   }
 
-  print() {
+  async print() {
     if (bridge()) { toast('The app window cannot print a page: export the PDF (Export › PDF) and print that file.'); return; }
     const b = this.box();
     const holder = h('div', { class: 'print-abstract' }, h('div', { class: 'ab-page' }));
@@ -372,7 +403,16 @@ export class AbstractEditor {
     const style = h('style', {}, `@page { size: ${b.w}mm ${b.h}mm; margin: ${b.m.map((v) => v + 'mm').join(' ')}; } ` +
       '@media print { body > *:not(.print-abstract) { display: none !important; } html, body { height: auto !important; overflow: visible !important; background: #fff !important; } .print-abstract { display: block !important; } }');
     document.body.append(style, holder);
-    setTimeout(() => { window.print(); setTimeout(() => { holder.remove(); style.remove(); }, 1000); }, 300);
+    // 0.22: printed once the fonts and the pictures are really there (no fixed wait)
+    try {
+      await this.loadFonts();
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      await Promise.all([...holder.querySelectorAll('img')].map((im) => (im.complete ? null : new Promise((res) => { im.onload = res; im.onerror = res; setTimeout(res, 6000); }))));
+    } catch { /* print what there is */ }
+    const done = () => { window.removeEventListener('afterprint', done); holder.remove(); style.remove(); };
+    window.addEventListener('afterprint', done);
+    setTimeout(done, 120000);
+    window.print();
   }
 
   async downloadProject() {
@@ -452,6 +492,7 @@ export class AbstractEditor {
   async restyle() {
     try { this.css = (await api.post(`${B}/styles`, { abstract: Object.assign({}, this.doc, { html: '' }) })).css; } catch {}
     this.applyPage();
+    this.loadFonts();
   }
 
   // ------------------------------------------------------------------ abstract → poster
@@ -540,6 +581,7 @@ export class AbstractEditor {
         } else { this.saving = false; this.dirty = false; await this.open(); return; }
       } else this.mtime = r.mtime;
       this.doc.html = html;
+      this.loadFonts();                                     // a font typed or pasted in since the last save
       this.dirty = this.html() !== html;
       if (this.dirty) this.saveTimer = setTimeout(() => this.save(), 1200);
     } catch (e) {
@@ -721,11 +763,28 @@ export class AbstractEditor {
       (ov.roles || []).map((r) => h('option', { value: r.role }, r.label)));
     this.fontBox = h('select', { class: 'font-box', title: 'Font', 'aria-label': 'Font', onchange: () => this.setFont(this.fontBox.value) },
       h('option', { value: '' }, 'Font'), (ov.fonts || []).map((f) => h('option', { value: f.name }, f.name)));
+    const fontBox = this.fontBox;
+    fontList().then((list) => {                          // 0.22: every font of the computer where Mona runs
+      const known = new Set((ov.fonts || []).map((f) => f.name.toLowerCase()));
+      const more = list.filter((f) => !known.has(f.family.toLowerCase()));
+      if (more.length && fontBox.isConnected) fontBox.append(h('optgroup', { label: 'Where Mona runs' }, more.map((f) => h('option', { value: f.family }, f.family))));
+    });
     this.sizeBox = h('input', { type: 'number', class: 'size-box', min: 5, max: 96, step: 0.5, value: 11, title: 'Font size (pt)', 'aria-label': 'Font size' });
     this.sizeBox.addEventListener('change', () => this.setSize(+this.sizeBox.value));
     this.sizeBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.setSize(+this.sizeBox.value); this.useRange(); } });
     const swatches = (list, fn, none) => h('div', { class: 'ab-swatches' }, list.map((c) => keep(h('button', { type: 'button', class: 'ab-swatch', title: c, style: { background: c }, onclick: () => fn(c) }))),
       none ? keep(button(none, { kind: 'small', onclick: () => fn('') })) : null);
+    // 0.22: the favourites shared with the presentation and poster editors, under the usual colours
+    const favourites = (fn) => {
+      const box = h('div', { class: 'ab-favourites' });
+      const one = (c) => keep(h('button', { type: 'button', class: 'ab-swatch', title: `${c.name}${c.role ? ' · ' + c.role : ''} · ${c.hex}`, 'aria-label': c.name, 'data-colour': c.hex,
+        style: { background: c.hex }, onclick: () => fn(c.hex) }));
+      library.load().then((data) => {
+        const groups = (data.colours || []).filter((g) => g.swatches.length);
+        put(box, groups.map((g) => h('div', { class: 'swatch-group' }, h('div', { class: 'swatch-title' }, g.name), h('div', { class: 'ab-swatches' }, g.swatches.map(one)))));
+      }).catch(() => {});
+      return box;
+    };
     put(this.ribbonEl,
       b('Undo', 'undo', 'Undo (Ctrl+Z)', () => this.undo()), b('Redo', 'redo', 'Redo (Ctrl+Y)', () => this.redo()), sep(),
       this.roleBox, this.fontBox,
@@ -735,7 +794,7 @@ export class AbstractEditor {
       b('Bold', 'bold', 'Bold (Ctrl+B)', () => this.exec('bold'), 'bold'), b('Italic', 'italic', 'Italic (Ctrl+I)', () => this.exec('italic'), 'italic'),
       b('Underline', 'underline', 'Underline (Ctrl+U)', () => this.exec('underline'), 'underline'), b('Strike through', 'strike', 'Strike through', () => this.exec('strikeThrough'), 'strikeThrough'),
       b('Subscript', 'subscript', 'Subscript (Ctrl+,)', () => this.exec('subscript'), 'subscript'), b('Superscript', 'superscript', 'Superscript (Ctrl+.)', () => this.exec('superscript'), 'superscript'),
-      b('Text colour', 'palette', 'Text colour', (e) => popover(e.currentTarget, swatches(COLOURS, (c) => this.exec('foreColor', c)), { label: 'Text colour' })),
+      b('Text colour', 'palette', 'Text colour', (e) => popover(e.currentTarget, h('div', {}, swatches(COLOURS, (c) => this.exec('foreColor', c)), favourites((c) => this.exec('foreColor', c))), { label: 'Text colour' })),
       b('Highlight', 'highlight', 'Highlight colour', (e) => popover(e.currentTarget, swatches(MARKS, (c) => this.highlight(c), 'None'), { label: 'Highlight' })),
       b('Clear formatting', 'clear-format', 'Clear the formatting of the selection', () => this.clearFormat()), sep(),
       b('Align left', 'align-left', 'Align left (Ctrl+Shift+L)', () => this.align('left'), 'left'), b('Centre', 'align-center', 'Centre (Ctrl+Shift+E)', () => this.align('center'), 'center'),
@@ -782,6 +841,7 @@ export class AbstractEditor {
     if (!name) return;
     const font = ((this.overview || {}).fonts || []).find((f) => f.name === name);
     this.exec('fontName', font ? font.css : name);
+    this.loadFonts();
   }
 
   setSize(pt) {

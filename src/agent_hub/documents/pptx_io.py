@@ -38,6 +38,30 @@ def _rgb(value, fallback='000000'):
     return RGBColor.from_string(value.upper())
 
 
+def _edited(item: dict) -> bool:
+    crop = item.get('crop')
+    return bool((isinstance(crop, list) and any(crop)) or item.get('filters') or item.get('flip_h')
+                or item.get('flip_v') or item.get('mask'))
+
+
+def _outline(item: dict) -> list[tuple[float, float]] | None:
+    """The corners of a polygon, a star or a path as fractions of its box (the twin of slides.js)."""
+    import math
+    form = item.get('shape')
+    if form == 'path':
+        points = [(float(p[0]), float(p[1])) for p in item.get('points') or [] if len(p) >= 2]
+        return points if len(points) >= 2 else None
+    sides = max(3, min(24, int(item.get('sides') or 5)))
+    inner = max(0.05, min(0.95, float(item.get('inner') or 0.45))) if form == 'star' else 0.0
+    count = sides * 2 if inner else sides
+    out = []
+    for i in range(count):
+        angle = -math.pi / 2 + i * 2 * math.pi / count
+        radius = inner if inner and i % 2 else 1.0
+        out.append((0.5 + math.cos(angle) * radius / 2, 0.5 + math.sin(angle) * radius / 2))
+    return out
+
+
 def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
     """``rasterize(item) -> Path`` gives a PNG for LaTeX boxes and SVG images (done by the engine, see documents.render)."""
     _pptx()
@@ -64,12 +88,35 @@ def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
             fill = slide.background.fill
             fill.solid()
             fill.fore_color.rgb = _rgb(bg, 'FFFFFF')
+        # 0.22: the page's background picture (a surface lattice, a template) lies behind everything, as the page
+        # shows it (the editor sends the picture: a .pptx has no "fit" for a background)
+        backdrop = rasterize({'id': 'bg:' + str(slide_data.get('id', ''))})
+        if backdrop:
+            picture = slide.shapes.add_picture(str(backdrop), 0, 0, prs.slide_width, prs.slide_height)
+            picture.name = 'Background'
+        groups: dict = {}
         for item in slide_data.get('items', []):
             kind = item['type']
+            if item.get('hidden'):                          # 0.22: a hidden layer is not exported
+                continue
             x, y, iw, ih = emu(item['x']), emu(item['y']), emu(item['w']), emu(item['h'])
             shape = None
+            shapes = slide.shapes
+            if item.get('group') and kind != 'video':       # 0.22: a group stays a group (a movie cannot be in one)
+                if item['group'] not in groups:
+                    groups[item['group']] = slide.shapes.add_group_shape()
+                shapes = groups[item['group']].shapes
+            if kind in ('image', 'gif') and not item.get('src'):
+                # an empty picture box: a pale frame of the same size, to put the picture on
+                shape = shapes.add_shape(MSO_SHAPE.RECTANGLE, x, y, iw, ih)
+                shape.fill.solid()
+                shape.fill.fore_color.rgb = _rgb('#EBF6F4')
+                shape.line.color.rgb = _rgb('#89DACC')
+                shape.shadow.inherit = False
+                shape.name = item.get('name') or 'Empty picture box'
+                continue
             if kind == 'text':
-                shape = slide.shapes.add_textbox(x, y, iw, ih)
+                shape = shapes.add_textbox(x, y, iw, ih)
                 frame = shape.text_frame
                 frame.word_wrap = True
                 frame.vertical_anchor = {'middle': MSO_ANCHOR.MIDDLE, 'bottom': MSO_ANCHOR.BOTTOM}.get(
@@ -81,11 +128,15 @@ def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
             elif kind in ('latex',) or (kind == 'image' and str(item.get('src', '')).lower().endswith('.svg')):
                 png = rasterize(item)
                 if png:
-                    shape = slide.shapes.add_picture(str(png), x, y, iw, ih)
+                    shape = shapes.add_picture(str(png), x, y, iw, ih)
             elif kind in ('image', 'gif'):
                 source = project_dir / item.get('src', '')
-                if source.is_file():
-                    shape = slide.shapes.add_picture(str(source), x, y, iw, ih)
+                # 0.22: a cropped, masked, flipped or adjusted picture goes as the page shows it (sent by the editor)
+                edited = rasterize(item) if kind == 'image' and _edited(item) else None
+                if edited:
+                    shape = shapes.add_picture(str(edited), x, y, iw, ih)
+                elif source.is_file():
+                    shape = shapes.add_picture(str(source), x, y, iw, ih)
             elif kind == 'video':
                 source = project_dir / item.get('src', '')
                 if source.is_file():
@@ -96,9 +147,33 @@ def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
                                                    mime_type=mime)
             elif kind == 'shape':
                 form = item.get('shape', 'rect')
-                if form in ('line', 'arrow'):
+                points = _outline(item) if form in ('polygon', 'star', 'path') else None
+                smooth = rasterize(item) if form == 'path' and item.get('smooth') else None
+                if smooth:                                  # a curve: the picture the page shows
+                    shape = shapes.add_picture(str(smooth), x, y, iw, ih)
+                elif points:
+                    # 0.22: polygons, stars and paths stay editable outlines (a freeform)
+                    builder = shapes.build_freeform(emu(item['x'] + points[0][0] * item['w']),
+                                                    emu(item['y'] + points[0][1] * item['h']))
+                    closed = form != 'path' or bool(item.get('closed'))
+                    builder.add_line_segments([(emu(item['x'] + px * item['w']), emu(item['y'] + py * item['h']))
+                                               for px, py in points[1:]], close=closed)
+                    shape = builder.convert_to_shape()
+                    if closed and item.get('fill_color'):
+                        shape.fill.solid()
+                        shape.fill.fore_color.rgb = _rgb(item['fill_color'])
+                    else:
+                        shape.fill.background()
+                    width = float(item.get('line_width') or 0)
+                    if item.get('line_color') and width > 0 or not closed:
+                        shape.line.color.rgb = _rgb(item.get('line_color') or item.get('fill_color'), '1A1D22')
+                        shape.line.width = Pt(max(1.0, width or 2.0) * scale)
+                    else:
+                        shape.line.fill.background()
+                    shape.shadow.inherit = False
+                elif form in ('line', 'arrow'):
                     cy = emu(item['y'] + item['h'] / 2)
-                    shape = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x, cy, x + iw, cy)
+                    shape = shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x, cy, x + iw, cy)
                     shape.line.color.rgb = _rgb(item.get('line_color') or item.get('fill_color'), '1A1D22')
                     shape.line.width = Pt(max(1.0, float(item.get('line_width') or 3)) * scale)
                     if form == 'arrow':
@@ -106,7 +181,7 @@ def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
                 else:
                     mso = {'ellipse': MSO_SHAPE.OVAL, 'rounded': MSO_SHAPE.ROUNDED_RECTANGLE,
                            'triangle': MSO_SHAPE.ISOSCELES_TRIANGLE}.get(form, MSO_SHAPE.RECTANGLE)
-                    shape = slide.shapes.add_shape(mso, x, y, iw, ih)
+                    shape = shapes.add_shape(mso, x, y, iw, ih)
                     if item.get('fill_color'):
                         shape.fill.solid()
                         shape.fill.fore_color.rgb = _rgb(item['fill_color'])
@@ -122,6 +197,8 @@ def export_pptx(deck: dict, project_dir, destination, rasterize) -> Path:
                         _fill_text(shape.text_frame, item['html'], theme, scale, Pt, PP_ALIGN)
             if shape is not None and item.get('rotation'):
                 shape.rotation = float(item['rotation'])
+            if shape is not None and item.get('name'):
+                shape.name = str(item['name'])[:80]
         if slide_data.get('notes'):
             slide.notes_slide.notes_text_frame.text = slide_data['notes']
     destination = Path(destination)

@@ -32,7 +32,7 @@ const SECTIONS = {
   agents: [['', 'sec_agents'], ["Pi's router", 'sec_pi_router'], ['', 'sec_worktrees_advanced']],
   research: [['Zotero', 'sec_zotero'], ['Consensus', 'sec_consensus'], ['Research agents', 'sec_research_agents']],
   commands: [['', 'page_commands']],
-  code: [['Editor', 'sec_code_editor'], ['Python', 'sec_code_python'], ['Access', 'sec_code_access']],
+  code: [['Editor', 'sec_code_editor'], ['Python', 'sec_code_python'], ['Access', 'sec_code_access'], ['', 'sec_code_latex']],
   routing: [['Profiles and limits', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
   permissions: [['', 'page_permissions']],
   mode: [['', 'page_mode'], ['Server guide', 'sec_guide'], ['Devices', 'page_devices']],
@@ -436,6 +436,8 @@ export class SettingsView {
     const updateServer = async (show) => {
       const before = (this.state.hello || {}).version;
       const r = await api.post('/api/v1/updates/install', { background: true });
+      // 0.22: a server that already has the release is not a failure — the app window may still be the old one
+      if (!r.ok && (r.current || /^already up to date/i.test(r.error || ''))) { show(100, 'Already up to date'); return { ok: true }; }
       if (!r.ok) { show(0, r.error || 'Not installed', true); return { ok: false }; }
       if (!r.started && !r.restarting) { show(100, 'Installed'); return { ok: true, restartApp: !!bridge() && !remote }; }
       for (;r.started;) {                         // follow the engine's progress, then wait for it to come back
@@ -461,12 +463,20 @@ export class SettingsView {
         let pr = {};
         try { pr = JSON.parse(json); } catch {}
         if (pr.state === 'failed') { show(0, 'Not installed: ' + (pr.error || ''), true); done({ ok: false }); }
-        else if (pr.state === 'done') { show(100, pr.message || 'Installed'); done({ ok: true, restartApp: pr.message !== 'Already up to date' }); }
+        else if (pr.state === 'done') { show(100, pr.message || 'Installed'); done({ ok: true, restartApp: pr.restart !== undefined ? !!pr.restart : pr.message !== 'Already up to date' }); }
         else show(pr.percent || 3, pr.message || 'Working');
       };
       const done = (v) => { try { b.updateProgress.disconnect(onProgress); } catch {} resolve(v); };
       b.updateProgress.connect(onProgress);
-      call('updateApp').then((started) => { if (!started) { show(0, 'Already updating', true); done({ ok: false }); } });
+      // 0.22: an update of the app that already runs (started when the window opened) is followed, not refused
+      call('updateApp').then(async (started) => {
+        if (started) return;
+        let info = {};
+        try { info = JSON.parse(await call('appUpdateInfo')); } catch {}
+        if (info.updating) { show((info.last && info.last.percent) || 5, (info.last && info.last.message) || 'Updating'); return; }
+        if (info.restart_needed) { show(100, 'Installed'); done({ ok: true, restartApp: true }); return; }
+        show(0, 'Already updating', true); done({ ok: false });
+      });
     });
     const install = button(remote && !withApp ? 'Update the server' : 'Update Mona', { kind: 'primary', icon: 'download', disabled: true, onclick: async () => {
       install.disabled = true;
@@ -481,14 +491,31 @@ export class SettingsView {
       }
       clear(bars);
       status.textContent = 'Updating… you can keep this page open; it reloads by itself at the end.';
+      // 0.22: while both halves are followed, the page does not reload by itself when the server comes back with its
+      // new version — that reload used to cut the app's own update off before the app was restarted, so the window
+      // stayed the old one. The marker lets a page that was reloaded anyway finish the job (see finishAppUpdate).
+      this.state.updating = true;
+      try { sessionStorage.setItem('mona-updating', '1'); } catch {}
       const jobs = [updateServer(bar(remote ? 'Server' : 'Mona'))];
       if (withApp) jobs.push(updateApp(bar('This app')));
       const results = await Promise.all(jobs.map((j) => j.catch((e) => ({ ok: false, error: e.message }))));
-      if (results.some((r) => !r.ok)) { status.textContent = 'Not everything was updated: see above, then try again.'; install.disabled = false; return; }
+      const restart = results.some((r) => r.restartApp) && bridge();
+      if (results.some((r) => !r.ok)) {
+        this.state.updating = false;
+        // the half that worked is not left unfinished: an installed app is restarted even if the server failed
+        status.textContent = restart ? 'Not everything was updated (see above). The app restarts with its new version…' : 'Not everything was updated: see above, then try again.';
+        if (restart) setTimeout(() => call('restartApp'), 2500); else { install.disabled = false; try { sessionStorage.removeItem('mona-updating'); } catch {} }
+        return;
+      }
       status.textContent = 'Everything is up to date.';
-      if (results.some((r) => r.restartApp) && bridge()) { status.textContent = 'Restarting the app…'; setTimeout(() => call('restartApp'), 800); }
-      else if (results.some((r) => r.reload)) setTimeout(() => location.reload(), 1200);
+      if (restart) { status.textContent = 'Restarting the app…'; setTimeout(() => call('restartApp'), 800); }
+      else { this.state.updating = false; try { sessionStorage.removeItem('mona-updating'); } catch {} if (results.some((r) => r.reload)) setTimeout(() => location.reload(), 1200); }
     } });
+    // 0.22: this window was updated on disk but never restarted (an earlier update was cut off): say so, and finish
+    if (appInfo && appInfo.restart_needed && !appInfo.updating) {
+      p.append(h('div', { class: 'section', role: 'status' }, h('p', {}, h('strong', {}, `Mona ${appInfo.installed} is installed for this app; the window still runs ${appInfo.version}.`)),
+        h('div', { class: 'row' }, button('Restart the app', { kind: 'primary', icon: 'refresh', onclick: () => call('restartApp') }))));
+    }
     const check = async () => {
       status.textContent = 'Checking the Mona releases on GitHub…';
       try {
@@ -631,13 +658,50 @@ export class SettingsView {
       b.backends.length ? b.backends.map((x) => h('div', { class: 'list-row' }, icon(x.tools ? 'ai' : x.group === 'local' ? 'laptop' : 'cloud'),
         h('div', { class: 'grow' }, x.label, h('small', {}, `${x.note || ''}${x.tools ? ' · agent with tools' : ' · chat only'}`)))) :
         h('p', { class: 'muted' }, 'Nothing found yet. Install an agent, start Ollama, or add an API key below.')));
-    const providerSel = h('select', {}, Object.entries(prov.catalog).map(([k, v]) => h('option', { value: k }, v.label || k)));
-    const model = h('input', { type: 'text', placeholder: 'model name, e.g. gpt-4.1-mini or llama3.2' });
+    const providerSel = h('select', { 'aria-label': 'Provider' }, Object.entries(prov.catalog).map(([k, v]) => h('option', { value: k }, v.label || k)));
+    const found = h('datalist', { id: 'provider-models' });
+    const model = h('input', { type: 'text', list: 'provider-models', placeholder: 'model name — or press Find models', 'aria-label': 'Model' });
     const base = h('input', { type: 'url', placeholder: 'only for custom / local endpoints' });
     const key = h('input', { type: 'password', placeholder: 'API key (not needed for local models)', autocomplete: 'off' });
+    // 0.22: the models of the account are listed (no id to know by heart), for every provider — Gemini included
+    const findStatus = h('span', { class: 'muted small-text', role: 'status' });
+    const find = button('Find models', { icon: 'search', kind: 'small', title: 'Ask the provider which models this key can use', onclick: async () => {
+      findStatus.textContent = 'Asking the provider…';
+      try {
+        const r = await api.post('/api/v1/providers/models', { provider: providerSel.value, base: base.value, api_key: key.value });
+        put(found, r.models.map((m) => h('option', { value: m })));
+        findStatus.textContent = r.models.length ? `${r.models.length} models: choose one in the Model box.` : 'The provider listed no model: type its name.';
+        if (r.models.length && !model.value) model.focus();
+      } catch (e) { findStatus.textContent = e.message; }
+    } });
+    const chooseModels = async (c) => {
+      let list = c.models || [];
+      const status = h('p', { class: 'muted small-text', role: 'status' }, list.length ? '' : 'Asking the provider…');
+      const filter = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': 'Filter the models' });
+      const rows = h('div', { class: 'model-rows' });
+      const chosen = new Set([c.model].concat(c.enabled || []));
+      let main = c.model;
+      const draw = () => put(rows, list.filter((m) => m.toLowerCase().includes(filter.value.toLowerCase())).map((m) => h('label', { class: 'check model-row' },
+        h('input', { type: 'checkbox', checked: chosen.has(m), onchange: (e) => { if (e.target.checked) chosen.add(m); else { chosen.delete(m); if (main === m) main = [...chosen][0] || ''; } draw(); } }),
+        h('span', { class: 'grow' }, ' ' + m),
+        chosen.has(m) ? h('label', { class: 'check small-text muted', title: 'The model of this account when none is named' }, h('input', { type: 'radio', name: 'main-model', checked: main === m, onchange: () => { main = m; } }), ' main') : null)));
+      filter.addEventListener('input', draw);
+      const refresh = async () => {
+        try { list = (await api.post('/api/v1/providers/models', { id: c.id })).models; status.textContent = list.length ? '' : 'The provider listed no model.'; for (const m of chosen) if (m && !list.includes(m)) list.unshift(m); draw(); }
+        catch (e) { status.textContent = e.message; }
+      };
+      draw();
+      refresh();
+      const ok = await dialog(`Models of ${c.label || c.provider}`, h('div', { class: 'form' }, h('p', { class: 'muted small-text' }, 'Each ticked model is a choice of its own wherever a model is picked: chats, projects, Notes, routing.'), filter, status, rows),
+        [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', value: () => 'ok' }]);
+      if (ok !== 'ok') return;
+      if (!chosen.size || !main) { toast('Keep at least one model', 'error'); return; }
+      try { await api.patch('/api/v1/providers/' + c.id, { model: main, enabled: [...chosen].filter((m) => m !== main) }); this.render(); } catch (e) { toast(e.message, 'error'); }
+    };
     p.append(h('h3', {}, 'API keys and local models'), h('div', { class: 'section' },
-      prov.connections.map((c) => h('div', { class: 'list-row' }, h('div', { class: 'grow' }, `${c.label || c.provider} · ${c.model}`,
+      prov.connections.map((c) => h('div', { class: 'list-row' }, h('div', { class: 'grow' }, `${c.label || c.provider} · ${[c.model].concat(c.enabled || []).join(', ')}`,
         h('small', {}, `${c.provider}${c.base ? ' · ' + c.base : ''}${c.has_key ? ' · key stored' : ''}`)),
+      button('Models…', { kind: 'small', title: 'Choose which models of this account to offer', onclick: () => chooseModels(c) }),
       button('Remove', { icon: 'trash', iconOnly: true, kind: 'ghost', onclick: async () => {
         if (await confirmDialog('Remove account', `Remove ${c.label || c.provider}?`, 'Remove', 'danger solid')) {
           await api.del('/api/v1/providers/' + c.id); this.render();
@@ -645,7 +709,8 @@ export class SettingsView {
       } }))),
       h('div', { class: 'row' }, h('div', { style: { flex: 1, minWidth: '160px' } }, field('Provider', providerSel)),
         h('div', { style: { flex: 1, minWidth: '160px' } }, field('Model', model))),
-      field('Address', base), field('API key', key),
+      field('Address', base), field('API key', key), found,
+      h('div', { class: 'row' }, find, findStatus),
       button('Add account', { kind: 'primary', icon: 'plus', onclick: async () => {
         try {
           await api.post('/api/v1/providers', { provider: providerSel.value, model: model.value, base: base.value, api_key: key.value });
@@ -849,6 +914,52 @@ export class SettingsView {
         'Create one with the button on the Code page.'),
       field('Python interpreter', input, local ? 'Used to create a .venv, and to run code in a folder that has none.'
         : 'Can only be changed on the engine computer.')));
+  }
+
+  // 0.22: LaTeX on the computer where Mona runs — is it there, and one button that installs it (with what happens)
+  async sec_code_latex(p) {
+    const box = h('div', { class: 'section latex-setup' });
+    p.append(h('h3', {}, 'LaTeX'), box);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const draw = async () => {
+      let st;
+      try { st = await api.get('/api/v1/docs/latex/status'); } catch (e) { put(box, h('p', { class: 'muted' }, e.message)); return; }
+      const log = h('pre', { class: 'install-log small-text', hidden: true, 'aria-live': 'polite' });
+      const status = h('p', { role: 'status' });
+      const bar = h('div', { class: 'update-track', hidden: true, role: 'progressbar', 'aria-label': 'Installing LaTeX' }, h('div', { class: 'update-fill indeterminate' }));
+      const follow = async (job) => {
+        install.disabled = true; bar.hidden = false; log.hidden = false;
+        status.textContent = 'Installing LaTeX on the computer where Mona runs…';
+        while (job && job.running) {
+          log.textContent = (job.lines || []).join('\n'); log.scrollTop = log.scrollHeight;
+          await sleep(1000);
+          try { job = await api.get('/api/v1/docs/latex/install/' + job.id); } catch (e) { job = { running: false, ok: false, message: e.message }; }
+          if (!box.isConnected) return;
+        }
+        bar.hidden = true;
+        log.textContent = ((job && job.lines) || []).join('\n');
+        if (job && job.ok) { toast('LaTeX is installed'); await draw(); return; }
+        status.className = 'warn-text';
+        status.textContent = 'LaTeX was not installed: ' + ((job && job.message) || 'unknown error');
+        install.disabled = false;
+        install.querySelector('span').textContent = 'Try again';
+      };
+      const install = button('Install LaTeX', { kind: 'primary', icon: 'download', title: 'Installs Mona\'s own LaTeX engine on the computer where Mona runs: one click, about 15 MB, no administrator',
+        onclick: async () => { try { follow(await api.post('/api/v1/docs/latex/engine', {})); } catch (e) { status.className = 'warn-text'; status.textContent = e.message; } } });
+      if (st.installed) {
+        status.textContent = `LaTeX is installed where Mona runs (${st.where}): ${st.engines.join(', ')}.`;
+        put(box, h('div', { class: 'list-row' }, icon('check'), h('div', { class: 'grow' }, status, h('small', {}, 'Documents, formulas in slides and the Code page compile from every device.'))));
+      } else {
+        status.textContent = 'LaTeX is not installed on the computer where Mona runs.';
+        put(box, status, h('div', { class: 'row' }, install, h('span', { class: 'muted small-text' }, 'One click, about 15 MB, no administrator. Packages are fetched when a document needs them.')), bar, log,
+          h('details', { class: 'small-text muted' }, h('summary', {}, 'Other ways'), h('p', {}, st.hint || '')));
+        if (st.job) follow(st.job);                        // an install already going on (the first start, another device)
+        else if (st.last && st.last.ok === false) { status.className = 'warn-text'; status.textContent = 'The last install did not work: ' + (st.last.message || ''); }
+      }
+      box.append(toggle('Install LaTeX by itself when it is missing', st.auto, async (v) => { try { await api.patch('/api/v1/docs/settings', { latex_auto_install: v }); } catch (e) { toast(e.message, 'error'); } },
+        'Checked once, when Mona starts on a computer without LaTeX.'));
+    };
+    await draw();
   }
 
   sec_code_access(p) {
