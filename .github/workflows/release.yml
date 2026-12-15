@@ -92,13 +92,27 @@ jobs:
           python tools/build_dist.py
           python tools/privacy_scan.py dist/*.whl
       - name: Notes from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' > published.txt || true
           python - <<'PY'
+          # every CHANGELOG section since the last published release, newest first: a version that was merged
+          # but never released on its own (0.22.0 went out inside 0.23.0) still has its notes on the release page
           import os, re
+          def ver(s):
+              return tuple(int(x) for x in re.findall(r'\d+', s)[:3])
           v = os.environ['TAG'].lstrip('v')
+          done = [ver(t) for t in open('published.txt', encoding='utf8').read().split() if re.fullmatch(r'v?\d+\.\d+\.\d+', t)]
+          last = max([d for d in done if d < ver(v)], default=(0, 0, 0))
           text = open('CHANGELOG.md', encoding='utf8').read()
-          m = re.search(rf'^## {re.escape(v)}\b.*?$(.*?)(?=^## |\Z)', text, re.M | re.S)
-          open('notes.md', 'w', encoding='utf8').write((m.group(1) if m else 'See CHANGELOG.md').strip() + '\n')
+          parts = []
+          for m in re.finditer(r'^## (\d+\.\d+\.\d+)\b.*?$(.*?)(?=^## |\Z)', text, re.M | re.S):
+              if last < ver(m.group(1)) <= ver(v):
+                  parts.append(m.group(0).strip() if ver(m.group(1)) != ver(v) else m.group(2).strip())
+          if len(parts) > 1:                                    # say which versions this release carries
+              parts[0] = f'## {v}\n\n' + parts[0]
+          open('notes.md', 'w', encoding='utf8').write(('\n\n'.join(parts) or 'See CHANGELOG.md') + '\n')
           PY
       - name: Publish
         env:

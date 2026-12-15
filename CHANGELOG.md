@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.23.1 — Release notes for everything since 0.21.3
+
+0.22.0 was never released on its own: it went out inside 0.23.0, whose release page listed only the 0.23.0
+changes. This release changes nothing in the app; it carries the complete list, and from now on a release page
+lists every version merged since the previous release.
+
+**Since 0.21.3 (0.22.0 and 0.23.0):**
+
+- **Scientific Graphics** in Presentations and Posters: 103 symbols (filled and outline), 48 surface frames by
+  material and face, the (111) salt terminations and Ag⁺ sputtering included, ready-made blocks and pages; a
+  surface frame is the lattice with an empty box for the scan, its label and settings, and survives save, reopen,
+  duplicate and .zip.
+- **A design studio** in both editors: groups, layers, align and distribute, drawing point by point and editing
+  nodes, crop, flip, masks and filters for pictures, SVG templates uploaded and any page saved as a template.
+- **The asset library**: the kit, Create Asset, Edit (a copy by default, Keep original to change it), import and
+  export of bundles.
+- **The scientific palette** pinned in the colour favourites (Copper RT nc-AFM, Cobalt LT nc-AFM, Tide STM, Fern
+  deposition, Mulberry heating, Iris sputtering), with an optional theme, separate from the interface themes.
+- **The page and its PDF in the same font**: the editors and the exports use the font files of the computer running
+  Mona; a missing font is named, File › Document fonts… adds one; docs/EXPORTS.md lists what each export keeps.
+- **AI accounts**: Gemini fixed, and xAI, Groq, Together, Fireworks, Cerebras and Perplexity added; Find models and
+  several models per account, selectable everywhere.
+- **LaTeX out of the box**: the installers and the first start install it where it is missing; Settings › Code ›
+  LaTeX has one button with progress.
+- **One Update button** updates the server and the app window together.
+- **Notes**: dictation (the chat bar's microphone, Ctrl+Space, hold F11), Notes → prompt sent to a new or existing
+  chat or project with the model you choose, pictures in notes.
+- **Photos of paper**: handwritten notes become a note, a handwritten to-do list becomes tasks, a sketch is redrawn
+  as a clean drawing (by the model, or without AI); the photo is deleted as soon as it has been read.
+
 ## 0.23.0 — Photos of paper, and pictures in notes
 
 - **A photo of handwritten notes becomes a note.** In Notes, the camera button (beside New, and the picture button
