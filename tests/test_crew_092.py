@@ -157,7 +157,7 @@ def test_an_edition_trains_the_crew_and_installs_its_skills(served):
     api.wait(lambda: api.get('/api/v1/newspaper/crew')['editions'] == 1, timeout=10)
     crew = api.get('/api/v1/newspaper/crew')
     assert crew['enabled'] and crew['papers'] >= 1 and crew['notebook'] >= 1
-    assert [r['title'] for r in crew['roles']] == ['Scout', 'Reader', 'Explainer', 'Synthesist', 'Critic']
+    assert [r['title'] for r in crew['roles']] == ['Searcher', 'Reader', 'Writer', 'Synthesist', 'Reviewer']   # 0.24 names
     # the skills are written right after the practice is counted: wait for them too
     api.wait(lambda: len([s for s in api.get('/api/v1/skills')['skills'] if s.get('origin') == 'built-in']) == 5,
              timeout=10)
@@ -223,7 +223,7 @@ def test_interface_choice_for_hosts():
 def test_web_has_notes_page_crew_settings_and_shared_pairing():
     js = ROOT / 'src' / 'agent_hub' / 'web' / 'src' / 'js'
     app = (js / 'app.js').read_text(encoding='utf8')
-    assert "item('notes', 'Notes', 'notes'" in app and "'notes'" in app and 'rememberToken' in app
+    assert "item('notes', 'Notes'" in app and "'notes'" in app and 'rememberToken' in app
     assert 'np_crew' in (js / 'settings.js').read_text(encoding='utf8')
     notes = (js / 'notes.js').read_text(encoding='utf8')
     assert 'base: this.current.version' in notes and '409' in notes          # 0.11: several notes, same safety
@@ -256,7 +256,7 @@ def test_notes_page_in_the_browser(tmp_path, monkeypatch):
         page.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
         page.goto(handle.url + '/#/notes')
         page.wait_for_selector('.notes-side')
-        page.locator('.notes-side-head button').click()                                # New
+        page.click('.home-choice >> text=New note')                                   # 0.24: the Notes home
         page.wait_for_selector('.note-body')
         page.fill('.note-title', 'Article idea')
         page.fill('.note-body', 'Idea for the article: compare the two samples.')

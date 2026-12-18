@@ -1,7 +1,7 @@
 """Which agent actions run at once and which ones wait for the user (Qt-free).
 
-One place decides for every backend: Claude Code asks through the approval MCP tool, Pi through the
-SPM gate extension, the hub itself before moving a chat. ``decide()`` returns ``'allow'`` or ``'ask'``
+One place decides for every backend: Claude Code asks through the approval MCP tool, the hub itself before
+moving a chat. ``decide()`` returns ``'allow'`` or ``'ask'``
 (nothing is denied silently: what is not allowed is shown to the user, who chooses).
 
 Rules, in order:
@@ -95,7 +95,7 @@ def outbound(tool: str, tool_input: dict) -> str:
 
 
 def normalize(tool: str) -> str:
-    """Claude Code / Pi tool names → one small vocabulary."""
+    """Claude Code / Codex tool names → one small vocabulary."""
     t = str(tool or '').strip()
     low = t.lower()
     if low.startswith('mcp__spmhub__'):
@@ -191,7 +191,7 @@ def _segment_safe(segment: str) -> bool:
                 return len(words) >= 4 and words[3] in ('list', 'show', 'freeze', '--version')
             return module in SAFE_PYTHON_MODULES
         return len(words) == 2 and words[1] in ('--version', '-V')
-    if head in ('node', 'npm', 'pi', 'claude', 'codex', 'ollama'):
+    if head in ('node', 'npm', 'claude', 'codex', 'ollama'):
         return len(words) == 2 and words[1] in ('--version', '-v', 'list', 'ls')
     return False
 

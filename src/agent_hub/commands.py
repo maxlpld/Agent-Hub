@@ -3,13 +3,12 @@
 Typed at the start of a message (the message box suggests them after ``/``), and listed in Settings › Commands.
 Commands work the same from every device because the engine reads them:
 
-* **Send to** — ``/claude``, ``/codex``, ``/pi``, ``/local``: this message goes to that agent (like ``@claude``);
-  ``/auto``: this message on Auto even when the chat has a fixed model.
-* **Strength** — ``/quick`` (the quick setting, few tokens) and ``/deep`` (the strongest setting), on Auto.
-* **Research** — ``/research``: the research crew answers, with the user's Zotero library and Consensus first;
+* **Send to** — ``/claude``, ``/codex``, ``/local``: this message goes to that agent (like ``@claude``). 0.24: the
+  Auto commands (``/auto``, ``/quick``, ``/deep``) and ``/pi`` were removed with the automatic model choice.
+* **Research** — ``/research``: the Searcher, Reader, Synthesist and Reviewer agents answer, with the user's Zotero library and Consensus first;
   ``/zotero`` and ``/consensus``: Mona runs that search itself and shows the result (no model, no tokens).
 * **Organise** — ``/note`` and ``/todo`` file the rest of the message as a note or a task.
-* **Chat** — ``/new``, ``/brainstorm``, ``/profile``, ``/help`` are handled by the page (they change no message).
+* **Chat** — ``/new``, ``/brainstorm``, ``/help`` are handled by the page (they change no message).
 
 ``parse(text)`` returns what the engine does with a message, or None when it is not a command.
 """
@@ -21,13 +20,8 @@ import re
 CATALOG = [
     ('claude', '<message>', 'Send this message to Claude Code.', 'Send to', 'engine'),
     ('codex', '<message>', 'Send this message to Codex (ChatGPT).', 'Send to', 'engine'),
-    ('pi', '<message>', "Send this message to Pi; Pi's router picks the model.", 'Send to', 'engine'),
     ('local', '<message>', 'Send this message to a local model on this computer.', 'Send to', 'engine'),
-    ('auto', '<message>', 'Let Mona choose the agent for this message, even if the chat has a fixed model.',
-     'Send to', 'engine'),
-    ('quick', '<message>', 'Auto with the quick setting: a small model and few tokens.', 'Strength', 'engine'),
-    ('deep', '<message>', 'Auto with the strongest setting, for hard problems.', 'Strength', 'engine'),
-    ('research', '<question>', 'The research crew answers: your Zotero library and Consensus first, then the web, '
+    ('research', '<question>', 'The Searcher, Reader, Synthesist and Reviewer agents answer: your Zotero library and Consensus first, then the web, '
      'with exact citations.', 'Research', 'engine'),
     ('zotero', '<words>', 'Search your Zotero library and show the matches (no model, no tokens).', 'Research',
      'engine'),
@@ -37,17 +31,15 @@ CATALOG = [
     ('todo', '<task>', 'Add the task to your to-do list.', 'Organise', 'engine'),
     ('new', '', 'Start a new chat.', 'Chat', 'page'),
     ('brainstorm', '', 'Turn brainstorming (ideas only, nothing is run) on or off for this chat.', 'Chat', 'page'),
-    ('profile', 'eco | balanced | performance | local | manual', 'Change the routing profile used on Auto.',
-     'Chat', 'page'),
     ('help', '', 'Show every command (Settings › Commands).', 'Chat', 'page'),
 ]
-SEND_TO = {'claude': 'claude', 'codex': 'codex', 'pi': 'pi', 'local': 'local'}
-ALIASES = {'cc': 'claude', 'chatgpt': 'codex', 'gpt': 'codex', 'fast': 'quick', 'smart': 'deep', 'strong': 'deep',
-           'r': 'research', 'z': 'zotero', 'task': 'todo', 'notes': 'note'}
+SEND_TO = {'claude': 'claude', 'codex': 'codex', 'local': 'local'}
+RESEARCH_AGENTS = ['searcher', 'reader', 'synthesist', 'reviewer']
+ALIASES = {'cc': 'claude', 'chatgpt': 'codex', 'gpt': 'codex', 'r': 'research', 'z': 'zotero', 'task': 'todo', 'notes': 'note'}
 _COMMAND = re.compile(r'^\s*/([a-z][a-z-]{0,15})(?=\s|$)\s*(.*)$', re.I | re.S)
 
-RESEARCH_HINT = ('[Research request — work as the research crew: Scout finds sources, Reader reads them faithfully, '
-                 'Synthesist connects them, Critic checks every claim. {sources}Give exact citations (authors, year, '
+RESEARCH_HINT = ('[Research request — Searcher finds sources, Reader reads them faithfully, Synthesist connects them, '
+                 'Reviewer checks every claim. {sources}Give exact citations (authors, year, '
                  'title, DOI or link) and never invent one; say "abstract only" when you did not read the full '
                  'text.]\n\n')
 _RESEARCH_WORDS = re.compile(r'\b(papers?|literature|references?|citations?|sources?|studies|study|preprints?|'
@@ -83,7 +75,7 @@ def parse(text: str) -> dict | None:
     """What a command message asks for, or None.
 
     ``{'command': name, 'rest': text after it, 'action': ...}`` with action:
-    ``send`` (``target``), ``auto`` (``tier``: '' | 'fast' | 'smart'), ``research``, ``search`` (``source``),
+    ``send`` (``target``), ``research``, ``search`` (``source``),
     ``note``, ``todo``, ``page`` (handled by the page; the engine leaves it alone), ``unknown``.
     """
     m = _COMMAND.match(str(text or ''))
@@ -95,19 +87,13 @@ def parse(text: str) -> dict | None:
     out = {'command': name, 'rest': rest}
     if name in SEND_TO:
         return dict(out, action='send', target=SEND_TO[name])
-    if name == 'auto':
-        return dict(out, action='auto', tier='')
-    if name == 'quick':
-        return dict(out, action='auto', tier='fast')
-    if name == 'deep':
-        return dict(out, action='auto', tier='smart')
     if name == 'research':
         return dict(out, action='research')
     if name in ('zotero', 'consensus'):
         return dict(out, action='search', source=name)
     if name in ('note', 'todo'):
         return dict(out, action=name)
-    if name in ('new', 'brainstorm', 'profile', 'help'):
+    if name in ('new', 'brainstorm', 'help'):
         return dict(out, action='page')
     return dict(out, action='unknown')
 

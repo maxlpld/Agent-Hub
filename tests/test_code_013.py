@@ -369,7 +369,7 @@ def test_code_settings_have_defaults_limits_and_a_page():
 
 def test_the_web_page_has_the_code_page_and_loads_nothing_from_elsewhere():
     app = (WEB / 'js' / 'app.js').read_text(encoding='utf8')
-    assert "views.code = new CodeView" in app and "'code', 'latex', 'slides'].includes(parts[0])" in app
+    assert "views.code = new CodeView" in app and "'code', 'latex', 'slides', 'pdf', 'agents'].includes(parts[0])" in app
     for name in ('code.js', 'editor.js', 'highlight.js', 'preview.js'):
         text = (WEB / 'js' / name).read_text(encoding='utf8')
         assert 'http://' not in text.replace('http://www.w3.org', '') and 'cdn' not in text.lower()

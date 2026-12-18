@@ -2,7 +2,7 @@
 
 Pure Python, no Qt: everything here is unit-testable without a display.
 
-* resolve_command(): turns ``pi`` / ``pi.cmd`` / an npm shim into a program +
+* resolve_command(): turns ``claude`` / ``codex.cmd`` / an npm shim into a program +
   argument prefix that QProcess/subprocess can start on every OS. On Windows,
   npm installs ``.cmd`` batch shims which CreateProcess cannot run directly and
   whose argument quoting through ``cmd.exe`` is unsafe; the real JavaScript entry
@@ -10,12 +10,12 @@ Pure Python, no Qt: everything here is unit-testable without a display.
   ``#!/usr/bin/env node`` also fails when Node is the private per-user copy that
   is not on PATH, so the same resolution is used there.
 * node_info(): finds a usable Node.js (system or SPM Studio's private copy).
-* git_bash(): Pi needs Bash on native Windows (Git for Windows).
+* git_bash(): Bash on native Windows (Git for Windows), for agents that need it.
 * hardware(): RAM, GPU and VRAM on all three systems, with what was measured
   versus unknown stated explicitly.
 * open_terminal(): runs a generated script in a visible terminal window, used
   for the one step that cannot be automated: browser sign-in (OAuth) for
-  ChatGPT/Claude subscriptions, which Pi only offers interactively.
+  ChatGPT/Claude subscriptions, which the agents only offer interactively.
 """
 from __future__ import annotations
 import json
@@ -31,7 +31,7 @@ IS_WINDOWS = sys.platform.startswith('win')
 IS_MAC = sys.platform == 'darwin'
 IS_LINUX = sys.platform.startswith('linux')
 
-NODE_MIN = (22, 19, 0)       # @earendil-works/pi-coding-agent "engines" requirement
+NODE_MIN = (20, 0, 0)        # Claude Code and Codex need Node.js 20 or newer
 
 
 def os_label() -> str:
@@ -185,7 +185,7 @@ def resolve_command(executable: str) -> tuple[str, list[str]]:
             return 'powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(path)]
     real = path.resolve()
     if real.suffix.lower() in ('.js', '.mjs', '.cjs'):
-        # npm .bin/pi symlink -> .../dist/cli.js : run with an explicit node, so a
+        # npm .bin/<tool> symlink -> .../dist/cli.js : run with an explicit node, so a
         # private Node that is not on PATH still works with "#!/usr/bin/env node".
         return find_node_for(real), [str(real)]
     if not IS_WINDOWS:
@@ -199,7 +199,7 @@ def resolve_command(executable: str) -> tuple[str, list[str]]:
 
 
 def command_env(extra: dict | None = None, node: str | None = None) -> dict:
-    """Process environment with the node in use first on PATH (npm/pi need it)."""
+    """Process environment with the node in use first on PATH (npm and the agents need it)."""
     env = dict(os.environ)
     node = node or node_info().get('path')
     if node and Path(node).is_absolute():

@@ -10,13 +10,13 @@ import pytest
 
 from engine_helpers import FAKE_BACKENDS, Api, FakeAgent
 
-# what Pi sent for the reply that was shown twice ("Shall I check?I can check whether …"): one assistant message
+# what an agent sent for the reply that was shown twice ("Shall I check?I can check whether …"): one assistant message
 # with a commentary block and a final_answer block (OpenAI phased output), both streamed as text deltas
 COMMENTARY = ('I can’t directly message another assistant from this chat. I can check whether a Claude CLI is '
               'installed and signed in, without sending it a prompt. Shall I check?')
 FINAL = ('I can check whether Claude Code is available and authenticated, but I can’t send it a message from '
          'this chat. Would you like me to check?')
-PI_EVENTS = [
+AGENT_EVENTS = [
     {'type': 'agent_start'},
     {'type': 'message_start', 'message': {'role': 'assistant'}},
     *[{'type': 'message_update', 'assistantMessageEvent': {'type': 'text_delta', 'delta': piece}}
@@ -30,49 +30,20 @@ EMOJI_STATUS = ['⚡ Fast · gpt-6-luna', '\U0001F9E0 Smart → claude-sonnet-5 
                 '\U0001F50D Running tool: grep \U0001F680', '⭐️ judge: qwen3.5 \U0001F1EB\U0001F1F7']
 
 
-def replay(events):
-    from agent_hub.agents.rpc_events import RpcEvents
-    from agent_hub.textsafe import merge_final
-    reducer, partial = RpcEvents(), ''
-    for e in events:
-        out = reducer.interpret(e)
-        if out and out[0] == 'text':
-            partial += out[1]
-        elif out and out[0] == 'replace':
-            partial = merge_final(partial, *out[1])
-    return partial
-
-
 # ------------------------------------------------------------------ duplicated text (regression)
 def test_streamed_commentary_and_final_answer_are_not_glued_together():
-    shown = replay(PI_EVENTS)
+    """0.24: the Pi stream reducer is gone; the final text still replaces what was streamed, never appended."""
+    from agent_hub.textsafe import merge_final
+    shown = merge_final(COMMENTARY + FINAL, COMMENTARY + FINAL, FINAL)
     assert shown == FINAL
     assert 'Shall I check?I can' not in shown and shown.count('Would you like me to check?') == 1
 
 
 def test_final_message_replaces_the_partial_and_messages_are_separated():
-    from agent_hub.agents.rpc_events import RpcEvents
-    from agent_hub.textsafe import final_text, merge_final
+    from agent_hub.textsafe import merge_final
     # a message whose final text differs from what was streamed replaces it, never appends
-    events = [{'type': 'agent_start'}, {'type': 'message_start', 'message': {'role': 'assistant'}},
-              {'type': 'message_update', 'assistantMessageEvent': {'type': 'text_delta', 'delta': 'Hello wor'}},
-              {'type': 'message_end', 'message': {'role': 'assistant', 'content': [{'type': 'text',
-                                                                                    'text': 'Hello world.'}]}},
-              {'type': 'message_start', 'message': {'role': 'assistant'}},
-              {'type': 'message_end', 'message': {'role': 'assistant', 'content': [{'type': 'text',
-                                                                                    'text': 'Second part.'}]}},
-              {'type': 'agent_settled'}]
-    assert replay(events) == 'Hello world.\n\nSecond part.'
-    # identical stream and final: nothing changes
-    same = [{'type': 'message_start', 'message': {'role': 'assistant'}},
-            {'type': 'message_update', 'assistantMessageEvent': {'type': 'text_delta', 'delta': 'Done.'}},
-            {'type': 'message_end', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Done.'}]}}]
-    reducer = RpcEvents()
-    assert [reducer.interpret(e) for e in same][-1] is None
-    assert merge_final('Intro. Partial', 'Partial', 'Final') == 'Intro. Final'
-    assert merge_final('Already Final', '', 'Final') == 'Already Final'
-    assert final_text({'content': [{'type': 'text', 'text': 'a'}, {'type': 'thinking', 'thinking': 'x'},
-                                   {'type': 'text', 'text': 'b'}]}) == 'a\n\nb'
+    assert merge_final('Hello wor', 'Hello wor', 'Hello world.') == 'Hello world.'
+    assert merge_final('First. Hello wor', 'Hello wor', 'Hello world.') == 'First. Hello world.'
 
 
 class ReplacingAgent(FakeAgent):
@@ -113,7 +84,7 @@ def engine_api(tmp_path, monkeypatch):
     handle.engine.backend_factories['fake'] = FakeAgent
     handle.engine.backend_factories['replacing'] = ReplacingAgent
     backends = [dict(b) for b in FAKE_BACKENDS] + [
-        {'key': 'pi', 'kind': 'replacing', 'label': 'Pi (your own setup)', 'group': 'pi', 'tools': True},
+        {'key': 'agent', 'kind': 'replacing', 'label': 'An agent', 'group': 'anthropic', 'tools': True},
         {'key': 'claude-code', 'kind': 'fake', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True},
         {'key': 'codex', 'kind': 'fake', 'label': 'Codex (ChatGPT)', 'group': 'openai', 'tools': True}]
     handle.engine.call(lambda: setattr(handle.engine, 'backends', backends))
@@ -131,7 +102,7 @@ def test_engine_keeps_only_the_final_answer_and_strips_emoji(engine_api):
     handle, api = engine_api
     events = []
     handle.engine.events.subscribe(events.append) if hasattr(handle.engine.events, 'subscribe') else None
-    chat = api.post('/api/v1/chats', {'title': 'dup', 'backend': 'pi'})
+    chat = api.post('/api/v1/chats', {'title': 'dup', 'backend': 'agent'})
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': 'test'})
     full = _finish(api, chat)
     reply = [m for m in full['messages'] if m['role'] == 'assistant'][-1]
@@ -150,19 +121,9 @@ def test_no_emoji_reaches_the_screen_from_backend_fixtures():
     from agent_hub import scheduler
     for text in EMOJI_STATUS:
         assert has_pictographs(text) and not has_pictographs(plain(text)) and plain(text)
-    assert plain('small request → Pi · 2 h – done') == 'small request → Pi · 2 h – done'   # sentences untouched
+    assert plain('small request → Claude Code · 2 h – done') == 'small request → Claude Code · 2 h – done'
     assert plain('\U0001F916') == ''
-
-    class Host:                                 # a host label with an emoji (as a router could pass)
-        label = 'Agent Hub'
-
-        def managed_pi(self):
-            return {'label': '\U0001F916 Pi (managed)', 'executable': '/bin/true'}
-
-        def ai_config(self):
-            return {}
-    found = scheduler.detect_backends({}, host=Host(), ollama_timeout=0.01)
-    assert found[0]['label'] == 'Pi (managed)'
+    assert scheduler.describe({'key': 'x', 'kind': 'api', 'label': plain('\U0001F916 Mine'), 'group': 'api'})['label'] == 'Mine'
 
 
 def test_native_run_sanitises_and_replaces():
@@ -172,9 +133,9 @@ def test_native_run_sanitises_and_replaces():
     from agent_hub.core import ChatRun, HubCore
     core = HubCore()
     try:
-        chat = core.store.new_chat(backend='pi', title='native')
+        chat = core.store.new_chat(backend='claude-code', title='native')
         run = ChatRun(core, chat['id'])
-        run.backend_info = {'label': 'Pi (your own setup)', 'key': 'pi'}
+        run.backend_info = {'label': 'Claude Code', 'key': 'claude-code'}
         run.turn = {'route': []}
         infos = []
         run.info.connect(infos.append)
@@ -195,12 +156,7 @@ def test_native_run_sanitises_and_replaces():
 def test_setup_context_is_specific_and_has_no_secrets(tmp_path, monkeypatch):
     from agent_hub import setup_info
     home = tmp_path / 'home'
-    (home / '.pi' / 'agent').mkdir(parents=True)
-    (home / '.pi' / 'agent' / 'auth.json').write_text(json.dumps({
-        'anthropic': {'type': 'oauth', 'access': 'sk-ant-oat01-SECRET', 'refresh': 'r-SECRET'},
-        'openai-codex': {'type': 'oauth', 'access': 'eyJSECRET', 'accountId': 'acct-SECRET'}}))
-    (home / '.pi' / 'agent' / 'settings.json').write_text(json.dumps({
-        'defaultProvider': 'openai-codex', 'defaultModel': 'gpt-6-luna', 'packages': ['npm:pi-shift-router']}))
+    home.mkdir()
     monkeypatch.setattr(Path, 'home', lambda: home)
     monkeypatch.setattr(setup_info, '_run', lambda args, timeout=6.0: (0, json.dumps({
         'loggedIn': True, 'authMethod': 'claude.ai', 'apiProvider': 'firstParty', 'email': 'person@example.org',
@@ -208,22 +164,21 @@ def test_setup_context_is_specific_and_has_no_secrets(tmp_path, monkeypatch):
         'planTier': 'pro'})) if 'auth' in args else (0, 'Logged in using ChatGPT'))
     monkeypatch.setattr(setup_info.shutil, 'which', lambda name: '/usr/bin/' + name)
     setup_info.reset_cache()
-    backends = [{'key': 'pi', 'kind': 'pi', 'label': 'Pi (your own setup)', 'group': 'pi', 'executable': 'pi'},
-                {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
+    backends = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
                  'executable': 'claude'},
                 {'key': 'api:x', 'kind': 'api', 'label': 'Mistral (API key) · mistral-small', 'group': 'api',
                  'provider': 'mistral', 'model': 'mistral-small',
                  'connection': {'id': 'x', 'provider': 'mistral', 'api_key': 'msk-SECRET'}},
                 {'key': 'ollama:qwen3.5:0.8b', 'kind': 'ollama', 'label': 'Local · qwen3.5:0.8b', 'group': 'local',
                  'model': 'qwen3.5:0.8b'}]
-    text = setup_info.context_text(backends, {'routing_profile': 'eco', 'full_access': False}, backends[0],
-                                   ['pdf-tools'])
+    active = dict(backends[0], chosen_model='opus', effort='high', route_args='--model opus')
+    text = setup_info.context_text(backends, {'full_access': False}, active, ['pdf-tools'])
     assert 'Claude Code: installed and signed in with a Claude subscription (Pro plan)' in text
     assert 'Codex: installed and signed in with a ChatGPT subscription' in text
-    assert "Pi's own sign-ins: Claude subscription (Anthropic), ChatGPT subscription (Codex)" in text
-    assert 'You are answering through: Pi (your own setup)' in text
+    assert 'You are answering through: Claude Code' in text
+    assert 'the user picked this agent in the message box' in text and 'model opus' in text and 'effort high' in text
     assert 'Mistral (API key) · mistral-small' in text and 'qwen3.5:0.8b' in text
-    assert 'Routing profile: eco' in text and 'approvals' in text and 'pdf-tools' in text
+    assert 'approvals' in text and 'pdf-tools' in text and 'Pi' not in text and 'Routing' not in text
     for secret in ('SECRET', 'sk-ant', 'eyJ', 'person@example.org', 'org-', 'acct-'):
         assert secret not in text, secret
     setup_info.reset_cache()
@@ -254,8 +209,7 @@ def test_every_backend_gets_the_setup_context(engine_api):
 # ------------------------------------------------------------------ @mentions and an explicit choice
 def test_mentions_are_parsed():
     from agent_hub import mentions
-    backends = [{'key': 'pi', 'kind': 'pi', 'label': 'Pi'}, {'key': 'claude-code', 'kind': 'claude-code',
-                                                              'label': 'Claude Code'},
+    backends = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code'},
                 {'key': 'ollama:a', 'kind': 'ollama', 'label': 'Local · a', 'size': 1},
                 {'key': 'ollama:b', 'kind': 'ollama', 'label': 'Local · b', 'size': 3}]
     m = mentions.parse('@claude are you connected?', backends)
@@ -267,34 +221,31 @@ def test_mentions_are_parsed():
     assert mentions.parse('Please ask codex to review the patch', backends)['target'] == 'codex'
     assert mentions.parse('demande à Claude de relire', backends)['target'] == 'claude'
     assert mentions.parse('@local summarise this', backends)['key'] == 'ollama:b'      # not the Judge-size one
-    assert mentions.parse('@pi hello', backends)['key'] == 'pi'
+    assert mentions.parse('@pi hello', backends) is None                       # 0.24: Pi was removed
     for text in ('I asked Claude yesterday', 'the codex said', 'email@pi', 'see docs @ claude'):
         assert mentions.parse(text, backends) is None, text
 
 
 def test_router_respects_an_explicit_choice():
     from agent_hub import scheduler
-    B = [{'key': 'pi', 'kind': 'pi', 'label': 'Pi', 'group': 'pi', 'tools': True},
+    B = [{'key': 'codex', 'kind': 'codex', 'label': 'Codex', 'group': 'openai', 'tools': True},
          {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True},
          {'key': 'ollama:q', 'kind': 'ollama', 'label': 'Local', 'group': 'local', 'tools': False, 'size': 2}]
-    limits = {'anthropic': 1, 'openai': 1, 'pi': 1, 'local': 1, 'api': 3}
-    for profile in ('eco', 'balanced', 'performance', 'manual'):
-        conf = {'routing_profile': profile, 'limits': limits, 'when_busy': 'auto', 'full_access': True}
-        d = scheduler.plan('claude-code', B, {}, conf, size='small', need_tools=False, explicit=True)
-        assert d['action'] == 'run' and d['backend'] == 'claude-code', profile
-        busy = scheduler.plan('claude-code', B, {'anthropic': 1}, conf, explicit=True)
-        assert busy['action'] == 'queue' and busy['backend'] == 'claude-code' and 'waits' in busy['reason']
-        # without an explicit choice, eco / balanced may pick the model
-        assert scheduler.plan('auto', B, {}, conf, size='small', need_tools=False)['backend'] in \
-            ('ollama:q', 'claude-code', 'pi')
-    gone = scheduler.plan('codex', B, {}, {'limits': limits}, explicit=True)
+    limits = {'anthropic': 1, 'openai': 1, 'local': 1, 'api': 3}
+    conf = {'limits': limits, 'when_busy': 'auto'}
+    d = scheduler.plan('claude-code', B, {}, conf, explicit=True)
+    assert d['action'] == 'run' and d['backend'] == 'claude-code'
+    busy = scheduler.plan('claude-code', B, {'anthropic': 1}, conf, explicit=True)
+    assert busy['action'] == 'queue' and busy['backend'] == 'claude-code' and 'waits' in busy['reason']
+    # without @, a busy model may give way to a free one when the user allowed it (Settings › Parallel work)
+    assert scheduler.plan('claude-code', B, {'anthropic': 1}, conf)['backend'] == 'codex'
+    gone = scheduler.plan('gemini', B, {}, {'limits': limits}, explicit=True)
     assert gone['action'] == 'queue' and gone['backend'] == '' and 'not available' in gone['reason']
 
 
 def test_mention_goes_to_the_named_backend_in_the_same_chat(engine_api):
     handle, api = engine_api
     chat = api.post('/api/v1/chats', {'title': 'mention', 'backend': 'fake'})
-    handle.engine.call(lambda: handle.engine.save_settings({**handle.engine.conf, 'routing_profile': 'eco'}))
     api.post(f"/api/v1/chats/{chat['id']}/send", {'text': '@claude are you connected to my subscription?'})
     full = _finish(api, chat)
     user, reply = [m for m in full['messages'] if m['role'] in ('user', 'assistant')][-2:]

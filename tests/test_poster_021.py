@@ -586,7 +586,7 @@ def test_the_chat_of_a_project_works_in_its_folder(hub):
 def test_the_page_is_registered_after_presentations():
     app = (JS / 'app.js').read_text(encoding='utf8')
     assert "views.poster = new PosterView" in app and "'slides', 'poster'][+e.key - 1]" in app
-    assert app.index("item('slides', 'Presentations'") < app.index("item('poster', 'Posters', 'poster', 'Ctrl+9')")
+    assert app.index("item('slides', 'Presentations'") < app.index("item('poster', 'Posters', 'Ctrl+9')")
     assert "views.slides = new SlidesView(state, { menuButton });" in app          # Presentations keeps its own editor
     for name in ('poster.js', 'abstract.js'):
         text = (JS / name).read_text(encoding='utf8')

@@ -10,9 +10,9 @@ user-visible string or a user guide. The machine-readable list is `src/agent_hub
 | **Server** | A computer of yours, other than this one, that runs the engine (a home server or a VPS). | remote agent, remote engine, host |
 | **Device** | A phone, tablet or PC paired with a server, so it can use that server's engine. | client, paired client |
 | **Account** | A cloud AI subscription (Claude, ChatGPT) or an API key, or a local model server you added. | connection, provider connection, backend |
-| **Agent** | An AI program that can use tools and work on your files: Pi, Claude Code or Codex. | bot, autonomous assistant |
+| **Agent** | A specialist (Searcher, Reader, Writer, Reviewer …) that a model works as; picked in the message box or named with @. Claude Code and Codex are the AI programs that use tools and work on your files. | bot, autonomous assistant |
 | **Model** | One AI model an account gives access to (Claude Sonnet, GPT-5, a local Llama …). | LLM, backend, engine (for a model) |
-| **Routing** | How Mona picks the model when you choose Auto. | auto-router, dispatch |
+| **Model** | The AI that answers a chat, with its version and effort, chosen by you in the message box (0.24: Mona never chooses one). | auto-router, dispatch |
 | **Approval** | Your OK for one action an agent wants to take (run a command, change a file, send something). | permission request, confirmation prompt |
 | **Full access** | Agents run file and shell tools without asking for approval. Sending anything still asks. | autonomy mode, yolo mode, unrestricted mode |
 

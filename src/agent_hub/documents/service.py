@@ -296,15 +296,31 @@ class Documents:
                 'pdf': pdf.is_file(), 'overleaf': overleaf.OverleafClient.linked_project(folder) or ''}
 
     @staticmethod
+    def _place(folder: str, default: Path) -> Path:
+        """0.24: the folder a new project goes into — the one the user chose in the New dialog, else the default
+        folder (Settings › General › Default folder) of its kind."""
+        folder = str(folder or '').strip()
+        if not folder:
+            return Path(default)
+        place = Path(folder).expanduser()
+        if not place.is_absolute():
+            raise DocError('choose a full folder path')
+        try:
+            place.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise DocError(f'this folder cannot be used: {exc.strerror or exc}') from exc
+        return place
+
+    @staticmethod
     def _template(t) -> dict:
         return {'name': t.name, 'label': t.label, 'description': t.description, 'category': t.category}
 
-    def latex_create(self, name: str, template: str = '') -> dict:
+    def latex_create(self, name: str, template: str = '', folder: str = '') -> dict:
         conf = self.conf()
         self.ensure()
         chosen = templates.find('latex', template or conf.get('latex_default_template', 'Article')) if \
             template != '(none)' else None
-        folder = latex_project.create_project(settings.latex_root(conf), name or 'Untitled',
+        folder = latex_project.create_project(self._place(folder, settings.latex_root(conf)), name or 'Untitled',
                                               chosen.path if chosen else None, author=conf.get('author', ''))
         settings.add_recent('latex', folder)
         self.changed('latex', str(folder))
@@ -849,7 +865,7 @@ class Documents:
             title = file.parent.name
         return {'title': title, 'path': str(file), 'folder': file.parent.name, 'modified': file.stat().st_mtime}
 
-    def slides_create(self, name: str, template: str = '', size: str = '') -> dict:
+    def slides_create(self, name: str, template: str = '', size: str = '', folder: str = '') -> dict:
         conf = self.conf()
         self.ensure()
         data = None
@@ -859,7 +875,7 @@ class Documents:
                 data = templates.load_slides_template(wanted)
             except templates.TemplateError:
                 data = None
-        file = deck_model.create_project(settings.slides_root(conf), name or 'Presentation',
+        file = deck_model.create_project(self._place(folder, settings.slides_root(conf)), name or 'Presentation',
                                          size=size if size in settings.SLIDE_SIZES else conf.get('slides_size', '16:9'),
                                          template=data)
         settings.add_recent('slides', file)

@@ -7,7 +7,7 @@
  ],
  "files_title": "What happens where",
  "files": [
-  "The Mona engine runs on the server: the agents (Claude Code, Codex, Pi), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts.",
+  "The Mona engine runs on the server: the agents (Claude Code, Codex), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts.",
   "Closing your PC changes nothing: runs continue on the server, and you can follow them and approve from the iPhone.",
   "Nothing is exposed to the internet: the engine listens only on the server itself, and your devices reach it through Tailscale, a private network that only your own paired devices can join.",
   "In mode 3 the agents work on the server's files: repositories are cloned on the server under `~/github`, and each chat that changes one works in its own worktree there.",
@@ -22,7 +22,7 @@
      "title": "1. Requirements",
      "body": [
       {
-       "text": "A computer that stays on (Linux is easiest; macOS works too), with Python 3.10 or newer, git and Node.js 20 or newer (for Claude Code, Codex and Pi)."
+       "text": "A computer that stays on (Linux is easiest; macOS works too), with Python 3.10 or newer, git and Node.js 20 or newer (for Claude Code and Codex)."
       },
       {
        "text": "A free Tailscale account, with Tailscale installed on the server, your PC and your iPhone."
@@ -33,7 +33,7 @@
      "title": "2. Install",
      "body": [
       {
-       "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
+       "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code and Codex, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
       },
       {
        "code": "curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker"
@@ -62,7 +62,7 @@
      ]
     },
     {
-     "title": "3. Sign in to Claude Code, Codex and Pi on the server",
+     "title": "3. Sign in to Claude Code and Codex on the server",
      "body": [
       {
        "text": "The agents use their own sign-in, on the machine where they run. Sign in once as the Mona user; each command prints a link you open on your PC."
@@ -161,7 +161,7 @@
      "title": "2. Install",
      "body": [
       {
-       "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
+       "text": "One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code and Codex, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in."
       },
       {
        "code": "curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash\n# or in Docker:\ncurl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash -s -- --docker"
@@ -190,7 +190,7 @@
      ]
     },
     {
-     "title": "3. Sign in to Claude Code, Codex and Pi on the server",
+     "title": "3. Sign in to Claude Code and Codex on the server",
      "body": [
       {
        "code": "sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent\nsudo -iu agenthub claude          # then /login\nsudo -iu agenthub codex login --device-auth\nsudo -iu agenthub pi              # then /login"

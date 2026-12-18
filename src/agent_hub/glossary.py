@@ -14,9 +14,8 @@ TERMS = {
     'server': 'A computer of yours, other than this one, that runs the engine.',
     'device': 'A phone, tablet or PC paired with a server.',
     'account': 'A cloud AI subscription or API key (or a local model server you added).',
-    'agent': 'Pi, Claude Code or Codex.',
+    'agent': 'Claude Code or Codex.',
     'model': 'One AI model an account gives access to.',
-    'routing': 'How Agent Hub picks the model when you choose Auto.',
     'approval': 'Your OK for one action an agent wants to take.',
     'full access': 'Agents run tools without asking for approval; sending still asks.',
 }

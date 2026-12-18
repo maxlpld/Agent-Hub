@@ -100,69 +100,55 @@ def test_any_paired_device_can_add_another(hub):
 # ------------------------------------------------------------------ 3. Auto mode
 def test_signed_in_detection(tmp_path, monkeypatch):
     from agent_hub.scheduler import PROVIDER_KEYS, signed_in
-    for k in PROVIDER_KEYS + ('CLAUDE_CODE_OAUTH_TOKEN', 'CODEX_API_KEY', 'PI_CODING_AGENT_DIR'):
+    for k in PROVIDER_KEYS + ('CLAUDE_CODE_OAUTH_TOKEN', 'CODEX_API_KEY'):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(sys, 'platform', 'linux')
-    assert signed_in('pi', tmp_path) == (False, 'Pi has no account or API key (run "pi", then /login)')
+    assert signed_in('pi', tmp_path) == (True, '')                 # 0.24: Pi is unknown now (never detected)
     assert not signed_in('codex', tmp_path)[0] and not signed_in('claude-code', tmp_path)[0]
     (tmp_path / '.codex').mkdir()
     (tmp_path / '.codex' / 'auth.json').write_text('{"tokens": {}}')
     (tmp_path / '.claude').mkdir()
     (tmp_path / '.claude' / '.credentials.json').write_text('{"claudeAiOauth": {}}')
-    (tmp_path / '.pi' / 'agent').mkdir(parents=True)
-    (tmp_path / '.pi' / 'agent' / 'auth.json').write_text('{"anthropic": {"type": "oauth"}}')
-    assert signed_in('codex', tmp_path)[0] and signed_in('claude-code', tmp_path)[0] and signed_in('pi', tmp_path)[0]
-    monkeypatch.setenv('OPENROUTER_API_KEY', 'x')
-    assert signed_in('pi', tmp_path / 'nobody')[0]
+    assert signed_in('codex', tmp_path)[0] and signed_in('claude-code', tmp_path)[0]
 
 
-def _agents(pi_ready):
-    return [{'key': 'pi', 'kind': 'pi', 'label': 'Pi', 'group': 'pi', 'tools': True, 'ready': pi_ready},
-            {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True},
+def _agents(claude_ready=True):
+    return [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True,
+             'ready': claude_ready},
             {'key': 'codex', 'kind': 'codex', 'label': 'Codex', 'group': 'openai', 'tools': True}]
 
 
-def test_auto_skips_agents_that_are_not_signed_in_and_sets_the_strength():
+def test_the_default_model_is_the_first_signed_in_agent():
+    """0.24: no Auto — a chat without a model uses the default of Settings, else the first signed-in agent."""
     from agent_hub import scheduler
-    conf = {'limits': {'pi': 1, 'anthropic': 1, 'openai': 1}}
-    d = scheduler.plan('auto', _agents(False), {}, conf, size='small', need_tools=False)
-    assert d['backend'] == 'claude-code' and d['tier'] == 'fast'
-    d = scheduler.plan('auto', _agents(False), {}, conf, size='large', need_tools=True)
-    assert d['backend'] == 'claude-code' and d['tier'] == 'smart'
-    assert scheduler.plan('auto', _agents(True), {}, conf, size='large')['backend'] == 'pi'
-    # nobody signed in: still tries, in the usual order
-    none = [dict(b, ready=False) for b in _agents(False)]
-    assert scheduler.plan('auto', none, {}, conf, size='large')['backend'] == 'pi'
+    conf = {'limits': {'anthropic': 1, 'openai': 1}}
+    assert scheduler.plan('auto', _agents(False), {}, conf)['backend'] == 'codex'
+    assert scheduler.plan('auto', _agents(True), {}, conf)['backend'] == 'claude-code'
+    assert scheduler.plan('', _agents(True), {}, dict(conf, default_backend='codex'))['backend'] == 'codex'
     # a model the user picks is never replaced
-    assert scheduler.plan('pi', _agents(False), {}, conf, explicit=True)['backend'] == 'pi'
+    assert scheduler.plan('claude-code', _agents(False), {}, conf, explicit=True)['backend'] == 'claude-code'
 
 
-def test_strength_becomes_command_line_options():
-    from agent_hub.engine.backends import tier_args
-    conf = {'auto_tiers': True, 'fast_model_claude': 'sonnet', 'smart_model_claude': '', 'fast_effort_codex': 'low',
-            'smart_effort_codex': 'high'}
-    assert tier_args('claude-code', 'fast', conf) == ['--model', 'sonnet']
-    assert tier_args('claude-code', 'smart', conf) == []                      # its own default
-    assert tier_args('codex', 'fast', conf) == ['-c', 'model_reasoning_effort="low"']
-    assert tier_args('codex', 'smart', conf) == ['-c', 'model_reasoning_effort="high"']
-    assert tier_args('claude-code', 'fast', dict(conf, auto_tiers=False)) == []
-    assert tier_args('claude-code', 'fast', dict(conf, fast_model_claude='x; rm -rf /')) == []
-    assert tier_args('codex', 'fast', dict(conf, fast_effort_codex='extreme')) == []
-    assert tier_args('pi', 'fast', conf) == [] and tier_args('claude-code', '', conf) == []
+def test_the_chosen_version_and_effort_become_command_line_options():
+    from agent_hub.engine.backends import choice_args
+    assert choice_args('claude-code', 'sonnet', '') == (['--model', 'sonnet'], {})
+    assert choice_args('claude-code', '', 'max') == ([], {'CLAUDE_CODE_EFFORT_LEVEL': 'max'})
+    assert choice_args('codex', '', 'low') == (['-c', 'model_reasoning_effort="low"'], {})
+    assert choice_args('claude-code', 'x; rm -rf /', '') == ([], {})
+    assert choice_args('codex', '', 'extreme') == ([], {})
+    assert choice_args('ollama', 'opus', 'high') == ([], {})
 
 
-def test_a_sign_in_error_hands_the_request_to_the_next_agent():
+def test_a_sign_in_error_is_recognised_and_shown():
     from agent_hub.engine import core
     assert core.sign_in_error('Error: No API key found for the selected model. Use /login')
     assert core.sign_in_error('Not logged in · Please run /login')
     assert not core.sign_in_error('The file was not found.')
     events = []
     eng = SimpleNamespace(backends=_agents(True), events=SimpleNamespace(publish=lambda *a, **k: events.append(a)))
-    assert core.Engine.mark_unready(eng, 'pi', 'No API key found') is True
+    assert core.Engine.mark_unready(eng, 'claude-code', 'No API key found') is True
     assert eng.backends[0]['ready'] is False and events == [('backends.changed',)]
-    assert core.Engine.mark_unready(eng, 'pi', 'again') is False                # already known
-    lonely = SimpleNamespace(backends=[dict(_agents(True)[0])], events=eng.events)
-    assert core.Engine.mark_unready(lonely, 'pi', 'x') is False                 # nobody else could answer
+    assert core.Engine.mark_unready(eng, 'claude-code', 'again') is False                # already known
 
 
 # ------------------------------------------------------------------ 4. Personalisation and the Mona look

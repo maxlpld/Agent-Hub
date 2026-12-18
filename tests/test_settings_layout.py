@@ -12,10 +12,11 @@ import pytest
 CHANGED = {
     'access_mode': 'folders', 'extra_folders': ['/tmp/a'], 'full_access': True,
     'always_rules': [{'tool': 'bash', 'prefix': 'make'}], 'auto_sort': 'auto',
-    'limits': {'anthropic': 2, 'openai': 3, 'pi': 1, 'local': 2, 'api': 4}, 'when_busy': 'queue',
-    'default_backend': 'claude-code', 'local_for_small': False, 'preference': ['codex', 'pi', 'claude-code'],
+    'limits': {'anthropic': 2, 'openai': 3, 'local': 2, 'api': 4}, 'when_busy': 'queue',
+    'default_backend': 'claude-code', 'default_model': 'opus', 'default_effort': 'high', 'default_agents': ['reviewer'],
+    'recent_models': {'claude-code': ['claude-opus-5-5']}, 'app_mode': 'code',
     'replace_classic': False, 'layout': 'grid', 'sidebar': False, 'send_with_enter': False,
-    'routing_profile': 'eco', 'brainstorm_backend': 'codex', 'brainstorm_research': True,
+    'brainstorm_backend': 'codex', 'brainstorm_research': True,
     'brainstorm_max_tool_calls': 7, 'brainstorm_budget_tokens': 12345, 'voice_backend': 'cloud',
     'voice_language': 'fr', 'voice_device': 'usb-mic-7', 'voice_cloud_consent': True, 'voice_cloud_connection': 'c9',
     'voice_shortcut': 'F10', 'monitor': False, 'monitor_interval_ms': 2000, 'usage_warn_tokens_5h': 50000,
@@ -31,10 +32,9 @@ CHANGED = {
     'worktrees_root': '/tmp/wt', 'repos_root': '/tmp/repos', 'ci_command': 'make test', 'push_approval': False,
     'push_run_finished': False, 'push_reminder': False, 'mcp_servers': [{'name': 'tool', 'enabled': False}],
     'update_check_at_start': False,
-    'auto_tiers': False, 'fast_model_claude': 'haiku', 'fast_effort_codex': 'medium', 'smart_model_claude': 'opus',
-    'smart_effort_codex': 'medium', 'theme_name': 'mona-night', 'usage_icons': 'rings',
-    # 0.12: who decides on Auto, research sources
-    'auto_engine': 'pi', 'tiers_012': True, 'host_theme': 'own', 'zotero_enabled': True, 'zotero_mode': 'web',
+    'theme_name': 'mona-night', 'usage_icons': 'rings',
+    # 0.12: research sources
+    'host_theme': 'own', 'zotero_enabled': True, 'zotero_mode': 'web',
     'zotero_library_type': 'group', 'zotero_library_id': '12345', 'zotero_data_dir': '/tmp/zotero',
     'consensus_enabled': True, 'research_auto': False,
     # 0.13: the Code page
@@ -63,7 +63,7 @@ def test_every_stored_key_is_listed_on_a_page_and_found_by_the_search():
     assert any(e['key'] == 'usage_auto_refresh' for e in settings_layout.search('tiny request'))
     assert any(e['key'] == 'full_access' for e in settings_layout.search('shell tools'))
     # one plain sentence per page, about 12 words at most (0.7: the Agents page too)
-    assert settings_layout.page('agents')['intro'] == 'Agents are AI programs that use tools and work on your files.'
+    assert settings_layout.page('agents')['intro'] == 'Specialist agents you pick in the message box, and your own.'
     assert all(len(p['intro'].split('. ')) == 1 and p['intro'].endswith('.') and len(p['intro'].split()) <= 12
                for p in settings_layout.PAGES)
 

@@ -1,6 +1,6 @@
 // Agent Hub web interface: one page for the app window, SPM Studio's panel, browsers and the iPhone web app.
 import { api, ApiError } from './api.js';
-import { h, icon, button, clear, toast, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark, fitBars } from './ui.js';
+import { h, icon, button, clear, toast, notice, menu, promptDialog, confirmDialog, dialog, put, plain, statusMark, fitBars } from './ui.js';
 import { initBridge, bridge, call, applyHostTheme, hostTheme, readHostTheme, appSystemDark } from './bridge.js';
 import { ChatView } from './chat.js';
 import { CalendarView, meetingPopup } from './calendar.js';
@@ -10,6 +10,8 @@ import { CodeView } from './code.js';
 import { LatexView } from './latex.js';
 import { SlidesView } from './slides.js';
 import { PosterView } from './poster.js';
+import { PdfView } from './pdf.js';
+import { AgentsView } from './agents.js';
 import { resumeSave, keepWindowCurrent } from './save.js';
 import { refreshApps } from './linked.js';
 import { WORDMARK, MODULE_ICONS } from './mona.js';
@@ -24,8 +26,11 @@ import { shortcutsHelp } from './keys.js';
 
 export const state = {
   projects: [], chats: [], runs: {}, backends: [], settings: {}, device: null, hello: null,
-  view: 'chat', chatId: '', page: '', query: '', collapsed: {}, connected: false, unread: {}, badges: {},
+  view: 'chat', chatId: '', page: '', query: '', collapsed: {}, connected: false, unread: {}, badges: {}, agents: [],
 };
+// 0.24: the pages of each side of the switch at the top left (Chat · Code)
+const CODE_VIEWS = ['code'];
+let lastChatHash = '#/chat';
 const views = {};
 let reloadTimer = null;
 
@@ -90,16 +95,21 @@ async function boot() {
     state.device = await api.get('/api/v1/me');
   } catch (err) {
     if (err.status === 401) { forgetSignIn(b); return pairScreen(''); }
-    return offlineScreen(err);
+    return offlineScreen(err);           // 0.24: only when this device never opened Mona before (nothing kept here)
   }
+  state.offline = !!api.offline.down;
   if (!b) api.post('/api/v1/session').catch(() => {});          // keep the sign-in cookie fresh (about a year)
   // 0.9.2: a server pairing made in this window before is shared with every window on this computer (the app
   // and the SPM Studio panel), so the other one connects by itself
   if (b && b.rememberToken && !hostToken && state.device && state.device.kind !== 'local') call('rememberToken', api.token);
   finishAppUpdate(b);
   await loadAll();
+  // 0.24: the app window's Save dialogs open in the default folder (Settings › General › Default folder)
+  if (b && typeof b.setSaveFolder === 'function' && state.device && state.device.kind === 'local') {
+    api.get('/api/v1/docs/settings').then((d) => call('setSaveFolder', d.documents_home || '')).catch(() => {});
+  }
   applyTheme(themeChoice(state.settings, hostTheme()), hostTheme());
-  if (!state.settings.first_run_done && state.device.kind === 'local') {
+  if (!state.settings.first_run_done && state.device.kind === 'local' && !state.offline) {
     await runWizard(document.getElementById('root'), state);
     await loadAll();
   }
@@ -119,8 +129,10 @@ async function boot() {
 
 // Mona (0.10): the sidebar uses the module icons of the brand board (in the text colour); the line icons elsewhere
 const NAV_ICONS = { chat: 'chat', calendar: 'calendar', todo: 'tasks', notes: 'docs', mail: 'mail', newspaper: 'research',
-  settings: 'settings' };
+  settings: 'settings', code: 'tools', latex: 'files', pdf: 'data', slides: 'projects', poster: 'experiments', agents: 'team' };
+const NAV_LINE = { latex: 'tex', pdf: 'file-pdf', slides: 'slides', poster: 'poster', agents: 'users', code: 'code' };
 function navIcon(name) {
+  if (NAV_LINE[name]) return icon(NAV_LINE[name]);     // the line icons say best what these pages make
   const mona = MODULE_ICONS[NAV_ICONS[name]];
   return mona ? h('span', { class: 'icon mona-icon', 'aria-hidden': 'true', html: mona }) : icon(name);
 }
@@ -140,9 +152,11 @@ function safeGet(k) { try { return localStorage.getItem(k) || ''; } catch { retu
 
 export async function loadAll() {
   const seen = { ...(state.runSeq || {}) };
-  const [projects, chats, settings, backends, st] = await Promise.all([
+  const [projects, chats, settings, backends, st, agents] = await Promise.all([
     api.get('/api/v1/projects'), api.get('/api/v1/chats?archived=all'), api.get('/api/v1/settings'),
-    api.get('/api/v1/backends'), api.get('/api/v1/state')]);
+    api.get('/api/v1/backends'), api.get('/api/v1/state').catch(() => ({ runs: {} })),
+    api.get('/api/v1/agents').catch(() => ({ agents: [] }))]);
+  state.agents = agents.agents || [];
   state.projects = projects.projects;
   state.chats = chats.chats;
   state.settings = settings;
@@ -215,26 +229,40 @@ function offlineScreen(err) {
 }
 
 // ---------------------------------------------------------------- main layout
+// 0.24: a calmer sidebar. At the top the switch Chat · Code (like Claude); under Chat: New chat, search, Agents, the
+// pages grouped as Organise and Create (each group folds), then your chats by project. Under Code: your folders.
 let els = {};
+const FOLD = 'mona-nav-folded';
+function folded() { try { return JSON.parse(localStorage.getItem(FOLD) || '{}') || {}; } catch { return {}; } }
+function setFolded(v) { try { localStorage.setItem(FOLD, JSON.stringify(v)); } catch {} }
+
 function layout() {
   const root = clear(document.getElementById('root'));
   els.search = h('input', { type: 'search', placeholder: 'Search chats', 'aria-label': 'Search chats',
     oninput: (e) => { state.query = e.target.value.toLowerCase(); renderChatList(); } });
   els.chatList = h('nav', { class: 'chat-list', 'aria-label': 'Chats' });
+  els.codeList = h('nav', { class: 'chat-list code-list', 'aria-label': 'Code folders' });
   els.nav = h('div', { class: 'nav' });
   els.rings = h('div', { class: 'rings', 'aria-label': 'Usage' });
   els.conn = h('div', { class: 'conn', role: 'status' });
+  els.sync = h('div', { class: 'sync-bar', role: 'status', hidden: true });
   els.banner = h('div');
+  els.modeSwitch = h('div', { class: 'mode-switch', role: 'tablist', 'aria-label': 'Chat or Code' },
+    h('button', { type: 'button', role: 'tab', 'data-mode': 'chat', onclick: () => switchMode('chat') }, icon('chat'), h('span', {}, 'Chat')),
+    h('button', { type: 'button', role: 'tab', 'data-mode': 'code', onclick: () => switchMode('code') }, icon('code'), h('span', {}, 'Code')));
+  els.newBtn = h('button', { type: 'button', class: 'side-new', onclick: () => (inCode() ? views.code.goHome() : newChat()) });
   els.sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'side-top' },
+    h('div', { class: 'side-top drag-region' },
       h('div', { class: 'brand' }, brandMark()),
-      button('New chat (Ctrl+N)', { icon: 'chat-new', iconOnly: true, kind: 'ghost', onclick: () => newChat() }),
-      button('Hide sidebar', { icon: 'sidebar', iconOnly: true, kind: 'ghost hide-phone', onclick: toggleSidebar })),
-    els.nav, h('div', { class: 'side-search' }, els.search),
-    h('div', { class: 'side-section' }, 'Projects',
+      button('Hide sidebar (Ctrl+B)', { icon: 'sidebar', iconOnly: true, kind: 'ghost hide-phone', onclick: toggleSidebar })),
+    els.modeSwitch,
+    h('div', { class: 'side-actions' }, els.newBtn),
+    els.nav,
+    h('div', { class: 'side-search' }, els.search),
+    els.listHead = h('div', { class: 'side-section' }, 'Chats',
       button('Import a shared project (.zip)', { icon: 'import', iconOnly: true, kind: 'ghost small', onclick: pickProjectZip }),
       button('New project', { icon: 'plus', iconOnly: true, kind: 'ghost small', onclick: newProject })),
-    els.chatList, h('div', { class: 'side-bottom' }, els.rings, els.conn));
+    els.chatList, els.codeList, h('div', { class: 'side-bottom' }, els.sync, els.rings, els.conn));
   els.view = h('section', { class: 'view', id: 'view' });
   els.main = h('main', { class: 'main' }, els.banner, els.view);
   els.app = h('div', { id: 'app', class: state.settings.sidebar === false ? 'no-sidebar' : '' }, els.sidebar, els.main);
@@ -244,21 +272,28 @@ function layout() {
     }
   });
   root.append(els.app);
+  wireWindow(els.app);
   renderNav();
   renderChatList();
   renderRings();
   onStatus({ connected: api.connected });
+  api.offline.addEventListener('change', (e) => renderSync(e.detail));
+  api.offline.addEventListener('synced', (e) => { if (e.detail.count) notice(`Synced ${e.detail.count} change${e.detail.count > 1 ? 's' : ''} made offline`, { iconName: 'check', seconds: 4 }); scheduleReload(300); });
+  api.offline.addEventListener('notice', (e) => toast(e.detail));
+  api.offline.addEventListener('conflict', () => renderSync(api.offline.status()));
+  renderSync(api.offline.status());
   views.chat = new ChatView(state, { openChat, newChat, refreshList: renderChatList, menuButton });
   views.calendar = new CalendarView(state, { menuButton });
   views.todo = new TodoView(state, { menuButton });
   views.notes = new NotesView(state, { menuButton, newChat: (text) => newChat('', '', { text, send: false }) });
   views.mail = new MailView(state, { menuButton });
-  // 0.20: LaTeX is part of the Code page: its projects are listed there and open in the LaTeX editor
-  const codeHome = () => { views.code.forceHome = true; if (location.hash === '#/code') views.code.goHome(); else location.hash = '#/code'; };
-  views.code = new CodeView(state, { menuButton, latex: () => views.latex });                // 0.13
-  views.latex = new LatexView(state, { menuButton, codeHome });    // 0.18: moved from SPM Studio
+  // 0.24: LaTeX has its own page again (with its own start screen); Code lists folders only
+  views.code = new CodeView(state, { menuButton, latex: () => views.latex, changed: renderCodeList });   // 0.13
+  views.latex = new LatexView(state, { menuButton });                // 0.18: moved from SPM Studio
   views.slides = new SlidesView(state, { menuButton });
   views.poster = new PosterView(state, { menuButton });     // 0.21: abstracts and posters, one project per conference
+  views.pdf = new PdfView(state, { menuButton, newChat: (text) => newChat('', '', { text, send: false }) });           // 0.24: PDFs without making a note first
+  views.agents = new AgentsView(state, { menuButton, reload: async () => { const r = await api.get('/api/v1/agents').catch(() => null); if (r) state.agents = r.agents; } });
   refreshApps();
   views.project = new ProjectView(state, { menuButton, newChat });
   views.paper = new NewspaperView(state, { menuButton, refreshBadges: loadBadges });
@@ -266,6 +301,87 @@ function layout() {
   document.addEventListener('keydown', globalKeys);
   renderBanner();
   setTimeout(checkUpdates, 3000);
+}
+
+function inCode() { return CODE_VIEWS.includes(state.view); }
+
+// Chat · Code: Code opens the Code page (your folders); Chat goes back to where you were
+function switchMode(mode) {
+  if (mode === (inCode() ? 'code' : 'chat')) { if (mode === 'code' && views.code) { views.code.forceHome = true; views.code.goHome(); } return; }
+  if (mode === 'code') location.hash = '#/code';
+  else location.hash = lastChatHash || '#/chat';
+  api.put('/api/v1/settings', { app_mode: mode }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- the window's own buttons (Linux app, 0.24)
+// The desktop app has no system title bar: minimise, maximise and close are drawn in the top right of every page,
+// an empty part of a top bar moves the window, a double-click maximises it.
+function windowButtons() {
+  const b = bridge();
+  const act = (what) => () => { try { b.windowAction(what); } catch {} };
+  return h('div', { class: 'win-buttons', role: 'group', 'aria-label': 'Window' },
+    button('Minimise', { icon: 'win-min', iconOnly: true, kind: 'ghost win-btn', onclick: act('minimize') }),
+    button('Maximise', { icon: 'win-max', iconOnly: true, kind: 'ghost win-btn win-max', onclick: act('maximize') }),
+    button('Close', { icon: 'close', iconOnly: true, kind: 'ghost win-btn win-close', onclick: act('close') }));
+}
+
+async function wireWindow(app) {
+  const b = bridge();
+  if (!b || typeof b.windowFrameless !== 'function') return;
+  let on = false;
+  try { on = !!(await call('windowFrameless')); } catch {}
+  if (!on) return;
+  state.frameless = true;
+  app.classList.add('frameless');
+  document.documentElement.classList.add('frameless');
+  placeSettingsButton();
+  const frameColor = () => { try { b.setFrameColor(getComputedStyle(document.body).backgroundColor || '#fff'); } catch {} };
+  frameColor();
+  new MutationObserver(frameColor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style', 'class'] });
+  const draggable = (t) => {
+    if (!t || !t.closest) return false;
+    if (t.closest('button, a, input, select, textarea, [contenteditable="true"], .menu, .popover, [role="tab"], .model-pill, .chip, .titles h1')) return false;
+    return !!t.closest('.topbar, .cal-bar, .drag-region');
+  };
+  app.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.detail > 1 || !draggable(e.target)) return;
+    try { b.windowAction('move'); } catch {}
+  });
+  app.addEventListener('dblclick', (e) => { if (draggable(e.target)) { try { b.windowAction('maximize'); } catch {} } });
+  if (b.windowStateChanged) b.windowStateChanged.connect((st) => {
+    document.documentElement.classList.toggle('win-maximized', st === 'maximized' || st === 'fullscreen');
+    document.querySelectorAll('.win-max').forEach((x) => { x.replaceChildren(icon(st === 'normal' ? 'win-max' : 'win-restore')); x.title = st === 'normal' ? 'Maximise' : 'Restore'; });
+  });
+}
+
+// ---------------------------------------------------------------- working offline (0.24)
+function renderSync(st) {
+  if (!els.sync) return;
+  const { offline, pending, syncing, done, total, conflicts } = st || {};
+  state.offline = !!offline;
+  document.documentElement.classList.toggle('is-offline', !!offline);
+  if (!offline && !pending && !syncing && !conflicts) { els.sync.hidden = true; return; }
+  els.sync.hidden = false;
+  const pct = syncing && total ? Math.round(100 * done / total) : 0;
+  put(els.sync,
+    h('div', { class: 'sync-line' }, icon(offline ? 'wifi-off' : syncing ? 'refresh' : conflicts ? 'warning' : 'upload', syncing ? 'spin' : ''),
+      h('span', {}, offline ? (pending ? `Offline · ${pending} change${pending > 1 ? 's' : ''} kept here` : 'Offline · you can keep working')
+        : syncing ? `Syncing ${Math.min(done + 1, total)} of ${total}…` : conflicts ? `${conflicts} file${conflicts > 1 ? 's' : ''} changed on both sides` : `${pending} change${pending > 1 ? 's' : ''} to sync`),
+      conflicts && !syncing ? button('Choose', { kind: 'small', onclick: chooseConflicts }) : null),
+    syncing ? h('div', { class: 'sync-progress' }, h('div', { style: { width: pct + '%' } })) : null);
+}
+
+async function chooseConflicts() {
+  const off = api.offline;
+  for (let i = off.conflicts.length - 1; i >= 0; i -= 1) {
+    const c = off.conflicts[i];
+    const r = await dialog('Changed on both sides', h('p', {}, `“${c.label || c.body.path || c.body.file || 'A file'}” was changed on another device while you worked offline. Which version do you keep?`),
+      [{ label: 'Later' }, { label: 'The other version', value: () => 'theirs' }, { label: 'Mine', kind: 'primary', value: () => 'mine' }]);
+    if (r === 'mine') await off.keepMine(i).catch((e) => toast(e.message, 'error'));
+    else if (r === 'theirs') await off.keepTheirs(i);
+    else break;
+  }
+  scheduleReload(200);
 }
 
 export function menuButton() {
@@ -290,24 +406,50 @@ function toggleSidebar() {
 function renderNav() {
   const counts = state.badges || {};
   const tips = { calendar: 'event(s) left today', todo: 'task(s) due today or overdue', mail: 'unread message(s) and draft(s) waiting' };
-  // Purrview shows a dot (not a number) while an edition is unread
-  const paper = h('button', { class: 'nav-item' + (state.view === 'paper' ? ' active' : ''), type: 'button', 'data-view': 'paper',
-    title: 'Purrview (Ctrl+5)' + (counts.paper ? ' — a new edition' : ''), onclick: () => { location.hash = '#/paper'; } },
-  navIcon('newspaper'), h('span', {}, 'Purrview'), counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' }) : null);
-  const here = (view) => state.view === view || (view === 'code' && state.view === 'latex');
-  const item = (view, label, ic, key, count) => h('button', { class: 'nav-item' + (here(view) ? ' active' : ''),
-    type: 'button', 'data-view': view, title: `${label} (${key})`, onclick: () => {
-      // Code, pressed again while in it (or in its LaTeX editor): back to its list of folders and projects
-      if (view === 'code' && here('code') && views.code) { views.code.forceHome = true; if (location.hash === '#/code') views.code.goHome(); else location.hash = '#/code'; }
-      else location.hash = '#/' + view;
+  const code = inCode();
+  els.app.classList.toggle('mode-code', code);
+  els.modeSwitch.querySelectorAll('button').forEach((x) => { const on = x.dataset.mode === (code ? 'code' : 'chat'); x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+  put(els.newBtn, icon(code ? 'folder-open' : 'chat-new'), h('span', {}, code ? 'Open a folder' : 'New chat'), h('kbd', {}, code ? '' : 'Ctrl N'));
+  els.newBtn.title = code ? 'Your folders of code' : 'New chat (Ctrl+N)';
+  els.listHead.hidden = code;
+  els.chatList.hidden = code;
+  els.codeList.hidden = !code;
+  els.search.parentElement.hidden = code;
+  if (code) { put(els.nav); renderCodeList(); return; }
+  const here = (view) => state.view === view;
+  const item = (view, label, key, count) => h('button', { class: 'nav-item' + (here(view) ? ' active' : ''),
+    type: 'button', 'data-view': view, title: label + (key ? ` (${key})` : ''), onclick: () => {
+      if (here(view) && views[view] && views[view].goHome) { views[view].goHome(); return; }      // again: its start screen
+      location.hash = '#/' + view;
     } },
-    navIcon(ic), h('span', {}, label), count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
+  navIcon(view === 'paper' ? 'newspaper' : view), h('span', {}, label),
+  view === 'paper' && counts.paper ? h('span', { class: 'dot unread-dot', 'aria-label': 'New edition' })
+    : count ? h('span', { class: 'badge', title: `${count} ${tips[view] || ''}` }, count > 99 ? '99+' : count) : null);
+  const fold = folded();
+  const group = (key, title, items) => {
+    const open = !fold[key] || items.some((x) => x.classList.contains('active'));
+    const head = h('button', { type: 'button', class: 'nav-group-head', 'aria-expanded': String(open), onclick: () => { const f = folded(); f[key] = open; setFolded(f); renderNav(); } },
+      h('span', {}, title), icon(open ? 'chevron-down' : 'chevron-right'));
+    return h('div', { class: 'nav-group' + (open ? '' : ' folded') }, head, open ? h('div', { class: 'nav-group-items' }, items) : null);
+  };
   put(els.nav,
-    item('chat', 'Chats', 'chat', 'Ctrl+1'), item('calendar', 'Calendar', 'calendar', 'Ctrl+2', counts.calendar || 0),
-    item('todo', 'To-do', 'todo', 'Ctrl+3', counts.todo || 0), item('notes', 'Notes', 'notes', 'Ctrl+6'),
-    item('mail', 'Email', 'mail', 'Ctrl+4', counts.mail || 0),
-    paper, item('code', 'Code', 'code', 'Ctrl+7'), item('slides', 'Presentations', 'slides', 'Ctrl+8'),
-    item('poster', 'Posters', 'poster', 'Ctrl+9'));   // 0.18; 0.12.1: Settings is the gear in the top-right corner of every page (Ctrl+,)
+    item('agents', 'Agents', ''),
+    group('organise', 'Organise', [item('calendar', 'Calendar', 'Ctrl+2', counts.calendar || 0), item('todo', 'To-do', 'Ctrl+3', counts.todo || 0),
+      item('notes', 'Notes', 'Ctrl+6'), item('mail', 'Email', 'Ctrl+4', counts.mail || 0), item('paper', 'Purrview', 'Ctrl+5')]),
+    group('create', 'Create', [item('latex', 'LaTeX', ''), item('pdf', 'PDF', ''), item('slides', 'Presentations', 'Ctrl+8'), item('poster', 'Posters', 'Ctrl+9')]));
+}
+
+// Code mode: your folders, newest first (the Code page's own list, in the sidebar)
+async function renderCodeList() {
+  if (!els.codeList || !inCode()) return;
+  let ov = views.code && views.code.overview;
+  if (!ov) { try { ov = await api.get('/api/v1/code'); if (views.code) views.code.overview = ov; } catch { ov = { folders: [], projects: [] }; } }
+  const current = views.code && views.code.folder;
+  const rows = (ov.folders || []).map((f) => h('button', { type: 'button', class: 'chat-item' + (current === f.path ? ' active' : ''), title: f.path,
+    onclick: () => { if (state.view !== 'code') location.hash = '#/code'; views.code.openFolder(f.path); } },
+  icon('folder'), h('span', { class: 'title' }, f.name || f.path.split(/[\\/]/).filter(Boolean).pop())));
+  put(els.codeList, h('div', { class: 'side-section' }, 'Folders'),
+    rows.length ? rows : h('p', { class: 'muted small-text side-empty' }, 'Open a folder to start.'));
 }
 
 export function renderChatList() {
@@ -439,11 +581,12 @@ export function openChat(id) {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides'].includes(parts[0]) || parts[0] === 'poster' ? parts[0] : 'chat';   // 0.21: poster
+  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides', 'pdf', 'agents'].includes(parts[0]) || parts[0] === 'poster' ? parts[0] : 'chat';   // 0.21: poster · 0.24: pdf, agents
   state.view = view;
+  if (!CODE_VIEWS.includes(view) && view !== 'settings') lastChatHash = location.hash || '#/chat';
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
-  state.page = view === 'settings' || view === 'project' ? (parts[1] || '') : view === 'paper' || view === 'notes' ? (parts[1] || '')
+  state.page = view === 'settings' || view === 'project' || view === 'agents' ? (parts[1] || '') : view === 'paper' || view === 'notes' ? (parts[1] || '')
     : view === 'poster' ? parts.slice(1).join('/') : '';      // 0.21: #/poster/<project>/abstract | poster
   els.app.classList.remove('drawer');
   document.querySelectorAll('.popover, .menu').forEach((p) => (p.close ? p.close() : p.remove()));   // nothing stays over the new page
@@ -463,9 +606,10 @@ function settingsButton() {
   return b;
 }
 function placeSettingsButton() {
-  if (state.view === 'settings') return;
   const bar = els.view.querySelector('.topbar, .cal-bar');
-  if (bar && !bar.querySelector('.settings-btn')) bar.append(settingsButton());
+  if (!bar) return;
+  if (state.view !== 'settings' && !bar.querySelector('.settings-btn')) bar.append(settingsButton());
+  if (state.frameless && !bar.querySelector('.win-buttons')) bar.append(windowButtons());
 }
 function watchTopbar() {
   placeSettingsButton();
@@ -479,9 +623,10 @@ function watchTopbar() {
 function onStatus(s) {
   state.connected = !!s.connected;
   if (!els.conn) return;
+  const server = state.hello && state.device && state.device.kind !== 'local';
   put(els.conn, icon(s.connected ? 'check' : 'wifi-off'),
-    h('span', {}, s.connected ? (state.hello && state.device && state.device.kind !== 'local' ? 'Connected to the server' : 'Connected')
-      : 'Reconnecting…'));
+    h('span', {}, s.connected ? (server ? 'Connected to the server' : 'Connected')
+      : server && api.offline.down ? 'Server out of reach — working offline' : 'Reconnecting…'));
   if (s.resync) { reloadIfUpdated(); scheduleReload(); }
 }
 
@@ -556,6 +701,7 @@ function onEvent(e) {
   }
   if (e.type === 'settings.changed') api.get('/api/v1/settings').then((s) => { state.settings = s; renderBanner(); applyTheme(themeChoice(s, hostTheme()), hostTheme()); renderRings(); });
   if (e.type === 'backends.changed') api.get('/api/v1/backends').then((b) => { state.backends = b.backends; });
+  if (e.type === 'agents.changed') api.get('/api/v1/agents').then((r) => { state.agents = r.agents || []; }).catch(() => {});
   if (['usage.changed', 'limits.changed'].includes(e.type)) renderRings();
   if (['organizer.changed', 'calendar.changed', 'todo.changed', 'mail.changed', 'outbox.changed', 'newspaper.ready'].includes(e.type)) loadBadges();
   const shown = e.data && e.data.chat && e.data.chat === state.chatId && state.view === 'chat';
@@ -610,15 +756,16 @@ function renderBanner() {
 function globalKeys(e) {
   if (document.querySelector('.overlay')) return;
   if (state.view === 'code' && views.code && views.code.onKey(e)) return;
-  if ((state.view === 'latex' || state.view === 'slides' || state.view === 'poster') && views[state.view].onKey(e)) return;   // 0.18, 0.21
+  if (['latex', 'slides', 'poster', 'pdf'].includes(state.view) && views[state.view].onKey && views[state.view].onKey(e)) return;   // 0.18, 0.21, 0.24
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
   else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); els.search.focus(); }
   else if (mod && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); location.hash = '#/' + ['chat', 'calendar', 'todo', 'mail', 'paper', 'notes', 'code', 'slides', 'poster'][+e.key - 1]; }
+  else if (mod && e.key === '.') { e.preventDefault(); switchMode(inCode() ? 'chat' : 'code'); }
   else if (mod && e.key === ',') { e.preventDefault(); location.hash = '#/settings'; }
   else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); }
-  else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill'); if (p) p.click(); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); const p = document.querySelector('.composer .model-pill:not(.agents-pill):not(.effort-pill)'); if (p) p.click(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); const f = document.querySelector('.topbar .full-access'); if (f) f.click(); }
   else if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
     e.preventDefault();
@@ -627,12 +774,14 @@ function globalKeys(e) {
     const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
     if (next) openChat(next.dataset.chat);
   } else if (e.key === 'F1') { e.preventDefault(); shortcutsHelp(); }
-  else if (!['code', 'latex', 'slides', 'poster'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
+  else if (!['code', 'latex', 'slides', 'poster', 'pdf'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
 }
 
 // ---------------------------------------------------------------- offline shell, notifications
 function registerServiceWorker() {
-  if (!('serviceWorker' in navigator) || bridge()) return;
+  // 0.24: also in the app window connected to a server, so it opens without the network (the local engine needs none)
+  if (!('serviceWorker' in navigator)) return;
+  if (bridge() && !(state.device && state.device.kind !== 'local' && location.protocol === 'https:')) return;
   navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data && e.data.open) location.hash = e.data.open;

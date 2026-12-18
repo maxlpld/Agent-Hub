@@ -3,7 +3,7 @@
 import { linkedApps } from './linked.js';
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, markdown, dialog, confirmDialog, promptDialog, put, statusMark } from './ui.js';
-import { ModelPicker, mentionMenu, setCommands, commandList, PROFILES } from './picker.js';
+import { ModelPicker, EffortPicker, AgentsPicker, mentionMenu, setCommands, commandList, setAgentMentions } from './picker.js';
 import { bridge, call } from './bridge.js';
 import { Recorder } from './voice.js';
 import { providerColor, providerIcon } from './usage.js';
@@ -128,7 +128,6 @@ export class ChatView {
       c.mode === 'brainstorm' ? h('span', { class: 'pill' }, icon('brainstorm'), 'Brainstorming') : null,
       wt.branch && wt.path ? h('span', { class: 'pill', title: wt.path }, icon('branch'), `${repoName(wt.repo)} · ${wt.branch}`) : null);
     const conf = this.state.settings || {};
-    // 0.12: the routing profile moved into the model picker; the Settings gear is added to every top bar by app.js
     this.syncFull();                     // 0.12.1: the octopus (full access) sits in the message box, next to the microphone
     put(this.actionsEl,
       wt.branch && wt.path ? button('Review changes', { icon: 'merge', kind: 'small', onclick: () => this.review() }) : null,
@@ -554,17 +553,27 @@ export class ChatView {
     this.input.addEventListener('keydown', (e) => this.composerKeys(e));
     this.input.addEventListener('paste', (e) => this.pasteFiles(e));
     this.attachEl = h('div', { class: 'attachments' });
-    this.modelSel = new ModelPicker((key) => this.chatId && api.patch(`/api/v1/chats/${this.chatId}`, { backend: key }), {
-      profile: () => (this.state.settings || {}).routing_profile || 'balanced',
-      autoEngine: () => (this.state.settings || {}).auto_engine || 'mona',
-      setProfile: async (key) => {
-        try { this.state.settings = await api.put('/api/v1/settings', { routing_profile: key }); }
-        catch (e) { toast(e.message, 'error'); }
+    // 0.24: the model (and its version), the effort and the agents — chosen by the user, never by Mona
+    this.modelSel = new ModelPicker(({ backend, model }) => {
+      this.effortSel.set(this.modelSel.kind, this.effortSel.value);
+      this.saveChoice({ backend, model, effort: this.effortSel.value });
+    }, {
+      recent: (kind) => (((this.state.settings || {}).recent_models || {})[kind] || []),
+      remember: (kind, model) => {
+        const all = { ...((this.state.settings || {}).recent_models || {}) };
+        all[kind] = [model].concat((all[kind] || []).filter((m) => m !== model)).slice(0, 6);
+        api.put('/api/v1/settings', { recent_models: all }).then((c) => { this.state.settings = c; }).catch(() => {});
       },
-      openSettings: () => { location.hash = '#/settings/routing'; },
+      openSettings: () => { location.hash = '#/settings/accounts'; },
+    });
+    this.effortSel = new EffortPicker((effort) => this.saveChoice({ effort }));
+    this.agentSel = new AgentsPicker((agents) => this.saveChoice({ agents }), {
+      agents: () => this.state.agents || [],
+      openAgents: () => { location.hash = '#/agents'; },
     });
     if (!commandList().length) api.get('/api/v1/commands').then((r) => setCommands(r.commands)).catch(() => {});
-    this.modelSel.set(this.state.backends, 'auto');
+    setAgentMentions(this.state.agents || []);
+    this.syncChoices();
     this.input.addEventListener('input', () => { this.mention = mentionMenu(this.input); });
     this.fileInput = h('input', { type: 'file', multiple: true, class: 'sr-only', onchange: (e) => this.addFiles(e.target.files) });
     this.micBtn = button('Voice (hold F11, or Ctrl+Space)', { icon: 'mic', iconOnly: true, kind: 'ghost mic', onclick: () => this.toggleVoice() });
@@ -574,7 +583,7 @@ export class ChatView {
     const wrap = h('div', { class: 'composer-wrap' }, h('div', { class: 'composer' }, this.attachEl, this.input,
       h('div', { class: 'composer-bar' },
         button('Attach files of any type (or drop them, or paste a file path)', { icon: 'attach', iconOnly: true, kind: 'ghost', onclick: () => this.pickFiles() }), ctx, this.micBtn, this.fullBtn,
-        h('span', { class: 'spacer' }), this.modelSel.el, this.fileInput, this.sendBtn)));
+        h('span', { class: 'spacer' }), h('div', { class: 'choice-pills' }, this.modelSel.el, this.effortSel.el, this.agentSel.el), this.fileInput, this.sendBtn)));
     wrap.addEventListener('dragover', (e) => { e.preventDefault(); wrap.classList.add('drop-hint'); });
     wrap.addEventListener('dragleave', () => wrap.classList.remove('drop-hint'));
     wrap.addEventListener('drop', (e) => { e.preventDefault(); wrap.classList.remove('drop-hint'); this.addFiles(e.dataTransfer.files); });
@@ -600,8 +609,36 @@ export class ChatView {
     this.syncFull();
   }
 
+  // the three pills show the chat's choices (or, before the chat exists, the defaults of Settings)
+  syncChoices() {
+    const c = this.chat || {};
+    const conf = this.state.settings || {};
+    const fresh = !this.chat;
+    const backend = fresh ? (this.draft && this.draft.backend) || conf.default_backend || '' : c.backend || '';
+    const model = fresh ? (this.draft ? this.draft.model : conf.default_model || '') : c.model || '';
+    const effort = fresh ? (this.draft ? this.draft.effort : conf.default_effort || '') : c.effort || '';
+    const agents = fresh ? (this.draft ? this.draft.agents : conf.default_agents || []) : c.agents || [];
+    this.modelSel.set(this.state.backends, backend === 'auto' || backend === 'pi' ? '' : backend, model);
+    this.effortSel.set(this.modelSel.kind, effort);
+    this.agentSel.set(agents);
+    setAgentMentions(this.state.agents || []);
+  }
+
+  choices() {
+    return { backend: this.modelSel.value, model: this.modelSel.model || '', effort: this.effortSel.value, agents: this.agentSel.value };
+  }
+
+  async saveChoice(part) {
+    const kind = this.modelSel.kind;
+    if (!['claude-code', 'codex'].includes(kind)) part.model = '';
+    if (!this.chatId) { this.draft = { ...this.choices(), ...part }; return; }
+    try {
+      this.chat = Object.assign(this.chat || {}, await api.patch(`/api/v1/chats/${this.chatId}`, part));
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
   syncComposer() {
-    this.modelSel.set(this.state.backends, (this.chat && this.chat.backend) || 'auto');
+    this.syncChoices();
     const working = ['running', 'approval', 'queued'].includes(this.run.state);
     const busy = working && !this.input.value.trim() && !this.attachments.length;    // 0.20: with text, it sends
     put(this.sendBtn, icon(busy ? 'stop' : 'send'));
@@ -649,7 +686,8 @@ export class ChatView {
     const failed = this.attachments.filter((a) => a.status === 'error');
     if (failed.length) { toast(`${failed[0].name}: ${failed[0].error || 'could not be attached'} — remove it or attach it again.`, 'error'); return; }
     if (!this.chatId) {
-      const chat = await api.post('/api/v1/chats', { backend: this.modelSel.value || 'auto' });
+      const chat = await api.post('/api/v1/chats', this.choices());
+      this.draft = null;
       this.state.chats.unshift(chat);
       this.chatId = chat.id;
       history.replaceState(null, '', '#/chat/' + chat.id);
@@ -657,7 +695,7 @@ export class ChatView {
       this.renderAll();
     }
     const attachments = this.attachments.map((a) => (a.id ? { id: a.id, name: a.name } : a.text !== undefined ? { name: a.name, text: a.text } : null)).filter(Boolean);
-    const body = { text, attachments, backend: this.modelSel.value };
+    const body = { text, attachments, ...this.choices() };
     const context = this.hooks.context ? this.hooks.context() : '';      // 0.13: the Code page's open file
     if (context) body.context = context;
     const kept = this.attachments;
@@ -669,21 +707,14 @@ export class ChatView {
     catch (e) { toast(e.message, 'error'); this.input.value = text; this.attachments = kept; this.renderAttachments(); }
   }
 
-  // 0.12: the commands the page handles itself (/new, /brainstorm, /profile, /help); the others go to the engine
+  // 0.12: the commands the page handles itself (/new, /brainstorm, /help); the others go to the engine
   async pageCommand(text) {
-    const m = text.match(/^\/(new|brainstorm|profile|help)\b\s*(.*)$/i);
+    const m = text.match(/^\/(new|brainstorm|help)\b\s*(.*)$/i);
     if (!m) return false;
     const [, name, rest] = [m[0], m[1].toLowerCase(), m[2].trim().toLowerCase()];
     const done = () => { this.input.value = ''; this.autosize(); };
     if (name === 'new') { done(); this.hooks.newChat(); return true; }
     if (name === 'help') { done(); location.hash = '#/settings/commands'; return true; }
-    if (name === 'profile') {
-      const found = PROFILES.find(([key, label]) => key === rest || label.toLowerCase() === rest || label.toLowerCase().startsWith(rest + ' '));
-      if (!found) { toast('Write /profile eco, balanced, performance, local or manual.', 'error'); return true; }
-      try { this.state.settings = await api.put('/api/v1/settings', { routing_profile: found[0] }); toast(`Routing profile: ${found[1]}`); done(); }
-      catch (e) { toast(e.message, 'error'); }
-      return true;
-    }
     if (!this.chatId) { done(); this.hooks.newChat('', 'brainstorm'); return true; }
     const on = (this.chat && this.chat.mode) === 'brainstorm';
     try { await api.patch(`/api/v1/chats/${this.chatId}`, { mode: on ? '' : 'brainstorm' }); await this.reload(); done();
@@ -705,7 +736,7 @@ export class ChatView {
 
   async startExecution(prompt) {
     const text = h('textarea', { rows: 10 }, prompt);
-    const sel = h('select', {}, [['auto', 'Auto']].concat(this.state.backends.filter((b) => b.tools).map((b) => [b.key, b.label]))
+    const sel = h('select', {}, this.state.backends.filter((b) => b.tools).map((b) => [b.key, b.label])
       .map(([v, t]) => h('option', { value: v }, t)));
     const r = await dialog('Start execution', h('div', {}, h('p', { class: 'muted' }, 'A new chat runs this prompt. Nothing ran yet.'),
       h('label', { class: 'field' }, h('span', {}, 'Prompt'), text), h('label', { class: 'field' }, h('span', {}, 'Agent'), sel)),
@@ -886,12 +917,12 @@ function notifyLocal(title) {
   try { if (Notification.permission === 'granted') new Notification('Mona: approval needed', { body: title }); } catch {}
 }
 
-// Answered through a subscription (no extra cost): Claude Code, Codex, Pi signed in with an account, or any agent
+// Answered through a subscription (no extra cost): Claude Code, Codex, or any agent
 // whose account group is a subscription. API keys bill per token; local models are free.
 function subscription(m) {
   const kind = m.connection || '';
   if (kind === 'api' || kind === 'ollama' || m.local) return false;
-  return ['claude-code', 'codex', 'pi'].includes(kind) || ['anthropic', 'openai'].includes(m.group || '');
+  return ['claude-code', 'codex'].includes(kind) || ['anthropic', 'openai'].includes(m.group || '');
 }
 
 // 0.11: a chat fetched while its run was changing must not overwrite the newer state the live events brought

@@ -158,14 +158,14 @@ def test_import_adapts_to_what_is_given(tmp_path, monkeypatch):
         handle.stop()
 
 
-def test_latex_is_part_of_the_code_page():
+def test_latex_has_its_own_page_again():
+    """0.24: LaTeX left the Code page: it has its own page under Create, with all projects as cards."""
     app = (JS / 'app.js').read_text(encoding='utf8')
-    assert "item('latex'" not in app and "item('slides', 'Presentations', 'slides', 'Ctrl+8')" in app
-    assert "view === 'code' && state.view === 'latex'" in app            # Code stays lit in the LaTeX editor
+    assert "item('latex', 'LaTeX'" in app and "item('slides', 'Presentations'" in app
     code = (JS / 'code.js').read_text(encoding='utf8')
-    assert 'latex.codeCard()' in code and "kind: 'ghost back-btn'" in code and "store(LAST, '');" in code
+    assert 'latex.codeCard()' not in code and "store(LAST, '');" in code
     latex = (JS / 'latex.js').read_text(encoding='utf8')
-    assert "kind: 'ghost back-btn'" in latex and 'importAny()' in latex and "button('Install LaTeX'" in latex
+    assert 'new Home(' in latex and 'importAny()' in latex and "button('Install LaTeX'" in latex
 
 
 def test_no_other_product_is_named_on_the_document_pages():

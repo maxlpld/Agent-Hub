@@ -175,7 +175,7 @@ class SettingsDialog(SectionsMixin, QDialog):
         right.addWidget(buttons)
         root.addLayout(right, 1)
         # host pages (host contract): each is a page named by what it contains, with the host's title, icon and
-        # intro (e.g. "Literature"); a page placed under Agents (its Pi setup) goes to Agents › Pi. Only inside a host.
+        # intro (e.g. "Literature"); a page placed under Agents goes to the Agents page. Only inside a host.
         try:
             host_pages = list(self.host.settings_pages() or []) if self.host.name != 'standalone' else []
         except Exception:
@@ -194,9 +194,11 @@ class SettingsDialog(SectionsMixin, QDialog):
                         ('Local monitoring', self._monitor)],
             'accounts': [('Cloud subscriptions', self._sec_subscriptions), ('API keys and local servers',
                                                                            self._sec_api_keys),
-                         ('Local models', self._sec_local_models)],
-            'agents': [('', self._sec_agents), ('GitHub', self._sec_github), ('', self._sec_worktrees_advanced)],
-            'routing': [('Profiles and limits', self._routing), ('Brainstorming', self._brainstorm),
+                         ('Local models', self._sec_local_models), ('Claude Code and Codex', self._sec_agents)],
+            # 0.24: the specialist agents (Searcher, Writer, Reviewer …) are made and chosen in the web pages
+            'agents': [('', lambda: self._note_label('The specialist agents (Searcher, Reader, Writer, Reviewer …) '
+                                                     'are added and changed in the web pages, under Agents.'))] + [(t, lambda w=w: w) for t, w in self.host_agent_pages],
+            'routing': [('New chats and limits', self._routing), ('Brainstorming', self._brainstorm),
                         ('Usage rings', self._sec_usage)],
             'permissions': [('', self._permissions)],
             'mode': [('', self._sec_mode), ('Server guide', self._sec_guide),
@@ -218,7 +220,8 @@ class SettingsDialog(SectionsMixin, QDialog):
                                                        'pages list them all under Commands.'))],
             # 0.13: the Code page (and its settings) is part of the web pages
             'code': [('', lambda: self._note_label('The Code page and its settings (indentation, wrapping, Python, '
-                                                   'access from paired devices) are in the web pages, under Code.'))],
+                                                   'access from paired devices) are in the web pages, under Code.')),
+                     ('GitHub', self._sec_github), ('', self._sec_worktrees_advanced)],
             'updates': [('', self._sec_updates)],
             'about': [('', self._sec_about), ('Diagnostics', self._diagnostics)],
             **host_built,
@@ -501,7 +504,7 @@ class SettingsDialog(SectionsMixin, QDialog):
     def _fill_connections(self):
         agents = [b for b in self.core.backends if b['tools']]
         self.agents_label.setText('<br>'.join(f"<b>{html.escape(b['label'])}</b> — {html.escape(b.get('note', ''))}"
-                                              for b in agents) or 'None found (Pi, Claude Code, Codex).')
+                                              for b in agents) or 'None found (Claude Code, Codex).')
         self.conn_list.clear()
         for c in ss.load_ai()['connections']:
             meta = ss.PROVIDERS.get(c['provider'], {})
@@ -590,80 +593,18 @@ class SettingsDialog(SectionsMixin, QDialog):
             self._fill_connections()
             self.core.refresh_backends()
 
-    # ---------------------------------------------------------------- pi
-    def _pi(self):
-        page = QWidget()
-        v = QVBoxLayout(page)
-        managed = None
-        try:
-            managed = self.host.managed_pi()
-        except Exception:
-            pass
-        pi = next((b for b in self.core.backends if b['key'] == 'pi'), None)
-        if managed:
-            v.addWidget(_hint(f"<b>{html.escape(managed.get('label', 'Pi'))}</b>, set up by "
-                              f"{html.escape(self.host.label)}. {html.escape(managed.get('note', ''))}"))
-            router = managed.get('router') or {}
-            if router:
-                v.addWidget(_hint('Router: Fast ' + html.escape(', '.join(router.get('fast', [])) or '—') +
-                                  ' · Smart ' + html.escape(', '.join(router.get('smart', [])) or '—') +
-                                  ' · Judge ' + html.escape(str(router.get('judge', '—'))) +
-                                  '. Pi picks the model itself.'))
-        elif pi:
-            v.addWidget(_hint(f"<b>Your own Pi</b> ({html.escape(pi.get('executable', ''))}), used as it is. Agent "
-                              'Hub never changes ~/.pi.'))
-        else:
-            v.addWidget(_hint('No Pi found. Pi is optional: the other agents and accounts work without it.'))
-        row = QHBoxLayout()
-        setup = QPushButton(f'Set up Pi in {self.host.label}…' if self.host.name != 'standalone' else
-                            'Install Pi (instructions)…')
-        setup.clicked.connect(self._pi_setup)
-        row.addWidget(setup)
-        refresh = QPushButton('Look again')
-        refresh.clicked.connect(lambda: (self.core.refresh_backends(), self._fill_connections()))
-        row.addWidget(refresh)
-        row.addStretch(1)
-        v.addLayout(row)
-        v.addWidget(_hint('Recommended: pi-shift-router with Fast and Smart tiers and a small local Judge.'))
-        v.addStretch(1)
-        return page
-
-    def _pi_setup(self):
-        if not self.host.open_setup(self):
-            QMessageBox.information(self, 'Pi', 'Install Pi with npm (Node.js 20+):\n\n'
-                                    '  npm install -g @earendil-works/pi-coding-agent\n\n'
-                                    'then run “pi” once in a terminal to sign in, and press Look again. Agent Hub '
-                                    'uses your ~/.pi configuration without changing it.')
-        self.core.refresh_backends()
-        self._fill_connections()
-
     # ---------------------------------------------------------------- routing
     def _routing(self):
         page = QWidget()
         v = QVBoxLayout(page)
         form = QFormLayout()
-        self.profile = QComboBox()
-        for key, label in (('eco', 'Eco: local or low-cost first'), ('balanced', 'Balanced: by task size'),
-                           ('performance', 'Performance: strong models first'),
-                           ('local', 'Local only: never the cloud'),
-                           ('manual', 'Manual: only the model you pick')):
-            self.profile.addItem(label, key)
-        self.profile.setCurrentIndex(max(0, self.profile.findData(self.conf['routing_profile'])))
-        form.addRow('Routing profile', self.profile)
         self.default_backend = QComboBox()
         form.addRow('New chats use', self.default_backend)
-        self.preference = QLineEdit(', '.join(self.conf['preference']))
-        self.preference.setToolTip('The order Auto tries agents in for large tasks: pi, claude-code, codex')
-        form.addRow('Agent order', self.preference)
-        self.local_small = QCheckBox('Local for short questions')
-        self.local_small.setToolTip('Use a local model for short questions when one is installed. Saves tokens.')
-        self.local_small.setChecked(self.conf['local_for_small'])
-        form.addRow('', self.local_small)
         v.addLayout(form)
         box = QGroupBox('Requests at once, per account')
         bf = QFormLayout(box)
         self.limits = {}
-        for group in ('anthropic', 'openai', 'pi', 'local', 'api'):
+        for group in ('anthropic', 'openai', 'local', 'api'):
             spin = QSpinBox()
             spin.setRange(1, 8)
             spin.setValue(int(self.conf['limits'].get(group, 1)))
@@ -684,10 +625,10 @@ class SettingsDialog(SectionsMixin, QDialog):
     def _fill_defaults(self):
         current = self.conf['default_backend']
         self.default_backend.clear()
-        self.default_backend.addItem('Auto: by task and free capacity', 'auto')
+        self.default_backend.addItem('The first signed-in agent', '')
         for b in self.core.backends:
             self.default_backend.addItem(b['label'], b['key'])
-        if self.default_backend.findData(current) < 0:          # kept even when that model is not found right now
+        if current and self.default_backend.findData(current) < 0:   # kept even when that model is not found now
             self.default_backend.addItem(f'{current} (not available now)', current)
         self.default_backend.setCurrentIndex(max(0, self.default_backend.findData(current)))
 
@@ -756,10 +697,10 @@ class SettingsDialog(SectionsMixin, QDialog):
                           f'<a href="{LEARN}FEATURES.md">Learn more</a>'))
         form = QFormLayout()
         self.bs_backend = QComboBox()
-        self.bs_backend.addItem('Auto: local, else low-cost API, else a read-only agent', 'auto')
+        self.bs_backend.addItem("The chat's own model", '')
         for b in self.core.backends:
             self.bs_backend.addItem(b['label'], b['key'])
-        if self.bs_backend.findData(self.conf['brainstorm_backend']) < 0:
+        if self.conf['brainstorm_backend'] and self.bs_backend.findData(self.conf['brainstorm_backend']) < 0:
             self.bs_backend.addItem(f"{self.conf['brainstorm_backend']} (not available now)", self.conf['brainstorm_backend'])
         self.bs_backend.setCurrentIndex(max(0, self.bs_backend.findData(self.conf['brainstorm_backend'])))
         form.addRow('Brainstorming model', self.bs_backend)
@@ -1154,13 +1095,10 @@ class SettingsDialog(SectionsMixin, QDialog):
         c['send_with_enter'] = self.enter.isChecked()
         c['standalone_theme'] = self.theme.currentData() or 'auto'
         c['font_scale'] = self.scale.value()
-        c['routing_profile'] = self.profile.currentData() or 'balanced'
-        c['default_backend'] = self.default_backend.currentData() or 'auto'
-        c['preference'] = [p.strip() for p in self.preference.text().split(',') if p.strip()] or ['pi', 'claude-code', 'codex']
-        c['local_for_small'] = self.local_small.isChecked()
+        c['default_backend'] = self.default_backend.currentData() or ''
         c['limits'] = {g: s.value() for g, s in self.limits.items()}
         c['when_busy'] = picked(self.busy_group, 'ask')
-        c['brainstorm_backend'] = self.bs_backend.currentData() or 'auto'
+        c['brainstorm_backend'] = self.bs_backend.currentData() or ''
         c['brainstorm_research'] = self.bs_research.isChecked()
         c['brainstorm_max_tool_calls'] = self.bs_calls.value()
         c['brainstorm_budget_tokens'] = self.bs_budget.value()

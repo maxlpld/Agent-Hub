@@ -8,12 +8,12 @@
 #   sudo bash install.sh --update        # update to the latest release (later: the Update button does it)
 #   sudo bash install.sh --wheel FILE    # install a wheel you downloaded
 #   sudo bash install.sh --port 8765     # another local port
-#   options: --no-agents (skip Claude Code, Codex, Pi) · --no-serve (skip Tailscale Serve) · --no-pair
+#   options: --no-agents (skip Claude Code, Codex) · --no-serve (skip Tailscale Serve) · --no-pair
 #
 # What it does: installs what is missing (Python venv, git, Node.js) with apt; creates the system user "agenthub"
 # (home /home/agenthub), a virtual environment in /opt/agent-hub and the systemd service "agent-hub" that runs the
 # engine on 127.0.0.1 only (or, with --docker, a container published on 127.0.0.1 only, with memory and CPU
-# limits); installs Claude Code, Codex and Pi for that user; gives the engine a private address on your tailnet
+# limits); installs Claude Code and Codex for that user; gives the engine a private address on your tailnet
 # with Tailscale Serve (never Funnel) when Tailscale is set up; prints a pairing code for your first device.
 # It opens no port, changes no firewall and touches no other service or container.
 set -euo pipefail
@@ -201,9 +201,9 @@ fi
 command -v git >/dev/null || echo "note: git is not installed; agents and worktrees need it (apt install git)."
 if command -v node >/dev/null; then
   node -e 'process.exit(parseInt(process.versions.node) >= 20 ? 0 : 1)' \
-    || echo "note: Node.js $(node --version) is older than 20; Claude Code, Codex and Pi need Node.js 20 or newer."
+    || echo "note: Node.js $(node --version) is older than 20; Claude Code and Codex need Node.js 20 or newer."
 else
-  echo "note: Node.js 20+ is not installed; Claude Code, Codex and Pi need it."
+  echo "note: Node.js 20+ is not installed; Claude Code and Codex need it."
 fi
 
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
@@ -233,9 +233,14 @@ chown -R "$SERVICE_USER:$SERVICE_USER" "$PREFIX/venv"      # so the Update butto
 ln -sf "$PREFIX/venv/bin/agent-hub" /usr/local/bin/agent-hub
 
 if [ "$AGENTS" = 1 ] && command -v npm >/dev/null; then
-  say "Claude Code, Codex and Pi for $SERVICE_USER"
-  sudo -iu "$SERVICE_USER" npm install -g -s @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent \
+  say "Claude Code and Codex for $SERVICE_USER"
+  sudo -iu "$SERVICE_USER" npm install -g -s @anthropic-ai/claude-code @openai/codex \
     || echo "note: the agents could not all be installed; the app works with API keys meanwhile."
+fi
+# 0.24: Mona no longer uses Pi. The Pi that earlier versions of this installer put in place is removed again.
+if command -v npm >/dev/null && sudo -iu "$SERVICE_USER" npm ls -g --depth=0 @mariozechner/pi-coding-agent >/dev/null 2>&1; then
+  say "Removing Pi (no longer used by Mona)"
+  sudo -iu "$SERVICE_USER" npm uninstall -g -s @mariozechner/pi-coding-agent || true
 fi
 
 # 0.22: LaTeX out of the box. The TeX Live packages above are used when the system has them; where they could not

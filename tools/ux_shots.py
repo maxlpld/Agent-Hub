@@ -24,9 +24,7 @@ SRC = Path(os.environ.get('AGENT_HUB_SRC', ROOT / 'src'))
 sys.path.insert(0, str(SRC))
 sys.path.insert(0, str(ROOT / 'tests'))
 
-FAKE = [{'key': 'pi', 'kind': 'pi', 'label': 'Pi (your own setup)', 'group': 'pi', 'tools': True,
-         'executable': '/bin/false', 'note': 'your own Pi configuration'},
-        {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True,
+FAKE = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic', 'tools': True,
          'executable': '/bin/false', 'note': 'uses its own sign-in'},
         {'key': 'codex', 'kind': 'codex', 'label': 'Codex (ChatGPT)', 'group': 'openai', 'tools': True,
          'executable': '/bin/false', 'note': 'uses its own sign-in'},
@@ -215,7 +213,7 @@ def web(out: Path):
     api.wait(lambda: (api.get(f"/api/v1/chats/{c2['id']}").get('run') or {}).get('approvals'))
     c3 = api.post('/api/v1/chats', {'title': 'Long analysis', 'backend': 'claude-code'})
     api.post(f"/api/v1/chats/{c3['id']}/send", {'text': 'slow analysis please'})
-    api.post('/api/v1/chats', {'title': 'Plan the week', 'backend': 'pi'})
+    api.post('/api/v1/chats', {'title': 'Plan the week', 'backend': 'claude-code'})
     from playwright.sync_api import sync_playwright
     shots = []
     with sync_playwright() as pw:

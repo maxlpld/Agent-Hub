@@ -1,6 +1,6 @@
 # Install, update, uninstall, rollback
 
-Mona installs into its **own environment**. It never touches an existing Pi, Ollama, Claude Code or Codex
+Mona installs into its **own environment**. It never touches an existing Ollama, Claude Code or Codex
 installation, their sign-ins, or `~/.pi`.
 
 Every release has: `agent_hub-<version>-py3-none-any.whl` (with the built web interface), `install.sh`,
@@ -20,7 +20,7 @@ curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh |
 
 The desktop installer puts Mona in `~/.local/share/agent-hub-app` with its icon in the applications menu
 and on the desktop, then opens it; the first start asks how to work (your server, cloud AI accounts, local models).
-The server installer also installs Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready and
+The server installer also installs Claude Code and Codex (0.24: and removes the Pi that earlier versions installed), sets up Tailscale Serve when Tailscale is ready and
 prints a pairing code. Both download the release's wheel and check it against `SHA256SUMS.txt`. Prefer to read
 them first: download them with `curl -fsSLO`, read, then run with `bash`.
 

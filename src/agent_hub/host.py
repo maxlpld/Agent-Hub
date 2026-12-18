@@ -69,7 +69,7 @@ class Host:
 
     # ---- agents
     def managed_pi(self) -> dict | None:
-        """``{'executable', 'env', 'router': {...}, 'label'}`` for a Pi set up by the host, else None."""
+        """Unused since 0.24 (Mona no longer runs Pi); kept so a host written for the older contract still loads."""
         return None
 
     def ai_config(self) -> dict:
@@ -111,7 +111,7 @@ class Host:
         return [dict(p) for p in GENERAL_PROJECTS]
 
     def judge_port_hook(self):
-        """Called before starting the managed Pi (e.g. start a Judge proxy)."""
+        """Unused since 0.24 (Mona no longer runs Pi); kept for older hosts."""
         return None
 
     # ---- host UI
@@ -156,7 +156,7 @@ class Host:
         """Host options inside the Agent Hub settings:
         ``[(title, factory(parent) -> QWidget, save|None[, place[, icon[, intro]]])]``. Each entry is its own page,
         named by what it contains (e.g. "Literature", icon "book"), shown only inside the host; ``place`` 'agents'
-        puts it under Agents › Pi instead (e.g. the host's own Pi setup). Never name a page after the host."""
+        puts it on the Agents page instead. Never name a page after the host."""
         return []
 
     def update_action(self) -> dict | None:

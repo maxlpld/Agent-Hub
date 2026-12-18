@@ -141,30 +141,20 @@ def auto_refresh(conf: dict, limits, backends: list[dict], on_done=None) -> list
 
 def ring_keys(backends: list[dict], accounts: dict | None = None) -> list[str]:
     """One ring per cloud model account: the Claude subscription, the ChatGPT / Codex subscription and each API-key
-    provider. Pi is a router, not an account: no ring of its own; when Pi is signed in to Anthropic or ChatGPT,
-    that account's ring is shown (its use counts there)."""
+    provider."""
     out = []
     for b in backends:
         group = b.get('group', '')
-        if group in ('local', 'pi', ''):
+        if group in ('local', ''):
             continue
         key = 'api:' + str((b.get('connection') or {}).get('provider') or b.get('provider') or 'custom') \
             if group == 'api' else group
         if key not in out:
             out.append(key)
-    pi = (accounts or {}).get('pi') or {}
-    if any(b.get('key') == 'pi' for b in backends):
-        for provider, key in (('anthropic', 'anthropic'), ('openai-codex', 'openai')):
-            if provider in (pi.get('accounts') or []) and key not in out:
-                out.append(key)
     order = {'anthropic': 0, 'openai': 1}
     return sorted(out, key=lambda k: (order.get(k, 2), k))
 
 
 def account_group(info: dict, actual_model: str) -> str:
-    """The account a reply used: Pi's replies count for the account behind the model Pi chose."""
-    group = (info or {}).get('group', '')
-    if group != 'pi':
-        return group
-    provider = str(actual_model or '').split('/', 1)[0].lower()
-    return {'anthropic': 'anthropic', 'openai-codex': 'openai'}.get(provider, 'pi')
+    """The account a reply used (its backend's account group)."""
+    return (info or {}).get('group', '')

@@ -1,7 +1,7 @@
 """0.23 — photos of paper, read by a model, never kept (Qt-free).
 
 From the phone (or any device) a photo of handwritten notes, of a handwritten to-do list or of a sketch is sent to
-the engine. A model the user chooses — a subscription agent (Claude Code, Codex, Pi) or an API account that reads
+the engine. A model the user chooses — a subscription agent (Claude Code, Codex) or an API account that reads
 pictures — turns it into:
 
 * ``notes``: the notes as Markdown (headings, lists, formulas kept), with every drawing on the page redrawn as a
@@ -116,7 +116,7 @@ def prepare(data: bytes) -> tuple[bytes, str, tuple[int, int]]:
 # ============================================================================ which models read pictures
 def can_read_pictures(backend: dict) -> bool:
     kind = backend.get('kind')
-    if kind in ('claude-code', 'codex', 'pi'):
+    if kind in ('claude-code', 'codex'):
         return True
     if kind == 'api':
         return (backend.get('wire') or '') in VISION_WIRES
@@ -131,7 +131,7 @@ def choose(backends: list[dict], wanted: str) -> dict:
         if not can_read_pictures(found):
             raise CaptureError(f'{found.get("label", wanted)} cannot read pictures: choose another model')
         return found
-    order = ('claude-code', 'codex', 'api', 'pi', 'ollama')
+    order = ('claude-code', 'codex', 'api', 'ollama')
     ready = [b for b in backends if can_read_pictures(b)]
     ready.sort(key=lambda b: order.index(b.get('kind')) if b.get('kind') in order else 9)
     if not ready:
@@ -159,8 +159,8 @@ def _forget_agent_session(kind: str, folder: Path, started: float):
                 target = base / name
                 if target.is_dir():
                     shutil.rmtree(target, ignore_errors=True)
-        elif kind in ('codex', 'pi'):
-            roots = [home / '.codex' / 'sessions'] if kind == 'codex' else [home / '.pi' / 'agent' / 'sessions']
+        elif kind == 'codex':
+            roots = [home / '.codex' / 'sessions']
             marker = str(folder.resolve()).encode()
             for root in roots:
                 if not root.is_dir():
@@ -175,9 +175,6 @@ def _forget_agent_session(kind: str, folder: Path, started: float):
                             path.unlink(missing_ok=True)
                     except OSError:
                         continue
-                for sub in root.iterdir():          # a folder of its own per session (Pi): removed when empty
-                    if sub.is_dir() and marker.replace(b'/', b'-').decode('utf8', 'replace').strip('-') in sub.name:
-                        shutil.rmtree(sub, ignore_errors=True)
     except OSError:
         pass
 
@@ -194,10 +191,6 @@ def ask_subscription(backend: dict, kind: str, folder: Path, name: str, run=subp
             args = [exe, 'exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-i', name, '-']
             r = run(args, input=prompt or prompt_for(kind), capture_output=True, text=True, encoding='utf-8', errors='replace',     # the picture: -i
                     timeout=TIMEOUT, cwd=str(folder), env=env)
-            out = r.stdout
-        elif backend.get('kind') == 'pi':
-            args = [exe, '-p', '@' + name, prompt or prompt_for(kind)]              # the picture: @file
-            r = run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=TIMEOUT, cwd=str(folder), env=env)
             out = r.stdout
         else:
             args = [exe, '-p', '--output-format', 'json', '--allowedTools', 'Read']
@@ -510,7 +503,7 @@ class Captures:
             if backend is None:
                 svg = trace(photo)
                 result = {'svg': svg, 'title': 'Sketch', 'traced': True}
-            elif backend.get('kind') in ('claude-code', 'codex', 'pi'):
+            elif backend.get('kind') in ('claude-code', 'codex'):
                 folder.mkdir(parents=True)
                 try:
                     os.chmod(folder, 0o700)

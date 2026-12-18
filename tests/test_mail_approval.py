@@ -143,12 +143,12 @@ def test_outbound_mcp_tools_ask_even_with_full_access():
 
 
 def test_full_access_backends_keep_the_gate(tmp_path):
-    """Full access never removes the hub's approval path: Pi keeps its gate, Claude Code its permission tool
-    (never bypassPermissions), Codex has no network in its sandbox."""
+    """Full access never removes the hub's approval path: Claude Code keeps its permission tool (never
+    bypassPermissions), Codex has no network in its sandbox (0.24: Pi and its gate were removed)."""
     from pathlib import Path
     src = (Path(__file__).resolve().parents[1] / 'src' / 'agent_hub' / 'core.py').read_text(encoding='utf8')
     assert 'bypassPermissions' not in src.replace("never bypassPermissions", '')
-    assert 'gate=GATE)' in src and 'gate=None if full' not in src
+    assert 'gate=None if full' not in src
     assert 'danger-full-access' not in src and 'network_access=false' in src
 
 

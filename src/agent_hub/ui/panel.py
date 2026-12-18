@@ -66,7 +66,6 @@ class PromptDialog(QDialog):
         row.addStretch(1)
         row.addWidget(QLabel('Run with'))
         self.model = QComboBox()
-        self.model.addItem('Auto (routing profile)', 'auto')
         for b in backends:
             self.model.addItem(b['label'] + ('' if b['tools'] else '  (chat only)'), b['key'])
         row.addWidget(self.model)
@@ -293,11 +292,9 @@ class ChatPanel(QFrame):
         from .model_picker import KIND_ICONS
         from .. import scheduler
         model = self.composer.model
-        current = self.chat.get('backend', 'auto')
+        current = self.chat.get('backend', '') or scheduler.default_key(self.core.backends, self.core.conf)
         model.blockSignals(True)
         model.clear()
-        model.add('Auto', 'auto', short='Auto', tip='Chosen by task size, routing profile and free capacity',
-                  section='auto', icon='compare')
         order = {'agents': 0, 'cloud': 1, 'local': 2}
         backends = [scheduler.describe(dict(b)) for b in self.core.backends]
         for b in sorted(backends, key=lambda b: order.get(b['section'], 3)):
@@ -306,7 +303,7 @@ class ChatPanel(QFrame):
                       icon=KIND_ICONS.get(b['kind'], 'ai'),
                       color=theme.provider_color(b.get('group', ''), provider), model=b.get('model', ''))
         i = model.findData(current)
-        if i < 0 and current != 'auto':
+        if i < 0 and current:
             model.add(current + ' (not available)', current, short=current, tip='Not available on this computer '
                       'now; pick another model', section='other', icon='warning')
             i = model.count() - 1
@@ -315,7 +312,7 @@ class ChatPanel(QFrame):
 
     def _model_chosen(self, _index):
         if 'id' in self.chat:
-            self.core.store.set_meta(self.chat_id, backend=self.composer.model.currentData() or 'auto')
+            self.core.store.set_meta(self.chat_id, backend=self.composer.model.currentData() or '')
 
     def _focus_model(self):
         self.composer.model.setFocus()
@@ -601,7 +598,7 @@ class ChatPanel(QFrame):
         if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.execute:
             return
         prompt = dialog.edit.toPlainText().strip()
-        backend = dialog.model.currentData() or 'auto'
+        backend = dialog.model.currentData() or ''
         if not prompt:
             return
         conf = self.core.conf
@@ -675,7 +672,7 @@ class ChatPanel(QFrame):
         self.core.store.set_meta(self.chat_id, draft='')
         self.info.setText('')
         self.run.unread = False
-        self.run.send(text, chat.get('backend', 'auto'))
+        self.run.send(text, chat.get('backend', ''))
         self.render()
         if first and not chat.get('project') and not chat.get('sort_asked') and \
                 self.core.conf.get('auto_sort') != 'off':

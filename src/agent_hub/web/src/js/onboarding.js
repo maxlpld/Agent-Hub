@@ -34,7 +34,7 @@ export function runWizard(root, state) {
         const agents = b.filter((x) => x.tools).map((x) => x.label);
         return [h('h1', {}, mode === 'direct' ? 'Your models' : 'Your accounts'),
           mode === 'local' ? h('div', {}, h('p', {}, 'Agents sign in with your own accounts, in a terminal on this computer:'),
-            h('pre', { class: 'card-detail' }, 'claude          (Claude Code: sign in with your Claude account)\ncodex login     (Codex: your ChatGPT account)\npi              (Pi: then /login)'),
+            h('pre', { class: 'card-detail' }, 'claude          (Claude Code: sign in with your Claude account)\ncodex login     (Codex: your ChatGPT account)'),
             h('p', { class: 'muted' }, agents.length ? 'Found here: ' + agents.join(', ') + '.' : 'None found yet: install them with npm (see the guide), then press Detect.'),
             button('Detect again', { icon: 'refresh', onclick: async () => { await api.post('/api/v1/backends/refresh'); render(); } })) : null,
           h('p', {}, 'Local models (Ollama, LM Studio, llama.cpp) and API keys are added in the next step or later in Settings › Models & accounts.')];

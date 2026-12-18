@@ -7,7 +7,7 @@ scripts and resources).
   plain repository), every file with its size, the scripts, the commit and the content hash. Nothing is installed
   until ``approve`` is called with that exact hash (a changed source needs a new approval; updates ask again).
 * Enabled skills are linked into each tool's own skill folder (Claude Code ``~/.claude/skills``, Codex
-  ``~/.codex/skills``, Pi ``~/.pi/agent/skills``); only links pointing into this library are ever removed. For chat
+  ``~/.codex/skills``); only links pointing into this library are ever removed. For chat
   models without skill support, the instructions of a matching skill are added to the context.
 * Lives in the engine: on a server, skills are installed on the server.
 """
@@ -27,15 +27,15 @@ from pathlib import Path
 
 from ..agents.security import atomic_json
 
-SKILL_DIRS = {'claude-code': ('.claude', 'skills'), 'codex': ('.codex', 'skills'), 'pi': ('.pi', 'agent', 'skills')}
-NATIVE = {'claude-code', 'codex', 'pi'}
+SKILL_DIRS = {'claude-code': ('.claude', 'skills'), 'codex': ('.codex', 'skills')}
+NATIVE = {'claude-code', 'codex'}
 MAX_FILES = 2000
 MAX_BYTES = 50_000_000
 COPY_MARK = '.agent-hub-copy'           # a skill copied (not linked) into a tool folder: ours to remove
 TAG = re.compile(r'<hub-skill\s+install\s*=\s*"([^"]{3,400})"\s*/?>', re.I)
 GITHUB = re.compile(r'^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:/tree/([^/]+)(?:/(.+?))?)?/?$')
 SCRIPT_SUFFIXES = {'.sh', '.py', '.js', '.ts', '.mjs', '.cjs', '.ps1', '.bat', '.cmd', '.rb', '.pl'}
-AGENT_LABELS = {'claude-code': 'Claude Code', 'codex': 'Codex', 'pi': 'Pi'}
+AGENT_LABELS = {'claude-code': 'Claude Code', 'codex': 'Codex'}
 
 
 def is_script(path: Path) -> bool:

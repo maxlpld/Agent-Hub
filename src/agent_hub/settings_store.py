@@ -1,4 +1,4 @@
-"""Standalone AI connections (Qt-free): direct API accounts and local endpoints, without Pi.
+"""Standalone AI connections (Qt-free): direct API accounts and local endpoints.
 
 ``ai.json`` next to the hub data holds only non-secret fields. API keys go to the OS keyring through
 ``agents.security.CredentialStore`` under ``<provider>#<connection id>`` (never in this file, logs or

@@ -355,8 +355,7 @@ def test_on_the_phone_a_photo_becomes_tasks_and_a_note(hub, tmp_path):
         assert lists[titles['Order liquid helium']['list']] == 'Lab'
 
         page.goto(handle.url + '/#/notes')
-        page.wait_for_selector('.notes-filters')
-        page.click('.notes-filters button[title^="A photo of handwritten"]')
+        page.click('.home-choice:has-text("Photo of notes")')                # 0.24: the Notes start screen
         with page.expect_file_chooser() as fc:
             page.click('.menu-item:has-text("Photo of handwritten notes")')
         fc.value.set_files(str(photo))

@@ -247,18 +247,6 @@ class HubWidget(QWidget):
                 row.addWidget(badge)
         except Exception:
             pass
-        # routing profile: a compact selector
-        self.profile = QComboBox()
-        self.profile.setObjectName('hubProfile')
-        for key, label in (('eco', 'Eco'), ('balanced', 'Balanced'), ('performance', 'Performance'),
-                           ('local', 'Local only'), ('manual', 'Manual')):
-            self.profile.addItem(label, key)
-        self.profile.setToolTip('Routing profile (used when a chat is on Auto): Eco (local / low-cost first) · '
-                                'Balanced · Performance (stronger models) · Local only (never the cloud) · Manual '
-                                '(only the model you pick)')
-        self.profile.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.profile.activated.connect(self._profile_chosen)
-        row.addWidget(self.profile)
         # layout: one button that cycles, with a menu
         self.layout_button = icon_button('layout-' + (self.mode if self.mode in ('single', 'columns', 'grid')
                                                       else 'single'),
@@ -318,19 +306,12 @@ class HubWidget(QWidget):
     def add_container_button(self, button: QToolButton):
         self.container_slot.addWidget(button)
 
-    def _profile_chosen(self, _i):
-        conf = dict(self.core.conf)
-        conf['routing_profile'] = self.profile.currentData()
-        self.core.save_settings(conf)
-
     def _settings_changed(self):
         on = bool(self.core.conf.get('full_access'))
         self.full_button.setChecked(on)
         from .svg_icons import set_icon
         set_icon(self.full_button, 'full', 'accent_fg' if on else None)
         self._sync_layout_button()
-        i = self.profile.findData(self.core.conf.get('routing_profile', 'balanced'))
-        self.profile.setCurrentIndex(max(0, i))
 
     def apply_theme(self):
         """Live theme change: only styles are replaced; chats and running agents are untouched."""
@@ -837,7 +818,6 @@ class HubWidget(QWidget):
                 self.sidebar.hide()
             elif not narrow:
                 self.sidebar.setVisible(bool(self.core.conf.get('sidebar', True)))
-            self.profile.setVisible(not narrow)
             self.counts.setVisible(not narrow)
             for b in self.secondary:
                 b.setVisible(not narrow)

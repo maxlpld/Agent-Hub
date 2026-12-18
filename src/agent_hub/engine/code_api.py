@@ -26,6 +26,8 @@ class CodeRoutes:
         r('DELETE', b + '/recent', lambda q: self._c(q) or self.engine.code.forget(q.q('path')) or {'ok': True})
         r('GET', b + '/browse', lambda q: self._c(q) or self.engine.code.browse(q.q('path')))
         r('GET', b + '/folder', lambda q: self.engine.code.describe(self._folder(q)))
+        r('POST', b + '/mkdir', self.code_mkdir)                                         # 0.24: New folder
+        r('GET', b + '/peek', lambda q: self.engine.code.peek(self._folder(q)))            # 0.24: a card's preview
         r('PUT', b + '/tabs', lambda q: self.engine.code.remember_tabs(self._folder(q), q.body or {}) or {'ok': True})
         r('GET', b + '/tree', lambda q: cfiles.list_dir(self._folder(q), q.q('path')))
         r('GET', b + '/file', lambda q: cfiles.read(self._folder(q), q.q('path')))
@@ -83,6 +85,17 @@ class CodeRoutes:
         r('GET', '/api/v1/chats/{id}/file', self.chat_file)
 
     # ------------------------------------------------------------ helpers
+    def code_mkdir(self, q):
+        from pathlib import Path
+        self._c(q)
+        p = Path(str(q.get('path', '')).strip()).expanduser()
+        if not p.is_absolute() or p == Path(p.anchor):
+            raise ValueError('give the full path of the new folder')
+        if p.exists() and not p.is_dir():
+            raise FileExistsError('a file of that name is already there')
+        p.mkdir(parents=True, exist_ok=True)
+        return {'path': str(p)}
+
     def _c(self, q):
         self.engine.code.check(q.device)
 

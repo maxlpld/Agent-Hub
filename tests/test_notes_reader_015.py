@@ -124,15 +124,16 @@ def test_import_pictures_text_and_phone_layout(served, tmp_path):
     try:
         ctx, page, errors = _page(browser, handle, api)
         page.goto(handle.url + '/#/notes')
-        page.wait_for_selector('.note-item >> text=Photo')
-        assert page.locator('.note-item .note-kind').count() >= 3              # an icon for files and text
-        # import through the button (file chooser)
+        page.wait_for_selector('.proj-card >> text=Photo')                   # 0.24: Notes opens on its cards
+        assert page.locator('.proj-card').count() >= 3
+        # import through the start screen (file chooser)
         md = tmp_path / 'Ideas.md'
         md.write_text('# Ideas\n\nMeasure $T_c$ and CO2.', encoding='utf8')
         with page.expect_file_chooser() as fc:
-            page.click('.notes-filters button[aria-label="Import"]')
+            page.click('.home-choice:has-text("Import a file")')
         fc.value.set_files(str(md))
-        page.wait_for_selector('.note-title[value="Ideas"], .note-item >> text=Ideas')
+        page.wait_for_selector('.note-item >> text=Ideas')                    # the imported note opens
+        assert page.locator('.note-item .note-kind').count() >= 3              # the list: an icon for files and text
         page.click('.note-item >> text=Ideas')
         page.click('.note-toolbar >> text=Preview')
         page.wait_for_selector('.note-rendered .math sub')                    # T_c with a subscript

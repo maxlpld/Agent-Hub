@@ -119,6 +119,51 @@ class CodeService:
                 'run_command': data['run'].get(folder, ''), 'tabs': data['tabs'].get(folder, {}),
                 'jobs': self.jobs.list(folder), 'pending': len(self.review.changes(folder))}
 
+    LANGS = {'.py': 'Python', '.js': 'JavaScript', '.ts': 'TypeScript', '.tsx': 'TypeScript', '.jsx': 'JavaScript',
+             '.c': 'C', '.h': 'C', '.cpp': 'C++', '.hpp': 'C++', '.rs': 'Rust', '.go': 'Go', '.java': 'Java',
+             '.m': 'MATLAB', '.jl': 'Julia', '.r': 'R', '.sh': 'Shell', '.tex': 'LaTeX', '.ipynb': 'Notebook',
+             '.html': 'HTML', '.css': 'CSS', '.md': 'Markdown', '.f90': 'Fortran', '.cs': 'C#', '.rb': 'Ruby'}
+
+    def peek(self, folder: str) -> dict:
+        """0.24: what a folder's card on the Code page shows: its first files, its languages, its git branch and the
+        start of its README (read only, at most a few hundred entries)."""
+        root = Path(folder)
+        entries, langs, seen = [], {}, 0
+        try:
+            items = sorted(os.scandir(root), key=lambda e: (not e.is_dir(), e.name.lower()))
+        except OSError:
+            items = []
+        for e in items:
+            if e.name.startswith('.') or e.name in ('__pycache__', 'node_modules', '.venv', 'venv'):
+                continue
+            entries.append({'name': e.name, 'dir': e.is_dir()})
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not d.startswith('.') and d not in ('__pycache__', 'node_modules',
+                                                                                         'venv', '.venv', 'build', 'dist')]
+            for f in filenames:
+                lang = self.LANGS.get(Path(f).suffix.lower())
+                if lang:
+                    langs[lang] = langs.get(lang, 0) + 1
+                seen += 1
+            if seen > 3000:
+                break
+        branch = ''
+        try:
+            head = (root / '.git' / 'HEAD').read_text(encoding='utf8').strip()
+            branch = head.rsplit('/', 1)[-1] if head.startswith('ref:') else head[:8]
+        except OSError:
+            pass
+        readme = ''
+        for name in ('README.md', 'readme.md', 'README.txt', 'README'):
+            try:
+                readme = (root / name).read_text(encoding='utf8', errors='replace')[:600]
+                break
+            except OSError:
+                continue
+        top = sorted(langs.items(), key=lambda x: -x[1])[:4]
+        return {'files': entries[:14], 'count': len(entries), 'languages': [l for l, _ in top], 'branch': branch,
+                'readme': readme}
+
     def overview(self, device) -> dict:
         data = self.state()
         host = self.host_folders()

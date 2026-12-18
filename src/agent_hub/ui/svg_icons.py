@@ -9,6 +9,22 @@ _SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
         'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">{d}</svg>')
 
 ICONS = {
+    # ---- 0.24: window buttons drawn inside the app (Linux), and the marks of the specialist agents
+    'win-min': '<path d="M6 12.5h12"/>',
+    'win-max': '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+    'win-restore': '<rect x="5.5" y="8.5" width="10" height="10" rx="1.5"/><path d="M8.5 8.5V6.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2"/>',
+    'agent-searcher': '<circle cx="10.5" cy="10.5" r="5.5"/><path d="M14.6 14.6 19.5 19.5"/><path d="M10.5 7.8v5.4M7.8 10.5h5.4"/>',
+    'agent-reader': '<path d="M3.5 6.5c2.8-1.3 5.6-1.3 8.5.6 2.9-1.9 5.7-1.9 8.5-.6v12c-2.8-1.3-5.6-1.3-8.5.6-2.9-1.9-5.7-1.9-8.5-.6z"/><path d="M12 7.1v12"/>',
+    'agent-writer': '<path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="M13 7l4 4"/><path d="M13.5 19.5h6"/>',
+    'agent-synthesist': '<circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="17.5" r="2.5"/><path d="M7.6 8.6 10.6 15.3M16.4 8.6 13.4 15.3M8.2 7h7.6"/>',
+    'agent-reviewer': '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
+    'agent-coder': '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/><path d="M13.5 5.5 10.5 18.5"/>',
+    'agent-planner': '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M3.8 6.5l1.2 1.2 2-2.2"/><path d="M3.8 12l1.2 1.2 2-2.2"/><circle cx="5" cy="17.5" r="1.1"/>',
+    'agent-teacher': '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c3.3 2.3 7.7 2.3 11 0V11"/><path d="M21.5 9v5"/>',
+    'agent-translator': '<path d="M4 5.5h8M8 4v1.5c0 4-2 7-4.5 8.5M6 9.5c1.3 2 3.3 3.5 5.5 4.2"/><path d="M12.5 20l4-9 4 9M14 17h5"/>',
+    'agent-analyst': '<path d="M4 20V4M4 20h16"/><path d="M7.5 15.5l3.5-4 3 2.5 5-6.5"/>',
+    'agent-designer': '<circle cx="12" cy="12" r="8.5"/><circle cx="8.5" cy="9.5" r="1.2"/><circle cx="12.5" cy="7.5" r="1.2"/><circle cx="15.8" cy="10.5" r="1.2"/><path d="M12 20.5c-1.5-1.5-1-3.5 1-3.5h2.5"/>',
+    'agent-custom': '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/><path d="M18.5 3.5v3M17 5h3"/>',
     'attach': '<path d="M15.5 7.5 8.8 14.2a2 2 0 0 0 2.8 2.8l6.9-6.9a4 4 0 0 0-5.7-5.7l-6.9 6.9a6 6 0 0 0 8.5 8.5l6.1-6.1"/>',
     'mic': '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11v1a6.5 6.5 0 0 0 13 0v-1"/><path d="M12 18v2.5M8.5 20.5h7"/>',
     'stop': '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',

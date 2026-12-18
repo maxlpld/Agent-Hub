@@ -158,21 +158,11 @@ def test_plan_free_and_busy():
     assert d['action'] == 'run' and d['backend'] == 'claude-code'
 
 
-def test_plan_auto():
+def test_plan_without_auto():
+    """0.24: no automatic choice — an old "auto" chat runs on the default model."""
     c = conf()
-    d = scheduler.plan('auto', B, {}, c, size='small', need_tools=False)
-    assert d['backend'] == 'ollama:qwen3.5:4b'        # the mid-size local model, not the Judge-size one
-    d = scheduler.plan('auto', B, {}, conf(preference=['codex', 'claude-code']), size='large', need_tools=True)
-    assert d['backend'] == 'codex'
-    d = scheduler.plan('auto', B, {'openai': 1}, conf(preference=['codex', 'claude-code']), size='large')
-    assert d['backend'] == 'claude-code'
+    assert scheduler.plan('auto', B, {}, c)['backend'] == scheduler.default_key(B, c)
     assert scheduler.plan('auto', [], {}, c)['action'] == 'queue'
-
-
-def test_task_size():
-    assert scheduler.task_size('What is 2+2?')[0] == 'small'
-    assert scheduler.task_size('Réponds à ce mail de ma banque')[0] == 'small'
-    assert scheduler.task_size('Implement a multi-file plugin and debug the race condition')[0] == 'large'
 
 
 def test_detect_backends_never_raises():
@@ -292,6 +282,3 @@ def test_approval_mcp_deny_and_unreachable():
     assert decision['behavior'] == 'deny' and 'could not ask' in decision['message']
 
 
-def test_pi_gate_present():
-    gate = (PKG / 'pi_gate' / 'spm-hub-gate.ts').read_text()
-    assert 'pi.on("tool_call"' in gate and 'spm-hub-approval' in gate and 'block: true' in gate

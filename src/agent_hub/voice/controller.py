@@ -25,7 +25,7 @@ class _Transcribe(QThread):
     def run(self):
         try:
             if self.conf.get('voice_backend') == 'cloud':
-                if not self.conf.get('voice_cloud_consent') or self.conf.get('routing_profile') == 'local':
+                if not self.conf.get('voice_cloud_consent'):
                     raise RuntimeError('Cloud transcription is not allowed (no consent, or Local only mode).')
                 from .. import settings_store as ss
                 conn = next((c for c in ss.load_ai()['connections']
@@ -65,14 +65,14 @@ class VoiceController(QObject):
 
     def backend_label(self) -> str:
         c = self.conf()
-        if c.get('voice_backend') == 'cloud' and c.get('voice_cloud_consent') and c.get('routing_profile') != 'local':
+        if c.get('voice_backend') == 'cloud' and c.get('voice_cloud_consent'):
             return 'cloud transcription (your account)'
         return f"offline Vosk ({c.get('voice_language', 'en')})"
 
     def ready(self) -> str:
         """'' when recording can start, else the reason."""
         c = self.conf()
-        if c.get('voice_backend') == 'cloud' and c.get('voice_cloud_consent') and c.get('routing_profile') != 'local':
+        if c.get('voice_backend') == 'cloud' and c.get('voice_cloud_consent'):
             return ''
         if not speech.vosk_installed():
             return 'Offline speech-to-text needs the "vosk" package (pip install vosk).'

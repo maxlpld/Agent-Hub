@@ -123,7 +123,7 @@ def test_a_pasted_command_is_never_executed(lib, tmp_path, monkeypatch):
     assert [(s['name'], s['selected']) for s in card['skills']] == [('alpha', False), ('beta', True)]
     assert card['scripts'] == ['skills/beta/run.sh']
     assert card['pin'] == 'commit c0ffeec0ffee'
-    assert set(card['agents']) == {'Claude Code', 'Pi'}                 # the agent folders found on this computer
+    assert set(card['agents']) == {'Claude Code'}               # the agent folders found on this computer (0.24: no Pi)
     result = lib.approve(card['id'], card['hash'])
     assert result['installed'] == ['beta']
     index = lib.index()

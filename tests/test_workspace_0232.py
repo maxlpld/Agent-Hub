@@ -76,9 +76,8 @@ def _overlaps(page, bar):
 
 
 def _new_latex(page, url):
-    page.goto(url + '/#/code')
-    page.wait_for_selector('.code-latex h3')
-    page.click('.code-latex button:has-text("New LaTeX project")')
+    page.goto(url + '/#/latex')                       # 0.24: LaTeX has its own page again
+    page.click('.home-choice:has-text("New project")')
     page.fill('.overlay input[type=text]', 'Paper')
     page.click('.overlay button:has-text("Create")')
     page.wait_for_selector('.ed-ta')

@@ -36,20 +36,23 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | Runs survive closed windows; restart → "interrupted" + Resume | ✓ | ✓ | — | new in 0.4 (engine) |
 | Same live state for several devices and windows (sequence-numbered events, resume after reconnect) | ✓ | ✓ | n/a | new in 0.4 |
 
-## Agents, models and routing
+## Agents and models
 
 | Feature | Engine | Web | Native | Note |
 |---|---|---|---|---|
-| Pi (RPC) with the approval gate, managed Pi from the host, compatibility retries | ✓ | ✓ | ✓ | |
+| Pi | — | — | — | removed in 0.24 (also from the installers) |
 | Claude Code (stream-json, MCP approval tool, sessions) | ✓ | ✓ | ✓ | |
 | Codex (sandbox without network, sessions) | ✓ | ✓ | ✓ | |
 | Direct chat: cloud APIs and local models (Ollama, LM Studio, llama.cpp), several accounts | ✓ | ✓ | ✓ | |
-| Auto routing by task size and free capacity, account capacity, queue, busy card | ✓ | ✓ | ✓ | |
-| Routing profiles (Eco, Balanced, Performance, Local only, Manual) | ✓ | ✓ | ✓ | |
+| Automatic model choice (Auto, routing profiles) | — | — | — | removed in 0.24: the user picks the model |
+| Account capacity, queue, busy card (ask, switch, wait) | ✓ | ✓ | ✓ | |
 | Model per chat, default model | ✓ | ✓ | ✓ | |
+| Version (Opus, Sonnet, Haiku, or typed) and effort (low … max) per chat, in the message box | ✓ | ✓ | — | 0.24; `--model` / `CLAUDE_CODE_EFFORT_LEVEL` for Claude Code, `-m` / `model_reasoning_effort` for Codex, `reasoning_effort` / `output_config.effort` for API keys |
+| Specialist agents (Searcher, Reader, Writer, Synthesist, Reviewer, Planner, Coder, yours) picked in the message box or with `@name`; none = the model decides | ✓ | ✓ | — | 0.24 |
+| Agents page: how agents work, new agent, import (.md, .txt, .json, .zip, GitHub link, pasted text), change, reset, share | ✓ | ✓ | — | 0.24 |
 | Per reply: model, provider colour, tokens (reported / estimated), cost, duration | ✓ | ✓ | ✓ | |
 | Which agent and model answered, shown on every reply | ✓ | ✓ | ✓ | 0.5 (Codex: from its config) |
-| `@claude` / `@codex` / `@pi` / `@local` and "ask Claude …" hand one message to that agent or model (autocomplete); never re-routed | ✓ | ✓ | ✓ | 0.5 |
+| `@claude` / `@codex` / `@local` and "ask Claude …" hand one message to that agent or model (autocomplete); never re-routed | ✓ | ✓ | ✓ | 0.5 |
 | Setup self-knowledge for every agent and model (accounts, active agent or model, routing, permissions, skills; no secrets) | ✓ | ✓ | ✓ | 0.5 |
 | Final message replaces the streamed one (never shown twice); external text without emoji | ✓ | ✓ | ✓ | 0.5 |
 | Model picker: pill with icon + short name, grouped list (Agents / Cloud / Local) with descriptions | n/a | ✓ | ✓ | 0.5 |
@@ -61,7 +64,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 
 | Feature | Engine | Web | Native | Note |
 |---|---|---|---|---|
-| Settings pages: General, AI accounts, Agents, Routing & usage, Permissions, Mode & server, Skills, Calendar · To-do · Email, Voice, Updates, About (+ host page) | ✓ | ✓ | ✓ | one structure (`settings_layout`) |
+| Settings pages: General, AI accounts, Agents, Models & usage, Permissions, Mode & server, Skills, Calendar · To-do · Email, Voice, Updates, About (+ host page) | ✓ | ✓ | ✓ | one structure (`settings_layout`) |
 | Settings search by label and help text | ✓ | ✓ | ✓ | |
 | Updates page: check, changelog, SHA-256 verified download, install, restart; check at start | ✓ | ✓ | ✓ | inside a host: the host's update action |
 | Calendar / To-do / Email in the sidebar with badges | ✓ | ✓ | ✓ | `/api/v1/badges` |
@@ -101,7 +104,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 
 | Feature | Engine | Web | Native | Note |
 |---|---|---|---|---|
-| Usage rings per cloud account (no Pi ring; Pi's use counts in the account it used), provider colour, only provider-reported limits ("not reported yet" with the reason otherwise) | ✓ | ✓ | ✓ | 0.5 |
+| Usage rings per cloud account, provider colour, only provider-reported limits ("not reported yet" with the reason otherwise) | ✓ | ✓ | ✓ | 0.5 |
 | Refresh in the ring popover ("updated 3 min ago"); automatic refresh of values older than 3 hours (setting) | ✓ | ✓ | ✓ | 0.5 |
 | Usage details: 5-hour and weekly windows, reset times, tokens / cost observed | ✓ | ✓ | ✓ | |
 
@@ -150,7 +153,7 @@ interface stays the default and the web interface is chosen in Settings › Gene
 | PDF tools: compress, rotate, delete, keep or reorder, reverse, extract, split, merge, protect, unlock, title and author, pages to pictures, text as a note | ✓ | ✓ | web view | Undo (five versions); pypdf and Pillow, PyMuPDF when installed |
 | Picture tools: rotate, flip, resize, crop, black and white, compress, convert, pictures to PDF | ✓ | ✓ | web view | |
 | A PDF of a Markdown or text note | ✓ | ✓ | web view | WeasyPrint or Chromium when there, otherwise Mona's own writer |
-| Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex, Pi |
+| Agents use the notes and files (`mona-notes` MCP server, `python -m agent_hub.notes_tools`) | ✓ | | | Claude Code, Codex |
 | Formulas: LaTeX (`$…$`), `\ce{…}` and CO2-style formulas with subscripts, in chats, notes and Purrview | ✓ | ✓ | web view | print PDF too |
 | 0.23: pictures in a note: take a photo or add pictures; made small and upright, shown in Preview | ✓ | ✓ | web view | `![caption](picture:name)` |
 | 0.23: a photo of handwritten notes becomes Markdown (headings, lists, formulas), as a new note or into the open one; drawings on the page become clean SVG pictures in their place | ✓ | ✓ | web view | the photo is deleted once read |
@@ -265,3 +268,16 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Move my setup to a server (export / import without secrets), shareable profile | ✓ | ✓ | |
 | Test connection, server guide with diagrams | ✓ | ✓ | |
 | Privacy scan (test and pre-push) | n/a | n/a | |
+
+## 0.24: a clearer app
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| Chat · Code switch at the top left (Ctrl+.); sidebar: New chat, Agents, Organise and Create groups (they fold), chats | n/a | ✓ | — | Code: your folders in the sidebar |
+| One start screen for Code, LaTeX, PDF, Notes and Presentations (like Posters): ways to start, every project as a card with a preview, search, sort | ✓ | ✓ | — | previews: first PDF page, first slide, files of a folder, the text of a note |
+| LaTeX on its own page again (not inside Code) | ✓ | ✓ | — | |
+| PDF page: merge, split, extract, delete, reorder, rotate, reverse, compress, protect, unlock, title and author, pages to pictures, text, pictures to PDF — no note made | ✓ | ✓ | — | `<default folder>/PDF`; Notes › file › *Open on the PDF page* |
+| Default folder for new projects and exports (Settings › General › Files); the New dialogs ask where, with it first | ✓ | ✓ | — | the app window's Save dialogs open there |
+| Linux app without the system title bar: minimise, maximise, close in each page's top bar, drag to move, border to resize | n/a | ✓ | — | `MONA_SYSTEM_FRAMES=1` brings the system frame back |
+| Working offline on a device of a server: pages open from what the device kept, changes wait in an outbox and sync by themselves (progress in the sidebar), conflicts kept both ways | n/a | ✓ | — | notes, tasks, events, chat choices, LaTeX / code files, presentations, abstracts |
+

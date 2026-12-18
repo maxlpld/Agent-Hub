@@ -8,6 +8,7 @@ the engine, never to a window; the run table is saved, so after a restart cut-of
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import socket
 import socketserver
@@ -32,7 +33,6 @@ from .events import EventLog
 from .loop import Owner, Worker, shared
 
 HERE = Path(__file__).resolve().parents[1]
-GATE = HERE / 'pi_gate' / 'spm-hub-gate.ts'
 MCP = HERE / 'approval_mcp.py'
 ACTIVE = ('running', 'approval')
 
@@ -245,7 +245,7 @@ class Run(Owner):
             meta['files'] = files
         if self.state == 'interrupted':
             self.set_state('idle')
-        if not self.send(text, items[-1]['requested'] or self.chat.get('backend', 'auto'), meta=meta):
+        if not self.send(text, items[-1]['requested'] or self.chat.get('backend', ''), meta=meta):
             self.added = items + (self.added or [])            # could not start: kept for the next chance
             self.publish('run.added', added=self.added_public())
 
@@ -258,7 +258,6 @@ class Run(Owner):
         extra.update(meta or {})
         shown = (meta or {}).get('display', text)
         command = commands.parse(shown) if not kind else None        # 0.12: "/research …", "/claude …"
-        force_size = ''
         if command and command['action'] in ('search', 'note', 'todo', 'page', 'unknown'):
             message = self.engine.store.add_message(self.chat_id, 'user', text, command=command['command'], **extra)
             self.publish('chat.message', message=message)
@@ -271,14 +270,9 @@ class Run(Owner):
             extra.update(prompt=text_for_model, command=command['command'])
         else:
             mention = mentions.parse(shown, self.engine.backends) if not kind else None
-        if command and command['action'] == 'auto':
-            requested = 'auto'
-            force_size = {'fast': 'small', 'smart': 'large'}.get(command['tier'], '')
-            extra.update(prompt=command['rest'] or text, command=command['command'])
-        elif command and command['action'] == 'research':
-            force_size = 'large'
+        if command and command['action'] == 'research':
             extra.update(prompt=commands.research_hint(self.engine.conf) + (command['rest'] or text),
-                         command=command['command'], research=True)
+                         command=command['command'], research=True, agents=list(commands.RESEARCH_AGENTS))
         elif not command and not kind and self.engine.conf.get('research_auto', True) and \
                 (self.engine.conf.get('zotero_enabled') or self.engine.conf.get('consensus_enabled')) and \
                 commands.wants_research(shown):
@@ -286,6 +280,10 @@ class Run(Owner):
         if mention:                                 # "@claude …": this message goes to the named backend
             requested = mention['key']
             extra['to'] = mention['key']
+        if not kind:                                # 0.24: "@reviewer …": this message asks that agent
+            named = self.engine.agents_named(shown)
+            if named:
+                extra['agents'] = named
         if not kind:
             self.tool_rounds = 0
         message = self.engine.store.add_message(self.chat_id, 'user', text, **extra)
@@ -293,7 +291,7 @@ class Run(Owner):
         self.engine.chats_changed()
         if self.brainstorming and not self._budget_ok(requested):
             return True
-        self.engine.schedule(self, requested, explicit=bool(mention), force_size=force_size)
+        self.engine.schedule(self, requested, explicit=bool(mention))
         return True
 
     def regenerate(self):
@@ -301,7 +299,7 @@ class Run(Owner):
             return
         if self.engine.store.drop_last_reply(self.chat_id):
             self.engine.chats_changed(self.chat_id)
-            self.engine.schedule(self, self.chat.get('backend', 'auto'))
+            self.engine.schedule(self, self.chat.get('backend', ''))
 
     def resume(self):
         """Resume after an interruption: the last user message is sent again."""
@@ -316,7 +314,7 @@ class Run(Owner):
                 return False
             self.engine.store.add_message(self.chat_id, 'user', last_user['content'], kind='resume')
         self.set_state('idle')
-        self.engine.schedule(self, self.chat.get('last_backend') or self.chat.get('backend', 'auto'))
+        self.engine.schedule(self, self.chat.get('last_backend') or self.chat.get('backend', ''))
         return True
 
     def _budget_ok(self, requested) -> bool:
@@ -381,8 +379,7 @@ class Run(Owner):
                 return Path(info['path'])
         return folder
 
-    def begin(self, key: str, note: str = '', tier: str = '', auto: bool = False):
-        self.auto_routed = auto                     # 0.10: Auto chose: another agent may take over on a sign-in error
+    def begin(self, key: str, note: str = ''):
         info = scheduler.find(self.engine.backends, key)
         if info is None:
             self._fail(f'Model {key} is not available any more — choose another one in the message box.')
@@ -401,8 +398,12 @@ class Run(Owner):
             roots = list(roots) + [library_folder]
         skills_text = self.engine.skills_text(chat, info)
         library_text = '' if brainstorming else self.engine.library_text(project, bool(info['tools']))
-        route_info = dict(info, route_note=note, route_tier=tier,         # 0.12: the agent can say how it was chosen
-                          route_args=' '.join(engine_backends.tier_args(info['kind'], tier, conf)))
+        # 0.24: the model version and effort the user chose in the message box (empty: the agent's own defaults)
+        chosen_model = engine_backends.clean_model(chat.get('model') or '')
+        chosen_effort = str(chat.get('effort') or '')
+        args, env = engine_backends.choice_args(info['kind'], chosen_model, chosen_effort)
+        info = dict(info, effort=chosen_effort)
+        route_info = dict(info, route_note=note, route_args=' '.join(args), chosen_model=chosen_model)
         try:
             context_file = ctx.build(chat, project, self.engine.store.projects(), conf, self.engine.root, workspace,
                                      roots, info['tools'] and not brainstorming, github_text=self.engine.github_text(),
@@ -426,6 +427,9 @@ class Run(Owner):
                               'follow it exactly, including the checks it lists.')
             if skills_text and not brainstorming:
                 extra += '\n\n' + skills_text
+            agents_text = self.engine.agents_text(chat)                 # 0.24: the specialist agents of this chat
+            if agents_text and not brainstorming:
+                extra += '\n\n' + agents_text
             if extra:
                 context_file.write_text(context_file.read_text(encoding='utf8') + '\n\n' + extra, encoding='utf8')
         except OSError:
@@ -439,13 +443,15 @@ class Run(Owner):
             return
         signature = (bool(conf.get('full_access')), tuple(str(r) for r in roots), str(workspace), bool(brainstorming))
         if (self.backend_info or {}).get('key') != key or self.backend is None or \
-                (info['kind'] == 'pi' and not getattr(self.backend, 'running', False)) or \
                 self._access_sig != signature:
             self._make_backend(info, workspace, roots, context_file, brainstorming)
         self._access_sig = signature
         self.backend_info = info
         if hasattr(self.backend, 'tier_args'):
-            self.backend.tier_args = engine_backends.tier_args(info['kind'], tier, conf)
+            self.backend.tier_args = args
+            self.backend.extra_env = env
+        if hasattr(self.backend, 'backend') and isinstance(getattr(self.backend, 'backend', None), dict):
+            self.backend.backend = dict(self.backend.backend, effort=chosen_effort)
         if info['kind'] in ('claude-code', 'codex'):        # 0.12: research tools follow the settings each turn
             research = self.engine.research_setup()
             notes = self.engine.notes_setup()                       # 0.15: the mona-notes tools, always there
@@ -455,7 +461,6 @@ class Run(Owner):
                 if info['kind'] == 'claude-code' else []
             if info['kind'] == 'claude-code' and getattr(self.backend, 'mcp_config', ''):
                 self.engine.mcp_config(self.chat_id)
-        chosen_tier = list(getattr(self.backend, 'tier_args', []) or [])
         self.partial = ''
         self.error_text = ''
         self.started_at = time.monotonic()
@@ -463,9 +468,9 @@ class Run(Owner):
                      'kind': messages[-1].get('kind', '')}
         if note:
             self.turn['route'].append(note)
-        if chosen_tier:                             # 0.11: which strength Auto chose, shown under the reply
-            what = chosen_tier[-1].replace('model_reasoning_effort=', '').strip('"')
-            self.turn['route'].append(('quick' if tier == 'fast' else 'strongest') + ' · ' + what)
+        if chosen_model or chosen_effort:            # 0.24: shown under the reply
+            self.turn['route'].append(' · '.join(x for x in (chosen_model, engine_backends.effort_label(chosen_effort)
+                                                             and 'effort ' + engine_backends.effort_label(chosen_effort)) if x))
         self.turn['workspace'] = str(workspace)             # 0.13: the files this turn makes show under the reply
         self.turn['roots'] = [str(r) for r in roots]
         self.turn['since'] = time.time()
@@ -505,6 +510,9 @@ class Run(Owner):
                 preamble += self.engine.linked_text()
                 if skills_text:
                     preamble += '\n\n' + skills_text
+                agents_text = self.engine.agents_text(chat)
+                if agents_text:
+                    preamble += '\n\n' + agents_text
             history = [{'role': 'user', 'content': '[Instructions for this conversation]\n' + preamble},
                        {'role': 'assistant', 'content': 'Understood.'}]
             history += [{'role': m['role'], 'content': (m.get('prompt') or m['content']) if m['role'] == 'user'
@@ -512,12 +520,7 @@ class Run(Owner):
             self.backend.prompt_messages(history)
             return
         message = (ctx.recap(missed) if missed else '') + text
-        if info['kind'] == 'pi':
-            if getattr(self.backend, '_hub_ready', False) and self.backend.running:
-                self.backend.prompt(message)
-            else:
-                self.pending_prompt = message
-        elif getattr(self.backend, 'running', False):
+        if getattr(self.backend, 'running', False):
             self.backend.prompt(message)
         else:
             self.pending_prompt = message
@@ -531,27 +534,6 @@ class Run(Owner):
         factory = self.engine.backend_factories.get(info['kind'])
         if factory is not None:
             backend = factory(self, info, workspace)
-        elif info['kind'] == 'pi':
-            if info.get('managed'):
-                try:
-                    current_host().judge_port_hook()
-                except Exception:
-                    pass
-            backend = engine_backends.PiBackend(self.loop, info.get('executable', ''), workspace, sessions / 'pi',
-                                                session_id='hub' + self.chat_id[1:25] + ('b' if brainstorming else ''),
-                                                system_append=context_file, gate=GATE,
-                                                env=dict(info.get('env') or {},
-                                                         **self.engine.research_setup().get('env', {})))
-            backend.approval.connect(self._pi_approval)
-            backend.route.connect(self._route_event)
-            backend._hub_ready = False
-
-            def ready(b=backend):
-                b._hub_ready = True
-                if self.pending_prompt is not None:
-                    message, self.pending_prompt = self.pending_prompt, None
-                    self.loop.call_later(150, lambda m=message: b.prompt(m), owner=b)
-            backend.ready.connect(ready)
         elif info['kind'] in ('claude-code', 'codex'):
             mcp_config = self.engine.mcp_config(self.chat_id) if info['kind'] == 'claude-code' else ''
             state = sessions / f"{info['kind']}-{self.chat_id}{'-brainstorm' if brainstorming else ''}.json"
@@ -679,18 +661,6 @@ class Run(Owner):
         if not self.busy:
             return
         text = self.partial.strip()
-        if not text and self.error_text and getattr(self, 'auto_routed', False) and sign_in_error(self.error_text):
-            # 0.10: Auto chose an agent that is not signed in: remember it and give the request to the next one
-            key = (self.backend_info or {}).get('key', '')
-            if self.engine.mark_unready(key, self.error_text):
-                label = (self.backend_info or {}).get('label', key)
-                self.info(f'{label} is not signed in; Auto skips it from now on.')
-                self.error_text = ''
-                self.auto_routed = False
-                self.set_state('idle')
-                self.engine.released()
-                self.engine.schedule(self, 'auto')
-                return
         chat = self.engine.store.get_chat(self.chat_id)
         key = (self.backend_info or {}).get('key', '')
         moves = ctx.find_moves(text)
@@ -827,7 +797,7 @@ class Run(Owner):
                 self.publish('tool.card', card=card)
         self.engine.events.publish('organizer.changed')
         if tools.needs_followup(results) and not self.busy and self.state != 'queued':
-            self.send(tools.result_message(results), key or self.chat.get('backend', 'auto'), kind='tool_result')
+            self.send(tools.result_message(results), key or self.chat.get('backend', ''), kind='tool_result')
 
     @staticmethod
     def _tool_card(t: dict) -> dict:
@@ -866,7 +836,7 @@ class Run(Owner):
                 self.info('Action limit for one question reached; ask again to continue.')
                 return
             self.tool_rounds += 1
-            self.send(message, key or self.chat.get('backend', 'auto'), kind='host_result')
+            self.send(message, key or self.chat.get('backend', ''), kind='host_result')
 
     def stop(self):
         if getattr(self, 'added', None) and not getattr(self, '_keep_added', False):
@@ -896,17 +866,10 @@ class Run(Owner):
         self.close()
 
     # ---- approvals
-    def _pi_approval(self, request: dict):
-        backend = self.backend
-        rid = request.get('id')
-        self.ask(request['tool'], request['input'], lambda decision, b=backend, i=rid:
-                 b.answer(i, decision.get('behavior') == 'allow') if b is not None else None)
-
     def _card(self, request: dict) -> dict:
         return {'id': request['id'], 'title': request['title'], 'detail': request['detail'], 'tool': request['tool'],
                 'outbound': request.get('outbound', ''), 'chat': self.chat_id,
-                'rule': policy.rule_for(request['tool'], request['input']) if request['tool'] != 'pi-extension'
-                and not request.get('outbound') else None,
+                'rule': policy.rule_for(request['tool'], request['input']) if not request.get('outbound') else None,
                 'waiting': len(self.approvals)}
 
     def ask(self, tool: str, tool_input: dict, reply):
@@ -926,16 +889,12 @@ class Run(Owner):
         roots = policy.allowed_roots(conf, ctx.app_folders() + self.engine.linked_folders(), workspace)
         if workspace not in roots:
             roots = list(roots) + [workspace]
-        if tool == 'pi-extension':
-            verdict = 'allow' if conf.get('full_access') else 'ask'
-            title, detail = tool_input.get('title') or 'Pi extension', tool_input.get('message', '')
-        else:
-            verdict = policy.decide(tool, tool_input, conf, roots, cwd=workspace)
-            title, detail = policy.describe(tool, tool_input)
+        verdict = policy.decide(tool, tool_input, conf, roots, cwd=workspace)
+        title, detail = policy.describe(tool, tool_input)
         if verdict == 'allow':
             reply({'behavior': 'allow'})
             return
-        outbound = policy.outbound(tool, tool_input) if tool != 'pi-extension' else ''
+        outbound = policy.outbound(tool, tool_input)
         request = {'id': card_id(), 'tool': tool, 'input': tool_input, 'reply': reply, 'title': title,
                    'detail': detail, 'outbound': outbound}
         self.approvals.append(request)
@@ -951,7 +910,7 @@ class Run(Owner):
         if card and self.approvals[0]['id'] != card:
             return False
         request = self.approvals.pop(0)
-        if choice == 'always' and request['tool'] != 'pi-extension' and not request.get('outbound'):
+        if choice == 'always' and not request.get('outbound'):
             rule = policy.rule_for(request['tool'], request['input'])
             if rule:
                 self.engine.add_rule(rule)
@@ -1012,6 +971,8 @@ class Engine:
             from . import skills as skills_mod, worktrees as worktrees_mod
             self.skills = skills_mod.Library(self)
             self.worktrees = worktrees_mod.Worktrees(self)
+            from ..specialists import Agents                  # 0.24: Searcher, Reader, Writer, Reviewer … and yours
+            self.agents = Agents(self.root, crew_text=self._crew_skill_text)
             from ..library import Library as ProjectLibrary
             from ..files import FileStore
             from ..organizer.watches import WatchStore
@@ -1102,6 +1063,33 @@ class Engine:
         return {'library': self.library, 'project': project, 'chat': chat_id, 'watches': self.watches,
                 'search_roots': roots or None}
 
+    def _crew_skill_text(self, name: str) -> str:
+        try:
+            return (Path(self.skills.root) / name / 'SKILL.md').read_text(encoding='utf8')
+        except (OSError, AttributeError):
+            return ''
+
+    def agents_named(self, text: str) -> list[str]:
+        out = []
+        for word in re.findall(r'(?<![\w@.])@([A-Za-z][\w-]{1,40})', str(text or '')):
+            agent = self.agents.get(word)
+            if agent and agent['id'] not in out:
+                out.append(agent['id'])
+        return out
+
+    def agents_text(self, chat: dict) -> str:
+        """0.24: the specialist agents for the request being sent: the ones named in the message (``@reviewer``)
+        or picked in the message box for this chat; none picked = all of them, the model decides."""
+        try:
+            messages = chat.get('messages') or []
+            last = messages[-1] if messages and messages[-1].get('role') == 'user' else {}
+            chosen = list(last.get('agents') or chat.get('agents') or [])
+            backend = scheduler.find(self.backends, chat.get('last_backend') or chat.get('backend') or '') or {}
+            tools = bool(backend.get('tools'))
+            return self.agents.context(chosen, tools, self.root / 'context' / 'agents')
+        except Exception:
+            return ''
+
     def skills_text(self, chat: dict, info: dict) -> str:
         try:
             return (self.skills.instructions() + '\n\n' + self.skills.context_for(chat, info)).strip()
@@ -1147,7 +1135,7 @@ class Engine:
             self._warm_accounts()
 
     def _warm_accounts(self):
-        """Sign-in states (for the setup context and the rings of Pi's accounts), read in the background."""
+        """Sign-in states (for the setup context and the usage rings), read in the background."""
         import os
         import threading
         from .. import setup_info
@@ -1238,16 +1226,6 @@ class Engine:
         from .. import notes_tools
         return notes_tools.setup()
 
-    def restart_pi_backends(self):
-        """0.12: Pi reads its router setup when it starts: idle Pi processes stop, the next message starts Pi again."""
-        for run in self.runs.values():
-            if (run.backend_info or {}).get('kind') == 'pi' and not run.busy:
-                try:
-                    run._drop_backend()
-                except Exception:
-                    pass
-        return True
-
     def refresh_github(self):
         from .. import github
         self.github = github.status()
@@ -1266,8 +1244,6 @@ class Engine:
         return github.agent_context(self.github.get('login', ''))
 
     def label(self, key: str) -> str:
-        if key == 'auto':
-            return 'Auto'
         b = scheduler.find(self.backends, key)
         return b['label'] if b else key
 
@@ -1301,7 +1277,7 @@ class Engine:
         return run
 
     def mark_unready(self, key: str, why: str) -> bool:
-        """An agent failed for lack of a sign-in: Auto skips it until the backends are detected again (after a
+        """An agent failed for lack of a sign-in: it is shown as not signed in until the backends are detected again (after a
         sign-in, Settings, or a restart). False when it was already known, or no other agent could answer."""
         b = scheduler.find(self.backends, key)
         if b is None or not b.get('ready', True):
@@ -1328,33 +1304,27 @@ class Engine:
                 names.setdefault(run.group, (self.store.get_chat(run.chat_id) or {}).get('title', ''))
         return names
 
-    def schedule(self, run: Run, requested: str, explicit: bool = False, force_size: str = ''):
+    def schedule(self, run: Run, requested: str, explicit: bool = False, **_ignored):
+        """0.24: the model the user chose answers (no automatic choice). A chat without a model (or one from before
+        0.24 on "Auto" or "Pi") uses the default model of Settings, else the first signed-in agent."""
         chat = self.store.get_chat(run.chat_id) or {}
-        last = (chat.get('messages') or [{}])[-1]
-        text = last.get('prompt') or last.get('content', '')
-        if chat.get('mode') == 'brainstorm' and requested == 'auto':
-            requested = brainstorm.choose_backend(self.backends, self.conf, self.running_counts()) or 'auto'
-            size, need_tools = 'small', False
-        else:
-            earlier = [m.get('prompt') or m.get('content', '') for m in (chat.get('messages') or [])[:-1]
-                       if m.get('role') == 'user']
-            size, _why = scheduler.task_size(text, self.ai_conf, earlier)
-            if force_size in ('small', 'large'):        # 0.12: /quick, /deep, /research
-                size = force_size
-            need_tools = requested == 'auto' and size == 'large'
-        decision = scheduler.plan(requested, self.backends, self.running_counts(), self.conf, size=size,
-                                  need_tools=need_tools, busy_names=self.busy_names(), explicit=explicit)
+        if chat.get('mode') == 'brainstorm' and self.conf.get('brainstorm_backend') and not explicit \
+                and scheduler.find(self.backends, self.conf['brainstorm_backend']):
+            requested = self.conf['brainstorm_backend']
+        if not explicit and not scheduler.find(self.backends, requested or ''):
+            requested = scheduler.default_key(self.backends, self.conf)
+        decision = scheduler.plan(requested, self.backends, self.running_counts(), self.conf,
+                                  busy_names=self.busy_names(), explicit=explicit)
         if explicit and not decision['backend']:
             run._fail(decision['reason'] + ' Pick another model, or install and sign in to it in Settings › Agents.')
             return
         if decision['action'] == 'run':
-            note = decision['reason'] if (requested == 'auto' or decision.get('alternative')) else ''
+            note = decision['reason'] if decision.get('alternative') else ''
             if explicit:
                 note = 'Sent to ' + self.label(decision['backend']) + ', as you asked.'
             if chat.get('mode') == 'brainstorm':
                 note = 'Brainstorming (no execution) · ' + self.label(decision['backend'])
-            run.begin(decision['backend'], note=note, tier=decision.get('tier', '') if requested == 'auto' else '',
-                      auto=requested == 'auto' and not explicit)
+            run.begin(decision['backend'], note=note)
         elif decision['action'] == 'ask':
             run.pending_route = dict(decision, id=card_id(), label=self.label(decision['backend']),
                                      alt_label=self.label(decision.get('alternative') or ''))
@@ -1457,11 +1427,11 @@ class Engine:
     # ---- brainstorming → execution
     def generate_final_prompt(self, chat_id: str):
         run = self.run_for(chat_id)
-        run.send(brainstorm.final_prompt_request(), (self.store.get_chat(chat_id) or {}).get('backend', 'auto'),
+        run.send(brainstorm.final_prompt_request(), (self.store.get_chat(chat_id) or {}).get('backend', ''),
                  kind='final_prompt_request')
         return run
 
-    def start_execution(self, brainstorm_id: str, prompt: str, backend: str = 'auto') -> dict:
+    def start_execution(self, brainstorm_id: str, prompt: str, backend: str = '') -> dict:
         source = self.store.get_chat(brainstorm_id) or {}
         chat = self.store.new_chat(project=source.get('project', ''), backend=backend,
                                    title='Execution: ' + (source.get('title') or 'brainstorming')[:100])

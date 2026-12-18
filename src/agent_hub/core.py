@@ -26,7 +26,6 @@ from .usage import Ledger, estimate_tokens
 from .limits import Limits, from_claude, from_codex, from_headers
 
 HERE = Path(__file__).resolve().parent
-GATE = HERE / 'pi_gate' / 'spm-hub-gate.ts'
 MCP = HERE / 'approval_mcp.py'
 ACTIVE = ('running', 'approval')
 
@@ -90,93 +89,6 @@ class ApprovalServer(QObject):
 
 
 # ====================================================================== backends
-def _pi_class():
-    from .agents.pi_rpc import PiRpcBackend
-    from .agents import platform_util as pu
-
-    class HubPiBackend(PiRpcBackend):
-        """Pi RPC with the approval gate (confirm dialogs go to the hub) and per-reply usage/model capture."""
-        approval = Signal(dict)
-        usage = Signal(dict)
-        route = Signal(str)
-
-        def __init__(self, *args, gate=None, **kwargs):
-            super().__init__(*args, **kwargs)
-            self.gate = str(gate) if gate else ''
-
-        def start(self):
-            from PySide6.QtCore import QProcess as _QP
-            if self.process.state() != _QP.ProcessState.NotRunning:
-                return
-            try:
-                program, prefix = pu.resolve_command(self.executable)
-            except (OSError, ValueError) as exc:
-                self.error.emit('Pi executable not usable: ' + str(exc))
-                self.stopped.emit()
-                return
-            self.workspace.mkdir(parents=True, exist_ok=True)
-            self.session.mkdir(parents=True, exist_ok=True)
-            environment = QProcessEnvironment.systemEnvironment()
-            for key, value in pu.command_env(self.extra_env).items():
-                if key == 'PATH' or key in self.extra_env or key == 'PI_SKIP_VERSION_CHECK':
-                    environment.insert(key, value)
-            self.process.setProcessEnvironment(environment)
-            self.process.setWorkingDirectory(str(self.workspace))
-            self.process.setProgram(program)
-            args = list(prefix) + ['--mode', 'rpc', '--session-dir', str(self.session)]
-            if self._compat < 1:
-                args += ['--session-id', self.session_id, '--no-approve']
-            if self.system_append and self._compat < 2:
-                args += ['--append-system-prompt', self.system_append]
-            self._context_pending = bool(self.system_append and self._compat >= 2)
-            if self.gate:
-                args += ['-e', self.gate]
-            self.process.setArguments(args)
-            self._stopping = False
-            self.process.start()
-
-        def _handle(self, event):
-            typ = event.get('type')
-            if typ == 'extension_ui_request' and event.get('method') == 'confirm':
-                if event.get('title') == 'spm-hub-approval':
-                    try:
-                        payload = json.loads(event.get('message') or '{}')
-                    except ValueError:
-                        payload = {}
-                    self.approval.emit({'id': event.get('id'), 'tool': str(payload.get('tool', '')),
-                                        'input': payload.get('input') if isinstance(payload.get('input'), dict)
-                                        else {}})
-                else:
-                    self.approval.emit({'id': event.get('id'), 'tool': 'pi-extension',
-                                        'input': {'title': str(event.get('title', '')),
-                                                  'message': str(event.get('message', ''))}})
-                return
-            if typ == 'message_end':
-                message = event.get('message') or {}
-                if message.get('role') == 'assistant':
-                    u = message.get('usage') or {}
-                    if isinstance(u, dict) and (u.get('input') or u.get('output')):
-                        cost = u.get('cost') if isinstance(u.get('cost'), dict) else {}
-                        self.usage.emit({'input_tokens': int(u.get('input') or 0),
-                                         'output_tokens': int(u.get('output') or 0),
-                                         'cached_tokens': int(u.get('cacheRead') or 0),
-                                         'cost_usd': cost.get('total'), 'source': 'reported by Pi'})
-                    if message.get('model'):
-                        actual = f"{message.get('provider', '')}/{message['model']}".strip('/')
-                        self.route.emit('answered by ' + actual)
-            if typ == 'extension_ui_request' and event.get('method') in ('setStatus', 'notify', 'setWidget'):
-                text = event.get('statusText') or event.get('message') or event.get('text')
-                if text and any(w in str(text).lower() for w in ('route', 'fast', 'smart', 'judge', 'tier')):
-                    self.route.emit(str(text)[:160])
-            super()._handle(event)
-
-        def answer(self, request_id, ok: bool):
-            if request_id is not None and self.running:
-                self.process.write(json.dumps({'type': 'extension_ui_response', 'id': request_id,
-                                               'confirmed': bool(ok)}).encode('utf8') + b'\n')
-    return HubPiBackend
-
-
 def _cli_class():
     from .agents.cli_agents import CliAgentBackend
     from .agents.cli_events import CliEvents
@@ -484,7 +396,7 @@ class ChatRun(QObject):
             return
         if self.core.store.drop_last_reply(self.chat_id):
             self.core.chatsChanged.emit()
-            self.core.schedule(self, self.chat.get('backend', 'auto'))
+            self.core.schedule(self, self.chat.get('backend', ''))
 
     def _budget_ok(self, requested) -> bool:
         limit = int(self.chat.get('budget') or self.core.conf.get('brainstorm_budget_tokens', 60000))
@@ -554,7 +466,6 @@ class ChatRun(QObject):
             return
         signature = self._signature(conf, roots, workspace, brainstorming)
         if (self.backend_info or {}).get('key') != key or self.backend is None or \
-                (info['kind'] == 'pi' and not getattr(self.backend, 'running', False)) or \
                 getattr(self, '_access_sig', None) != signature:
             self._make_backend(info, workspace, roots, context_file, brainstorming)
         self._access_sig = signature
@@ -595,9 +506,7 @@ class ChatRun(QObject):
             self.backend.prompt_messages(history)
             return
         message = (ctx.recap(missed) if missed else '') + text
-        if getattr(self.backend, 'running', False) and info['kind'] != 'pi':
-            self.backend.prompt(message)
-        elif info['kind'] == 'pi' and getattr(self.backend, '_hub_ready', False) and self.backend.running:
+        if getattr(self.backend, 'running', False):
             self.backend.prompt(message)
         else:
             self.pending_prompt = message
@@ -612,29 +521,7 @@ class ChatRun(QObject):
         full = bool(conf.get('full_access')) and not brainstorming
         sessions = self.core.root / 'sessions'
         sessions.mkdir(parents=True, exist_ok=True)
-        if info['kind'] == 'pi':
-            if info.get('managed'):
-                try:
-                    current_host().judge_port_hook()
-                except Exception:
-                    pass
-            cls = _pi_class()
-            backend = cls(info.get('executable', ''), workspace, sessions / 'pi', coding=True,
-                          session_id='hub' + self.chat_id[1:25] + ('b' if brainstorming else ''),
-                          parent=self, system_append=context_file, env=info.get('env') or {},
-                          gate=GATE)
-            backend.approval.connect(self._pi_approval)
-            backend.usage.connect(self._usage)
-            backend.route.connect(self._route_event)
-            backend._hub_ready = False
-
-            def ready(b=backend):
-                b._hub_ready = True
-                if self.pending_prompt is not None:
-                    message, self.pending_prompt = self.pending_prompt, None
-                    QTimer.singleShot(150, b, lambda m=message: b.prompt(m))
-            backend.ready.connect(ready)
-        elif info['kind'] in ('claude-code', 'codex'):
+        if info['kind'] in ('claude-code', 'codex'):
             cls = _cli_class()
             mcp_config = ''
             if info['kind'] == 'claude-code':          # also with full access: outbound actions still ask
@@ -859,7 +746,7 @@ class ChatRun(QObject):
                 self.toolCard.emit(dict(r['card'], text=r['text']))
         self.core.organizerChanged.emit()
         if tools.needs_followup(results) and not self.busy and self.state != 'queued':
-            self.send(tools.result_message(results), key or self.chat.get('backend', 'auto'), kind='tool_result')
+            self.send(tools.result_message(results), key or self.chat.get('backend', ''), kind='tool_result')
 
     def answer_tool(self, request: dict, allow: bool):
         """The user answered the approval card of a change to their own event / to-do."""
@@ -892,7 +779,7 @@ class ChatRun(QObject):
                 self.info.emit('Action limit for one question reached; ask again to continue.')
                 return
             self.tool_rounds += 1
-            self.send(message, key or self.chat.get('backend', 'auto'), kind='host_result')
+            self.send(message, key or self.chat.get('backend', ''), kind='host_result')
 
     def stop(self):
         if self.state == 'queued':
@@ -916,12 +803,6 @@ class ChatRun(QObject):
         self._drop_backend()
 
     # ---- approvals
-    def _pi_approval(self, request: dict):
-        backend = self.backend
-        rid = request.get('id')
-        self.ask(request['tool'], request['input'], lambda decision, b=backend, i=rid:
-                 b.answer(i, decision.get('behavior') == 'allow') if b is not None else None)
-
     def ask(self, tool: str, tool_input: dict, reply):
         conf = self.core.conf
         chat = self.chat
@@ -937,29 +818,25 @@ class ChatRun(QObject):
         project = self.core.store.project(chat.get('project', '')) if chat.get('project') else None
         workspace = ctx.workspace_for(project, self.core.root)
         roots = policy.allowed_roots(conf, ctx.app_folders(), workspace)
-        if tool == 'pi-extension':
-            verdict = 'allow' if conf.get('full_access') else 'ask'
-            title, detail = tool_input.get('title') or 'Pi extension', tool_input.get('message', '')
-        else:
-            verdict = policy.decide(tool, tool_input, conf, roots, cwd=workspace)
-            title, detail = policy.describe(tool, tool_input)
+        verdict = policy.decide(tool, tool_input, conf, roots, cwd=workspace)
+        title, detail = policy.describe(tool, tool_input)
         if verdict == 'allow':
             reply({'behavior': 'allow'})
             return
-        outbound = policy.outbound(tool, tool_input) if tool != 'pi-extension' else ''
+        outbound = policy.outbound(tool, tool_input)
         request = {'tool': tool, 'input': tool_input, 'reply': reply, 'title': title, 'detail': detail,
                    'outbound': outbound}
         self.approvals.append(request)
         self.set_state('approval')
         self.approvalAsked.emit({'title': title, 'detail': detail, 'tool': tool, 'outbound': outbound,
-                                 'rule': policy.rule_for(tool, tool_input) if tool != 'pi-extension' else None})
+                                 'rule': policy.rule_for(tool, tool_input)})
 
     def answer_approval(self, choice: str):
         """'allow' · 'always' · 'deny' for the oldest waiting request."""
         if not self.approvals:
             return
         request = self.approvals.pop(0)
-        if choice == 'always' and request['tool'] != 'pi-extension' and not request.get('outbound'):
+        if choice == 'always' and not request.get('outbound'):
             rule = policy.rule_for(request['tool'], request['input'])
             if rule:
                 self.core.add_rule(rule)
@@ -1110,7 +987,7 @@ class HubCore(QObject):
         self._warm_accounts()
 
     def _warm_accounts(self):
-        """Sign-in states (for the setup context and the rings of Pi's accounts), read in the background."""
+        """Sign-in states (for the setup context and the usage rings), read in the background."""
         import os
         import threading
         from . import setup_info
@@ -1198,8 +1075,6 @@ class HubCore(QObject):
         return github.agent_context(self.github.get('login', ''))
 
     def label(self, key: str) -> str:
-        if key == 'auto':
-            return 'Auto'
         b = scheduler.find(self.backends, key)
         return b['label'] if b else key
 
@@ -1250,20 +1125,18 @@ class HubCore(QObject):
 
     def schedule(self, run: ChatRun, requested: str, explicit: bool = False):
         chat = self.store.get_chat(run.chat_id) or {}
-        text = (chat.get('messages') or [{}])[-1].get('content', '')
-        if chat.get('mode') == 'brainstorm' and requested == 'auto':
-            requested = brainstorm.choose_backend(self.backends, self.conf, self.running_counts()) or 'auto'
-            size, need_tools = 'small', False
-        else:
-            size, _why = scheduler.task_size(text, self.ai_conf)
-            need_tools = requested == 'auto' and size == 'large'
-        decision = scheduler.plan(requested, self.backends, self.running_counts(), self.conf, size=size,
-                                  need_tools=need_tools, busy_names=self.busy_names(), explicit=explicit)
+        if chat.get('mode') == 'brainstorm' and self.conf.get('brainstorm_backend') and not explicit \
+                and scheduler.find(self.backends, self.conf['brainstorm_backend']):
+            requested = self.conf['brainstorm_backend']
+        if not explicit and not scheduler.find(self.backends, requested or ''):
+            requested = scheduler.default_key(self.backends, self.conf)
+        decision = scheduler.plan(requested, self.backends, self.running_counts(), self.conf,
+                                  busy_names=self.busy_names(), explicit=explicit)
         if explicit and not decision['backend']:
             run._fail(decision['reason'] + ' Pick another model, or install and sign in to it in Settings › Agents.')
             return
         if decision['action'] == 'run':
-            note = decision['reason'] if (requested == 'auto' or decision.get('alternative')) else ''
+            note = decision['reason'] if decision.get('alternative') else ''
             if explicit:
                 note = 'Sent to ' + self.label(decision['backend']) + ', as you asked.'
             if chat.get('mode') == 'brainstorm':
@@ -1303,11 +1176,11 @@ class HubCore(QObject):
     # ---- brainstorming → execution
     def generate_final_prompt(self, chat_id: str):
         run = self.run_for(chat_id)
-        run.send(brainstorm.final_prompt_request(), self.store.get_chat(chat_id).get('backend', 'auto'),
+        run.send(brainstorm.final_prompt_request(), self.store.get_chat(chat_id).get('backend', ''),
                  kind='final_prompt_request')
         return run
 
-    def start_execution(self, brainstorm_id: str, prompt: str, backend: str = 'auto') -> dict:
+    def start_execution(self, brainstorm_id: str, prompt: str, backend: str = '') -> dict:
         """A new, linked chat that runs the approved prompt (never started without the user's approval)."""
         source = self.store.get_chat(brainstorm_id) or {}
         chat = self.store.new_chat(project=source.get('project', ''), backend=backend,

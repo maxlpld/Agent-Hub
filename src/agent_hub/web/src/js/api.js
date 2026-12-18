@@ -1,7 +1,11 @@
 // Agent Hub client: REST calls with the device token, and one WebSocket event stream that resumes after a
 // disconnection from the last sequence number it saw (the engine replays what was missed, or asks to resync).
 
+import { Offline } from './offline.js';
+
 const TOKEN_KEY = 'agent-hub-token';
+// answers that only make sense live (progress of a job, a compilation, an install, a check for updates)
+const NO_CACHE = /\/(jobs|install|progress|compile|updates|session|diagnose|pair|stream|search)\b/;
 const ENGINE_KEY = 'agent-hub-engine';
 
 function safeGet(key) { try { return localStorage.getItem(key) || ''; } catch { return ''; } }
@@ -22,12 +26,42 @@ export class Client extends EventTarget {
     this.connected = false;
     this.retry = 0;
     this.closedByUs = false;
+    this.offline = new Offline(this);           // 0.24: work goes on while the engine cannot be reached
   }
 
   setToken(token) { this.token = token || ''; safeSet(TOKEN_KEY, this.token); }
   setBase(base) { this.base = (base || '').replace(/\/$/, ''); safeSet(ENGINE_KEY, this.base); }
 
+  // 0.24: every call goes through here. A GET that cannot reach the engine is answered from this device; a change
+  // that can wait (a note, a task, a file saved …) goes to the outbox and is sent when the engine is back.
   async request(method, path, body, opts = {}) {
+    const offline = this.offline;
+    try {
+      const result = await this.send(method, path, body, opts);
+      if (offline.down) { offline.down = false; offline.emit(); offline.kick(300); }
+      if (method === 'GET' && !opts.noCache && !NO_CACHE.test(path)) {
+        if (opts.raw) {
+          const type = result.headers.get('Content-Type') || '';
+          if (/pdf|image|octet/.test(type) && Number(result.headers.get('Content-Length') || 0) < 30_000_000) {
+            result.clone().blob().then((b) => offline.remember(path, b)).catch(() => {});
+          }
+        } else offline.remember(path, result);
+      }
+      return result;
+    } catch (err) {
+      if (err.status !== 0 || opts.noOffline) throw err;
+      if (!offline.down) { offline.down = true; offline.emit(); }
+      if (method === 'GET') {
+        const kept = await offline.read(path, !!opts.raw);
+        if (kept !== undefined && kept !== null) return kept;
+        throw new ApiError(0, 'Offline: this was not opened on this device before.');
+      }
+      if (offline.canQueue(method, path, body)) return offline.enqueue(method, path, body);
+      throw new ApiError(0, 'Offline: this needs the server. Your work here is kept and saved when it is back.');
+    }
+  }
+
+  async send(method, path, body, opts = {}) {
     const headers = {};
     if (this.token) headers.Authorization = 'Bearer ' + this.token;
     let data;
@@ -39,11 +73,14 @@ export class Client extends EventTarget {
       data = JSON.stringify(body);
     }
     let resp;
+    // while the engine is known to be out of reach, a call gives up after a few seconds instead of hanging
+    const ctl = this.offline && this.offline.down && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 6000) : null;
     try {
-      resp = await fetch(this.base + path, { method, headers, body: data, cache: 'no-store' });
+      resp = await fetch(this.base + path, { method, headers, body: data, cache: 'no-store', signal: ctl ? ctl.signal : undefined });
     } catch (err) {
       throw new ApiError(0, 'The engine cannot be reached.');
-    }
+    } finally { if (timer) clearTimeout(timer); }
     if (opts.raw) {
       if (!resp.ok) throw new ApiError(resp.status, (await resp.json().catch(() => ({}))).error || resp.statusText);
       return resp;
@@ -79,6 +116,7 @@ export class Client extends EventTarget {
         this.connected = true;
         if (resync) this.seq = e.seq;
         this.dispatchEvent(new CustomEvent('status', { detail: { connected: true, resync, device: e.device } }));
+        if (this.offline) { this.offline.down = false; this.offline.emit(); this.offline.kick(300); }
         return;
       }
       if (e.type === 'error') { this.dispatchEvent(new CustomEvent('unauthorized')); return; }

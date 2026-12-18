@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.24.0 — You choose the model, agents you can see, one clear layout, and work that goes on offline
+
+**Linux only for now** (server, desktop app, and iPhone and iPad through the browser): Windows and macOS are not
+supported by this release (README).
+
+- **Pi and Auto are gone.** Mona never chooses a model by itself any more: no Auto, no routing profiles, no Pi (removed
+  from the app, the engine, the server installer and the Docker image; running the server installer again removes the
+  Pi that earlier versions installed). Purrview never used them and is unchanged. A chat that was on Auto or Pi uses
+  your default model (Settings › Models & usage), else the first signed-in agent.
+- **Model, version and effort in the message box.** The model pill lists Claude Code, Codex, your API accounts and
+  local models; under Claude Code and Codex, their versions (Opus, Sonnet, Haiku, or any model name you type — kept for
+  next time). The effort pill sets how hard the model thinks (low … max, or the model's default). New chats start with
+  the choices of Settings › Models & usage.
+- **Specialist agents, clear and easy to add.** Searcher, Reader, Writer, Synthesist, Reviewer (the research crew,
+  with what Purrview taught them), Planner and Coder — each with its own mark. The **Agents** button next to the model
+  picks the ones that work on the request; with none picked, all are available and the model decides which help, one
+  or several (as parallel sub-agents when the agent can run them). `@reviewer` in a message asks one agent for that
+  message only. The new **Agents** page (sidebar) explains this in three steps, creates an agent with a form (name,
+  mark, what it is for, instructions — or *Write it with Mona*), and imports agents from a file (.md as used by
+  Claude Code and most agent collections, .txt, .json, .zip), a GitHub link to a file, a folder or a whole repository,
+  or pasted text. Built-in agents can be changed and reset.
+- **Chat · Code** at the top left, like Claude: Code shows your folders in the sidebar and opens the Code page;
+  Chat brings back where you were (Ctrl+.).
+- **A calmer sidebar**: New chat, Agents, then the pages in two groups that fold — *Organise* (Calendar, To-do, Notes,
+  Email, Purrview) and *Create* (LaTeX, PDF, Presentations, Posters) — then your chats. Settings: *Routing & usage*
+  became *Models & usage*; Claude Code and Codex moved to AI accounts; worktrees and GitHub to Code.
+- **One start screen for every page that makes things**, in the spirit of Posters: the ways to start at the top, then
+  every project as a card with a preview — the first page of a LaTeX PDF (or its text), the first slide of a
+  presentation, the files, languages and git branch of a code folder, the text, first PDF page or picture of a note —
+  searchable and sortable. Code, LaTeX, PDF, Notes and Presentations.
+- **LaTeX has its own page again**, apart from Code.
+- **A PDF page**: merge, split, extract, delete or reorder pages, rotate, reverse, compress, protect, unlock, title and
+  author, pages to pictures, the text, pictures to PDF — without making a note. Results are new files beside the
+  originals (or the file itself when you say so); Download asks where to save. A file of Notes goes there with
+  *Open on the PDF page*.
+- **Default folder** (Settings › General › Files): new LaTeX projects, presentations, posters and PDFs go there first,
+  and the app window's Save dialogs open there. The *New* dialogs of LaTeX, Presentations and Code ask where, with the
+  default folder already filled in.
+- **The Linux app draws its own window**: no system title bar; minimise, maximise and close sit at the right of each
+  page's top bar, an empty part of a top bar moves the window (double-click maximises), the border resizes it.
+  `MONA_SYSTEM_FRAMES=1` brings the system frame back.
+- **Work offline on a server's devices.** When the server cannot be reached (no Wi-Fi while travelling), the
+  laptop, the phone and the browser keep what they opened: notes, tasks, events, chats, documents and files. Changes
+  made meanwhile — notes, tasks, events, LaTeX and code files, presentations, abstracts, a chat's model — are kept in
+  an outbox on the device and sent by themselves, in order, as soon as the server answers; a small bar in the sidebar
+  shows *Syncing 2 of 5* while you keep working. A note changed on both sides becomes two notes; a file changed on both
+  sides asks which version to keep. The app window now opens offline too (the pages are kept like on the phone).
+- Phones and tablets: every new page and dialog fits a phone and an iPad in both orientations.
+- Tests: `tests/test_mona_024.py`.
+
 ## 0.23.2 — A workspace that works, fonts that come with Mona, phones and tablets both ways
 
 **Linux only for now** (server, desktop app, and iPhone and iPad through the browser): Windows and macOS are not

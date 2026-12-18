@@ -18,7 +18,7 @@ from pathlib import Path
 
 MACHINE_KEYS = {'serve_hosts', 'remote_url', 'listen_everywhere', 'listen_everywhere_acknowledged', 'keep_running',
                 'server_port'}
-PROFILE_KEYS = ('routing_profile', 'limits', 'when_busy', 'default_backend', 'local_for_small', 'preference',
+PROFILE_KEYS = ('limits', 'when_busy', 'default_backend', 'default_model', 'default_effort', 'default_agents',
                 'brainstorm_backend', 'brainstorm_research', 'brainstorm_max_tool_calls', 'brainstorm_budget_tokens',
                 'auto_sort', 'access_mode')
 EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')

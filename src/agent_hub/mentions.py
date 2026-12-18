@@ -1,6 +1,6 @@
 """Hand one message to another AI from the chat (Qt-free).
 
-``@claude``, ``@codex``, ``@pi``, ``@local`` (anywhere in the message, case-insensitive) or a plain request at the
+``@claude``, ``@codex``, ``@local`` (anywhere in the message, case-insensitive) or a plain request at the
 start of the message such as "ask Claude …", "ask Codex to …", "demande à Claude …". The message is sent to that
 backend in the same chat; the explicit choice is never re-routed (see ``scheduler.plan(explicit=True)``).
 """
@@ -11,17 +11,17 @@ import re
 # alias → canonical target
 ALIASES = {'claude': 'claude', 'claude-code': 'claude', 'claudecode': 'claude', 'cc': 'claude',
            'codex': 'codex', 'chatgpt': 'codex', 'gpt': 'codex', 'openai': 'codex',
-           'pi': 'pi', 'local': 'local', 'ollama': 'local', 'qwen': 'local'}
-TARGETS = {'claude': ('Claude Code', 'claude-code'), 'codex': ('Codex', 'codex'), 'pi': ('Pi', 'pi'),
+           'local': 'local', 'ollama': 'local', 'qwen': 'local'}
+TARGETS = {'claude': ('Claude Code', 'claude-code'), 'codex': ('Codex', 'codex'),
            'local': ('Local model', '')}
 # what the composer offers when "@" is typed: (mention, description)
 SUGGESTIONS = [('@claude', 'Send this message to Claude Code'), ('@codex', 'Send this message to Codex'),
-               ('@pi', 'Send this message to Pi'), ('@local', 'Send this message to a local model')]
+               ('@local', 'Send this message to a local model')]
 
-_AT = re.compile(r'(?<![\w@.])@(claude-code|claudecode|claude|codex|chatgpt|gpt|openai|pi|local|ollama|qwen|cc)\b'
+_AT = re.compile(r'(?<![\w@.])@(claude-code|claudecode|claude|codex|chatgpt|gpt|openai|local|ollama|qwen|cc)\b'
                  r'[,:]?\s*', re.I)
 _ASK = re.compile(r'^\s*(?:please\s+|can you\s+|could you\s+)?(?:ask|demande\s+(?:à|a)|frag(?:e)?)\s+'
-                  r'(claude(?:\s+code)?|codex|chatgpt|pi|the\s+local\s+model|local\s+model|ollama)\b'
+                  r'(claude(?:\s+code)?|codex|chatgpt|the\s+local\s+model|local\s+model|ollama)\b'
                   r'(?:\s+(?:to|if|whether|si|de|d\'|ob))?[\s,:]*(.*)$', re.I | re.S)
 
 
