@@ -256,6 +256,9 @@ export class FileNoteView {
         { label: 'Extract pages to a new note…', icon: 'export', onclick: async () => { const a = await this.askFor('Extract pages', [{ key: 'pages', label: 'Pages', value: String(this.current()), hint: pageHint }], 'Extract'); if (a) this.tool('pdf.extract', a); } },
         { label: 'Split…', icon: 'layout-columns', onclick: async () => { const a = await this.askFor('Split into several notes', [{ key: 'how', label: 'How', options: [['every', 'Every N pages'], ['ranges', 'At these ranges']] }, { key: 'value', label: 'N or the ranges', value: '1', hint: 'A number (1 = one note per page) or ranges like 1-3, 4-9, 10-' }], 'Split'); if (a) this.tool('pdf.split', a.how === 'every' ? { every: Number(a.value) || 1 } : { ranges: a.value }); } },
         { label: 'Merge with other PDFs…', icon: 'merge', onclick: () => this.merge(otherNotes) },
+        { label: 'Open on the PDF page (no new note)', icon: 'file-pdf', onclick: async () => {        // 0.24
+          try { const r = await api.post('/api/v1/pdf/from-note', { note: this.note.id }); location.hash = '#/pdf'; toast(`“${r.name}” is on the PDF page`); }
+          catch (e) { toast(e.message, 'error'); } } },
         { label: 'Pages to pictures…', icon: 'file-image', onclick: () => this.toImages() },
         { label: 'Text of the PDF as a note', icon: 'file-doc', onclick: () => this.tool('pdf.text') },
         { label: 'Title and author…', icon: 'rename', onclick: async () => { const a = await this.askFor('Title and author', [{ key: 'title', label: 'Title', value: this.note.title }, { key: 'author', label: 'Author' }], 'Save'); if (a) this.tool('pdf.metadata', a); } },

@@ -9,7 +9,7 @@ from .store import _atomic
 ACCESS_MODES = ('app', 'folders', 'everywhere')
 SORT_MODES = ('ask', 'auto', 'off')
 BUSY_MODES = ('ask', 'auto', 'queue')
-GROUPS = ('anthropic', 'openai', 'pi', 'local', 'api')
+GROUPS = ('anthropic', 'openai', 'local', 'api')
 
 DEFAULTS = {
     # Where the agent may create and change files without asking. The SPM Studio folders (scripts,
@@ -23,29 +23,21 @@ DEFAULTS = {
     # Sorting new chats into projects: ask, move automatically, or never.
     'auto_sort': 'ask',
     # How many requests may run at the same time on one account (a Pro / Plus subscription copes with 1).
-    'limits': {'anthropic': 1, 'openai': 1, 'pi': 1, 'local': 1, 'api': 3},
+    'limits': {'anthropic': 1, 'openai': 1, 'local': 1, 'api': 3},
     # When the chosen model is busy: ask which other model to use, choose automatically, or wait.
     'when_busy': 'ask',
-    # Model of new chats: 'auto' (the hub picks by task size and free capacity) or a backend key.
-    'default_backend': 'auto',
-    # Prefer a local model (Ollama) for small requests when one is installed.
-    'local_for_small': True,
-    # Order tried by 'auto' for large tasks.
-    'preference': ['pi', 'claude-code', 'codex'],
+    # Model of new chats: a backend key ('' = the first signed-in agent). 0.24: no Auto any more — the user picks the
+    # model, its version and its effort in the message box; new chats start with these.
+    'default_backend': '',
+    'default_model': '',                   # 0.24: the agent's model ('' = its own default; e.g. opus, sonnet, haiku)
+    'default_effort': '',                  # 0.24: '' (the model's default) · low · medium · high · xhigh · max
+    'default_agents': [],                  # 0.24: the specialist agents new chats ask ([] = all, the model decides)
+    'recent_models': {},                   # 0.24: models typed by hand, per agent ({"codex": ["gpt-…"]})
     # The toolbar's Assistant button opens the hub (the classic panel stays reachable from the hub).
     'replace_classic': True,
     'layout': 'single',
     'sidebar': True,
     'send_with_enter': True,
-    # ---- 0.2: routing profile — eco · balanced · performance · local (never the cloud) · manual
-    'routing_profile': 'balanced',
-    # ---- 0.10: Auto picks the model's strength by the request, like the Pi router's Fast / Smart tiers
-    'auto_tiers': True,
-    'fast_model_claude': 'haiku',          # Claude Code model for short requests ('' = its own default); 0.12: haiku
-    'tiers_012': False,                    # 0.12: the old default 'sonnet' for short requests became 'haiku' once
-    # ---- 0.12: who decides on Auto: 'mona' (Mona picks the agent and its strength) or 'pi' (every Auto message goes
-    # to Pi, whose own router picks the model among the accounts signed in to Pi)
-    'auto_engine': 'mona',
     # ---- 0.12: research sources (Settings › Research sources); secrets are in the keyring or the engine vault
     'zotero_enabled': False,
     'zotero_mode': 'auto',                 # auto · database · local · web
@@ -62,11 +54,8 @@ DEFAULTS = {
     'code_wrap': True,                     # long lines wrap at the window's edge
     'code_font_size': 13,
     'code_format_on_save': False,          # ruff/black for Python, tidy spacing for other files
-    'fast_effort_codex': 'low',            # Codex reasoning effort for short requests ('' = its own default)
-    'smart_model_claude': '',              # for development tasks ('' = Claude Code's default)
-    'smart_effort_codex': 'high',
     # ---- brainstorming
-    'brainstorm_backend': 'auto',
+    'brainstorm_backend': '',              # '' = the chat's own model
     'brainstorm_research': False,          # bounded read-only research
     'brainstorm_max_tool_calls': 12,
     'brainstorm_budget_tokens': 60000,     # per brainstorming chat (reported, or estimated)
@@ -142,9 +131,11 @@ DEFAULTS = {
     'file_search_roots': [],               # folders the assistant searches for files ([] = Downloads, Desktop,
                                            # Documents, then the home folder)
     'attach_paths': True,                  # a file path written in a message is attached automatically
+    # ---- 0.24
+    'app_mode': 'chat',                    # the switch at the top left: chat (assistant) · code
     'mail_watches': True,                  # "wait for the answer" watches continue a chat when the e-mail arrives
 }
-PROFILES = ('eco', 'balanced', 'performance', 'local', 'manual')
+EFFORTS = ('', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
 
 
 def load(root: Path) -> dict:
@@ -165,24 +156,26 @@ def load(root: Path) -> dict:
         out['auto_sort'] = 'ask'
     if out['when_busy'] not in BUSY_MODES:
         out['when_busy'] = 'ask'
-    if not found.get('tiers_012'):
-        if found.get('fast_model_claude') == 'sonnet':     # the 0.10 default, never chosen in a dialog
-            out['fast_model_claude'] = 'haiku'
-        out['tiers_012'] = True
     if not found.get('code_remote_0132'):                # 0.13.2: continue your code from any paired device
         out['code_remote'] = True
         out['code_remote_0132'] = True
     if out['host_theme'] not in ('follow', 'own'):
         out['host_theme'] = 'follow'
-    if out['auto_engine'] not in ('mona', 'pi'):
-        out['auto_engine'] = 'mona'
     if out['zotero_mode'] not in ('auto', 'database', 'local', 'web'):
         out['zotero_mode'] = 'auto'
     if out['zotero_library_type'] not in ('user', 'group'):
         out['zotero_library_type'] = 'user'
     out['zotero_library_id'] = ''.join(c for c in out['zotero_library_id'] if c.isdigit())[:20]
-    if out['routing_profile'] not in PROFILES:
-        out['routing_profile'] = 'balanced'
+    if out['default_backend'] in ('auto', 'pi'):           # 0.24: no Auto and no Pi any more
+        out['default_backend'] = ''
+    if out['brainstorm_backend'] in ('auto', 'pi'):
+        out['brainstorm_backend'] = ''
+    if out['default_effort'] not in EFFORTS:
+        out['default_effort'] = ''
+    out['default_model'] = ''.join(c for c in out['default_model'] if c.isalnum() or c in '._-[]:/')[:80]
+    out['default_agents'] = [str(a)[:60] for a in out['default_agents'] if str(a).strip()][:20]
+    if out['app_mode'] not in ('chat', 'code'):
+        out['app_mode'] = 'chat'
     if out['voice_language'] not in ('en', 'fr', 'de'):
         out['voice_language'] = 'en'
     if out['voice_backend'] not in ('vosk', 'cloud'):

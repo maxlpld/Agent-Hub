@@ -3,7 +3,7 @@
 # tailnet name in AGENT_HUB_SERVE_HOSTS below (e.g. myserver.tail1234.ts.net).
 #
 #   docker compose up -d --build
-#   docker compose exec agent-hub claude          # sign in to Claude Code (then: codex login --device-auth, pi)
+#   docker compose exec agent-hub claude          # sign in to Claude Code (then: codex login --device-auth)
 #   docker compose exec agent-hub agent-hub pair --qr
 #
 # Printing (Purrview): the container uses the server's own printing service (CUPS) through its socket, read-only:
@@ -43,7 +43,7 @@ services:
             && /opt/agent-hub/bin/pip install "cryptography>=41" "segno>=1.5" "keyring>=24" \
             && /opt/agent-hub/bin/pip install "weasyprint>=60" "pymupdf>=1.23" "pypdf>=4" "pillow>=10" "python-pptx>=0.6.21" \
             && rm /tmp/agent_hub-$${AGENT_HUB_VERSION}-py3-none-any.whl
-        RUN npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent || true
+        RUN npm install -g @anthropic-ai/claude-code @openai/codex || true
         ENV PATH=/opt/agent-hub/bin:$$PATH AGENT_HUB_CONTAINER=1
         USER agenthub
         WORKDIR /home/agenthub

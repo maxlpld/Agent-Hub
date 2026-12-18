@@ -39,8 +39,8 @@ curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh |
 | Mode | What you get |
 |---|---|
 | **Cloud only** | Chat with a cloud API or a local model. The simplest setup; no agents or file tools. |
-| **This computer** | Everything, on your PC: agents, routing, approvals, skills, all the pages. |
-| **My server** | The same, with the engine on a home server or a VPS. It keeps working when your PC is off, and your PC and phone are its devices. Nothing is open to the internet: devices reach it through Tailscale, a private network. Guide: [docs/SERVER_MODE.md](docs/SERVER_MODE.md) (also in the app). |
+| **This computer** | Everything, on your PC: agents, approvals, skills, all the pages. |
+| **My server** | The same, with the engine on a home server or a VPS. It keeps working when your PC is off, and your PC and phone are its devices. Nothing is open to the internet: devices reach it through Tailscale, a private network. Guide: [docs/SERVER_MODE.md](docs/SERVER_MODE.md) (also in the app). **No connection?** Your laptop and phone keep working with what they opened; changes sync by themselves when the server is back. |
 
 ![How the server setup fits together](docs/img/server-overview.svg)
 
@@ -54,17 +54,22 @@ curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh |
 | **Notes** | Your notes, and files Mona can read and write with you. |
 | **Email** | IMAP / SMTP or OAuth. Mona reads and drafts; **every message waits in the outbox for your Send click**. |
 | **Purrview** | A short daily newspaper of newly *published* papers on your subject. Mona reads each paper in full, figures included, and explains it faithfully. See below. |
-| **Code** | A light editor: files, tabs, Run in the folder's `.venv`, packages, a terminal — and Mona working in the folder, each change shown in green and red for you to accept or reject. **LaTeX** is part of it: projects with a live PDF beside the source, completion, logs, packages found by name and installed for you, templates, sync with an online LaTeX service through Git. Where the computer has no LaTeX, one click installs Mona's own engine (no administrator). |
+| **Code** | The other side of the **Chat · Code** switch at the top left: your folders as cards, a light editor (files, tabs, Run in the folder's `.venv`, packages, a terminal) and Mona working in the folder, each change shown in green and red for you to accept or reject. |
+| **LaTeX** | Projects with a live PDF beside the source, completion, logs, packages found by name and installed for you, templates, sync with an online LaTeX service through Git. Where the computer has no LaTeX, one click installs Mona's own engine (no administrator). |
+| **PDF** | Merge, split, extract, reorder, rotate, compress, protect or unlock PDFs, pictures to PDF, pages to pictures — no note needed. |
 | **Presentations** | Slides with LaTeX formulas, pictures, videos and shapes, themes, speaker notes, a full-screen slide show; export to PDF, .pptx and PNG. Mona builds slides with you. |
 | **Posters** | One project per conference: the **abstract** to submit, written on a page like a text document (styles, figures the text flows around, formulas, a page limit) and exported as PDF, .docx, .odt, LaTeX and more — and its **poster**, made from the abstract with one button. Templates for both, imported from the file a conference hands out. |
 
-Everything works with the keyboard (F1 lists the shortcuts).
+Every page where you make something (Code, LaTeX, PDF, Notes, Presentations, Posters) opens on the same kind of
+start screen: the ways to start, then your projects as cards with a preview. New projects go to your default folder
+(Settings › General › Files) unless you choose another place. Everything works with the keyboard (F1 lists the
+shortcuts).
 
 ## The agents
 
 Mona works with the AI you already have:
 
-* **Agents** that use tools and work on your files: Claude Code, Codex, Pi (with its router).
+* **Agents** that use tools and work on your files: Claude Code and Codex.
 * **Models** for chat: OpenAI, Anthropic, Gemini, OpenRouter, Mistral and DeepSeek keys, any OpenAI-compatible
   endpoint, and local models (Ollama, LM Studio, llama.cpp). Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -72,7 +77,8 @@ What Mona adds on top:
 
 | | |
 |---|---|
-| **Auto** | Picks the agent and its strength for each message: a quick model for a small request, the strongest for development and for questions that need reasoning — and a short follow-up ("yes, do it") stays with the strong one. Profiles: Eco, Balanced, Performance, Local only, Manual. |
+| **You choose** | The message box shows the model, its version (Opus, Sonnet, Haiku …) and its effort (low … max). Mona never picks one for you. |
+| **Specialist agents** | Searcher, Reader, Writer, Synthesist, Reviewer, Planner, Coder — and yours (write one, or import a file or a GitHub link). Pick them next to the model, or write `@reviewer` in a message; with none picked the model decides which help, several at once if useful. |
 | **One working method** | Every agent and model gets the same rules: understand first, look before changing, plan, change only what was asked, check the work, answer with the result first, never invent a fact. |
 | **Approvals** | Agents work freely in the folders you allow; anything else shows an Allow / Always allow / Deny card, answerable from any device. Whatever would leave on your behalf (e-mail, push, upload) always asks. |
 | **Worktrees** | A chat that changes a git repository works in its own branch; *Review changes* shows the diff and the test result before you merge. |

@@ -487,11 +487,11 @@ class CliWriter(Writer):
 
 
 # ---------------------------------------------------------------- choosing the writer
-SUBSCRIPTIONS = ('claude-code', 'codex', 'pi')
+SUBSCRIPTIONS = ('claude-code', 'codex')
 
 
 def is_subscription(backend: dict) -> bool:
-    return backend.get('kind') in SUBSCRIPTIONS or backend.get('group') in ('anthropic', 'openai', 'pi')
+    return backend.get('kind') in SUBSCRIPTIONS or backend.get('group') in ('anthropic', 'openai')
 
 
 def usage_guard(backend: dict, limits_get, conf: dict, now: float | None = None) -> tuple[bool, str]:

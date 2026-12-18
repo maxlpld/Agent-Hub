@@ -6,9 +6,7 @@ The restrictions are enforced by the engine, not only asked of the model:
   (writes, edits, commands, pushes, installs, sub-agents, connected tools). Reading/searching is allowed only
   when the user enabled "bounded read-only research" for brainstorming, and then at most ``max_tool_calls``.
 * ``agent_flags()`` — agents run read-only: Claude Code ``--permission-mode plan``, Codex sandbox
-  ``read-only``, Pi with the approval gate (and the denials above).
-* ``choose_backend()`` — economical first: a conversational local model, then a cheap API connection, then an
-  agent in read-only mode; never an escalation the user did not choose.
+  ``read-only`` (and the denials above). 0.24: the chat's own model answers (or Settings › Brainstorming's).
 * a token budget per brainstorming chat (reported tokens, or estimates when nothing is reported).
 
 ``final_prompt_request()`` builds the message that turns the session into an implementation prompt; the
@@ -70,31 +68,7 @@ def tool_decision(tool: str, conf: dict, calls_so_far: int) -> tuple[str, str]:
 
 
 def agent_flags(kind: str) -> dict:
-    return {'claude-code': {'permission_mode': 'plan'}, 'codex': {'sandbox': 'read-only'},
-            'pi': {'gate': True}}.get(kind, {})
-
-
-def choose_backend(backends: list[dict], conf: dict, running: dict | None = None) -> str:
-    """Key of the economical model for brainstorming ('' if nothing is set up)."""
-    from .scheduler import capacity
-    running = running or {}
-    wanted = conf.get('brainstorm_backend', 'auto')
-    if wanted != 'auto' and any(b['key'] == wanted for b in backends):
-        return wanted
-    profile = conf.get('routing_profile', 'balanced')
-    pool = [b for b in backends if b['group'] == 'local'] if profile == 'local' else list(backends)
-    judge = str((conf.get('judge_model') or '')).lower()
-    local = sorted([b for b in pool if b['kind'] in ('ollama', 'api') and b['group'] == 'local'
-                    and b.get('model', '').lower() != judge], key=lambda b: -b.get('size', 0))
-    # the Judge-size model (≤1B) is for classification, not conversation
-    local = [b for b in local if not any(t in b.get('model', '').lower() for t in (':0.5b', ':0.6b', ':0.8b', ':1b'))] \
-        or local
-    cheap_api = [b for b in pool if b['kind'] == 'api' and b['group'] != 'local']
-    agents = [b for b in pool if b['tools']]
-    for b in local + cheap_api + agents:
-        if capacity(b, running, conf) > 0:
-            return b['key']
-    return (local + cheap_api + agents or [{'key': ''}])[0]['key']
+    return {'claude-code': {'permission_mode': 'plan'}, 'codex': {'sandbox': 'read-only'}}.get(kind, {})
 
 
 def final_prompt_request() -> str:

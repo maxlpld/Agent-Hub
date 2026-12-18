@@ -336,15 +336,14 @@ def test_latex_and_presentations_pages_in_the_browser(served):
         page = ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(handle.url + '/#/latex')                      # 0.20: no project open: the Code page's list
-        _wait(page, api, '.code-latex h3')
-        assert page.evaluate('location.hash') == '#/code'
-        assert page.locator('.nav-item[data-view="latex"]').count() == 0
-        page.click('.code-latex button:has-text("New LaTeX project")')
+        page.goto(handle.url + '/#/latex')                      # 0.24: LaTeX has its own page with every project
+        _wait(page, api, '.home-choice:has-text("New project")')
+        assert page.locator('.nav-item[data-view="latex"]').count() == 1
+        page.click('.home-choice:has-text("New project")')
         page.fill('.overlay input[type=text]', 'Paper')
         page.click('.overlay button:has-text("Create")')
         _wait(page, api, '.ed-ta')
-        assert page.locator('.nav-item[data-view="code"].active').count() == 1
+        assert page.locator('.nav-item[data-view="latex"].active').count() == 1
         if shutil.which('latexmk') or shutil.which('pdflatex'):
             _wait(page, api, 'canvas.pdf-page', timeout=120000)     # compiled by itself: the live PDF
             page.wait_for_timeout(1500)
@@ -355,11 +354,12 @@ def test_latex_and_presentations_pages_in_the_browser(served):
             page.click('button:has-text("Logs")')
             _wait(page, api, '.log-head')
         page.click('.topbar .back-btn')                         # the way back to the list
-        _wait(page, api, '.code-latex .recent-folder')
+        _wait(page, api, '.proj-card:has-text("Paper")')
         page.goto(handle.url + '/#/slides')
-        _wait(page, api, '.welcome-card h2')
+        _wait(page, api, '.home-choice:has-text("New presentation")')
+        page.click('.home-choice:has-text("New presentation")')
         page.fill('input[aria-label="Presentation name"]', 'Talk')
-        page.click('.welcome-card button:has-text("Create")')
+        page.click('.overlay button:has-text("Create")')
         _wait(page, api, '.slide-stage .slide-page')
         page.click('.doc-ribbon button:has-text("New slide")')
         page.click('.doc-ribbon button:has-text("Shape")')

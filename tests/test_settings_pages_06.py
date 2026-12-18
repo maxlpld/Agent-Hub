@@ -75,7 +75,7 @@ def test_host_pages_are_named_by_content_and_ampersands_are_shown(app, tmp_path)
         assert 'literature page' in [w.text() for w in page.findChildren(QLabel)]
         assert not page.findChildren(QGroupBox, 'hubSection')         # the host page is not wrapped in another box
         agents = d.stack.widget(d.page_keys.index('agents')).widget()
-        assert 'pi setup page' in [w.text() for w in agents.findChildren(QLabel)]
+        assert 'pi setup page' in [w.text() for w in agents.findChildren(QLabel)]   # a host page placed under Agents
         # every button, check box, tab and group title shows its "&" (no eaten mnemonic, no underscore)
         for w in d.findChildren(QGroupBox):
             assert _mnemonic_free(w.title()), w.title()
@@ -114,13 +114,14 @@ def test_group_titles_of_the_dialog_escape_ampersands():
 
 
 def test_agents_page_cards_and_every_older_option_is_reachable(app, tmp_path, monkeypatch):
+    """0.24: the cards of Claude Code and Codex are on the AI accounts page (Pi was removed); the Agents page is
+    about the specialist agents; worktrees and GitHub are on the Code page."""
     from PySide6.QtWidgets import QLabel, QPushButton
     from agent_hub import host as ah_host, setup_info
     from agent_hub.core import HubCore
     from agent_hub.ui.settings_dialog import SettingsDialog
-    from agent_hub.ui.settings_sections import SectionsMixin
     acc = {'claude': {'installed': True, 'signed_in': True, 'method': 'subscription'},
-           'codex': {'installed': True, 'signed_in': False}, 'pi': {'installed': False, 'accounts': []}}
+           'codex': {'installed': True, 'signed_in': False}}
     monkeypatch.setattr(setup_info, 'cached', lambda: acc)
     ah_host.set_host(_Host().make())
     core = HubCore(tmp_path / 'hub')
@@ -128,35 +129,26 @@ def test_agents_page_cards_and_every_older_option_is_reachable(app, tmp_path, mo
         d = SettingsDialog(core)
         page = d.stack.widget(d.page_keys.index('agents')).widget()
         texts = [w.text() for w in page.findChildren(QLabel)]
-        assert 'Agents are AI programs that use tools and work on your files.' in texts
+        assert 'Specialist agents you pick in the message box, and your own.' in texts
         cards = d.agent_cards
-        assert list(cards) == ['pi', 'claude', 'codex']
-        assert [cards[k]['status'].text() for k in cards] == ['Not installed', 'Installed and signed in',
-                                                             'Installed, not signed in']
-        assert [cards[k]['primary'].text() for k in cards] == ['Install help', 'Test', 'Sign in']
+        assert list(cards) == ['claude', 'codex']
+        assert [cards[k]['status'].text() for k in cards] == ['Installed and signed in', 'Installed, not signed in']
+        assert [cards[k]['primary'].text() for k in cards] == ['Test', 'Sign in']
         for k in cards:
             assert not cards[k]['advanced'].isChecked() and cards[k]['advanced'].body.isHidden()
-        assert 'Routes each request to the best model and splits big tasks.' in texts
+        accounts = d.stack.widget(d.page_keys.index('accounts')).widget()
+        texts = [w.text() for w in accounts.findChildren(QLabel)]
         assert "Anthropic's coding agent, uses your Claude subscription." in texts
         assert "OpenAI's agent, uses your ChatGPT subscription." in texts
-        # everything that was on the page before is still there, only moved
-        pi_adv = cards['pi']['advanced']
-        buttons = [b.text() for b in pi_adv.findChildren(QPushButton)]
-        assert any(t.startswith(('Set up Pi in', 'Install Pi')) for t in buttons) and 'Look again' in buttons
-        assert 'pi setup page' in [w.text() for w in pi_adv.findChildren(QLabel)]           # the host's Pi setup
-        assert any(w.text().startswith('Recommended:') for w in pi_adv.findChildren(QLabel))      # 0.7 wording
         assert d.worktrees_box is not None and set(d.wt_fields) == {'worktrees_root', 'repos_root', 'ci_command'}
-        assert d.findChild(type(pi_adv), 'hubWorktreesAdvanced') is not None
         assert d.gh_in.text() == 'Sign in with GitHub…' and d.gh_out.text() == 'Sign out'
         for key in ('claude', 'codex'):
             adv_buttons = [b.text() for b in cards[key]['advanced'].findChildren(QPushButton)]
             assert 'Sign out' in adv_buttons and 'Look again' in adv_buttons
-        # the stored values are kept: saving without changes changes nothing
         before = dict(core.conf)
         d._save()
         assert {k: core.conf[k] for k in ('worktrees', 'worktrees_root', 'repos_root', 'ci_command')} == \
             {k: before[k] for k in ('worktrees', 'worktrees_root', 'repos_root', 'ci_command')}
-        assert SectionsMixin.agent_state('pi', {'pi': {'managed': 'x'}})[0] == 'ready'
         d.close()
     finally:
         core.shutdown()

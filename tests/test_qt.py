@@ -234,7 +234,8 @@ def test_brainstorm_prompt_and_execution(qt, hub, monkeypatch):
     panel.input.setPlainText('I want a lattice fitting tool')
     panel.send()
     run = hub.runs[chat['id']]
-    assert run.backend_info['key'] == 'ollama:b'                 # economical choice
+    from agent_hub import scheduler
+    assert run.backend_info['key'] == scheduler.default_key(hub.backends, hub.conf)   # 0.24: the default model
     assert pump(qt, 3, until=lambda: run.state == 'done')
     seen = run.backend.seen[-1]
     assert 'Brainstorming mode' in seen[0]['content']
@@ -398,4 +399,4 @@ def test_settings_dialog_builds_every_page(qt, hub):
                      ('Desktop Integration', 'General'), ('Updates & Diagnostics', 'Updates')):
         assert d.select(old) and d.pages[d.nav.currentRow()] == new, old
     d._save()
-    assert hub.conf['routing_profile'] == 'balanced'
+    assert hub.conf['when_busy'] == 'ask' and 'routing_profile' not in hub.conf

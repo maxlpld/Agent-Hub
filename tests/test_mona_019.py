@@ -1,4 +1,4 @@
-"""Mona 0.19: questions that need reasoning and short follow-ups of a demanding task keep the strong setting;
+"""Mona 0.19 (0.24: the size guess was removed):
 every agent and model gets the same working method; a reply that arrived during a reload stays on the page."""
 from __future__ import annotations
 
@@ -9,32 +9,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize('text', ['why does the KPFM signal drift during a long scan?', 'compare these two fits',
-                                  'explain how the lock-in bandwidth limits the scan speed',
-                                  'how can I reduce thermal drift', 'analyse the noise in this spectrum',
-                                  'plan the measurement campaign for next week', 'review my abstract'])
-def test_questions_that_need_reasoning_get_the_strong_setting(text):
-    from agent_hub.scheduler import task_size
-    assert task_size(text) == ('large', 'rules: needs reasoning')
-
-
-def test_a_short_follow_up_carries_on_the_demanding_task():
-    from agent_hub.scheduler import task_size
-    dev = 'refactor the settings module and add tests'
-    assert task_size('yes, do it', None, [dev]) == ('large', 'rules: carries on a demanding task')
-    assert task_size('continue', None, [dev, 'yes, do it'])[0] == 'large'
-    assert task_size('and the second one?', None, ['why does the fit diverge for small bias?'])[0] == 'large'
-    # small talk, a new trivial request, or a chat that moved on: the quick setting
-    assert task_size('thanks!', None, [dev])[0] == 'small'
-    assert task_size('translate this into French', None, [dev])[0] == 'small'
-    assert task_size('ok', None, [dev, 'thanks, that is all'])[0] == 'small'
-    assert task_size('yes', None, ['what is 2+2?'])[0] == 'small'
-    assert task_size('yes')[0] == 'small'
-
-
-def test_the_engine_gives_the_earlier_messages_to_the_router():
+def test_the_size_guess_is_gone_the_user_chooses():
+    """0.24: the router that guessed a strong or quick setting from the words was removed: the user picks the
+    model and the effort in the message box."""
+    from agent_hub import scheduler
+    assert not hasattr(scheduler, 'task_size')
     text = (ROOT / 'src' / 'agent_hub' / 'engine' / 'core.py').read_text(encoding='utf8')
-    assert 'scheduler.task_size(text, self.ai_conf, earlier)' in text
+    assert 'task_size' not in text and 'choice_args' in text
 
 
 def test_every_conversation_carries_the_working_method():

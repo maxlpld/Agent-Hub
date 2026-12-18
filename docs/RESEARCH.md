@@ -9,7 +9,7 @@ Reader, Synthesist, Critic) and every agent then search them first, before the w
 |---|---|
 | Claude Code | The `mona-research` MCP server, given with each turn (its read-only tools need no approval) |
 | Codex | The same server, passed with `-c mcp_servers.mona-research…` for each run (Codex' own config is not changed) |
-| Pi and any agent with a shell | `python -m agent_hub.research search "<words>"`, `item <KEY>`, `fulltext <KEY>`, `consensus "<question>"` (JSON on stdout) |
+| Any agent with a shell | `python -m agent_hub.research search "<words>"`, `item <KEY>`, `fulltext <KEY>`, `consensus "<question>"` (JSON on stdout) |
 | You | `/zotero <words>` and `/consensus <question>` in a chat: Mona runs the search and shows the result |
 
 `/research <question>` sends the question to the research crew; with **Research automatically** on, a message that

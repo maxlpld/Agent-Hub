@@ -1,6 +1,5 @@
 """Usage indicators: one small ring per connected cloud model account (Claude subscription, ChatGPT / Codex,
-each API-key provider), in that provider's colour, always visible in the sidebar. Pi is a router, not an account:
-it has no ring; when Pi uses a Claude or ChatGPT account, that use counts in that account's ring.
+each API-key provider), in that provider's colour, always visible in the sidebar.
 
 * The ring shows the share of the **current limit window** used, as reported by the provider
   (``limits.Limits``), with the time to reset beside it. When the provider reports nothing, the ring is an empty
@@ -302,7 +301,7 @@ class UsagePopover(QFrame):
         estimated = any(r['estimated'] for r in summary)
         models = sorted({m for r in summary for m in r['models']})
         rows.append('')
-        rows.append(f"<b>Observed in Agent Hub</b> (this computer, including Pi's use of this account)"
+        rows.append(f"<b>Observed in Agent Hub</b> (this computer)"
                     f"{' — partly estimated from text length' if estimated else ''}")
         rows.append(f"Last 5 h: {human(tokens5)} tokens, {turns5} replies · last 7 days: {human(tokensw)} tokens")
         rows.append('Cost reported: ' + (f'${sum(cost):.2f} (7 days)' if cost else

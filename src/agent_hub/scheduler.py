@@ -1,20 +1,20 @@
 """Which model answers, and when (Qt-free).
 
-* ``detect_backends()`` lists what is usable on this computer: SPM Studio's Pi (with its Fast/Smart router and
-  local Judge, unchanged), a personal Pi, Claude Code, Codex, local Ollama models, direct API connections.
+* ``detect_backends()`` lists what is usable on this computer: Claude Code, Codex, local Ollama models, direct API
+  connections.
 * Each backend belongs to an *account group* (Claude subscription, ChatGPT subscription, local, API …). A
   Pro / Plus subscription handles one long agent run at a time comfortably, so by default each group runs
   one request at a time (Settings › Parallel work).
-* ``plan()`` decides for a new request: run it now, offer another free model (ask), switch automatically,
-  or wait in the queue.
+* ``plan()`` decides for a new request on the model the user chose: run it now, offer another free model (ask),
+  switch when the user allowed it, or wait in the queue. 0.24: there is no automatic model choice any more (no Auto,
+  no routing profiles, no Pi): the user picks the model and its effort in the message box.
 """
 from __future__ import annotations
 
-import re
 
-LABELS = {'pi': 'Pi', 'claude-code': 'Claude Code', 'codex': 'Codex (ChatGPT)', 'ollama': 'Local',
+LABELS = {'claude-code': 'Claude Code', 'codex': 'Codex (ChatGPT)', 'ollama': 'Local',
           'api': 'API'}
-GROUP_LABELS = {'anthropic': 'Claude subscription', 'openai': 'ChatGPT subscription', 'pi': 'Pi accounts',
+GROUP_LABELS = {'anthropic': 'Claude subscription', 'openai': 'ChatGPT subscription',
                 'local': 'this computer', 'api': 'API keys'}
 
 
@@ -27,23 +27,6 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
         conf = conf if conf is not None else host.ai_config()
     except Exception:
         conf = {}
-    # --- Pi: the host's managed Pi keeps its own router (Fast/Smart tiers, local Judge, subagents)
-    try:
-        managed = host.managed_pi()
-        if managed:
-            out.append({'key': 'pi', 'kind': 'pi', 'label': managed.get('label', 'Pi (managed)'),
-                        'group': managed.get('group', 'pi'), 'tools': True, 'managed': True,
-                        'executable': managed['executable'], 'env': managed.get('env', {}),
-                        'note': managed.get('note', '')})
-        else:
-            import shutil
-            personal = conf.get('pi_executable') or shutil.which('pi') or ''
-            if personal:
-                out.append({'key': 'pi', 'kind': 'pi', 'label': 'Pi (your own setup)', 'group': 'pi',
-                            'tools': True, 'managed': False, 'executable': personal, 'env': {},
-                            'note': 'your own Pi configuration (~/.pi, unchanged)'})
-    except Exception:
-        pass
     # --- Claude Code / Codex (their own sign-in)
     try:
         from .agents.cli_events import detect
@@ -101,9 +84,9 @@ def detect_backends(conf=None, ollama_timeout: float = 1.5, host=None) -> list[d
                             'note': 'billed per token'})
     except Exception:
         pass
-    for b in out:                                # 0.10: is it signed in? (Auto only picks agents that can answer)
+    for b in out:                                # 0.10: is it signed in?
         b.setdefault('ready', True)
-        if b['kind'] in ('pi', 'claude-code', 'codex') and not b.get('managed'):
+        if b['kind'] in ('claude-code', 'codex') and not b.get('managed'):
             ready, why = signed_in(b['kind'])
             b['ready'] = ready
             if not ready:
@@ -146,19 +129,6 @@ def signed_in(kind: str, home=None) -> tuple[bool, str]:
         if os.environ.get('OPENAI_API_KEY') or os.environ.get('CODEX_API_KEY') or has('.codex/auth.json'):
             return True, ''
         return False, 'Codex is not signed in (run "codex login")'
-    if kind == 'pi':
-        if any(os.environ.get(k) for k in PROVIDER_KEYS):
-            return True, ''
-        base = Path(os.environ.get('PI_CODING_AGENT_DIR') or home / '.pi' / 'agent')
-        for name in ('auth.json', 'models.json'):
-            try:
-                import json
-                data = json.loads((base / name).read_text(encoding='utf8'))
-                if data and (data.get('providers') if name == 'models.json' else True):
-                    return True, ''
-            except (OSError, ValueError, AttributeError):
-                pass
-        return False, 'Pi has no account or API key (run "pi", then /login)'
     return True, ''
 
 
@@ -172,11 +142,7 @@ def describe(b: dict) -> dict:
         section = 'agents'
     else:
         section = 'local' if group == 'local' else 'cloud'
-    if kind == 'pi':
-        short = 'Pi'
-        desc = (b.get('note') or 'routes each request to the accounts signed in to Pi') if b.get('managed') else \
-            'Agent with your own Pi setup; routes to the accounts signed in to Pi'
-    elif kind == 'claude-code':
+    if kind == 'claude-code':
         short, desc = 'Claude Code', 'Agent; uses your Claude sign-in (subscription or key)'
     elif kind == 'codex':
         short, desc = 'Codex', 'Agent; uses your ChatGPT / OpenAI sign-in'
@@ -201,66 +167,6 @@ def find(backends: list[dict], key: str) -> dict | None:
     return next((b for b in backends if b['key'] == key), None)
 
 
-# ------------------------------------------------------------------ task size
-_LARGE = re.compile(r'\b(implement|refactor|debug|patch|build (?:an?|the|my|this)\s+\w+|write a (script|tool|module|plugin|'
-                    r'program|function|class|test)|multi[- ]file|architecture|release|migrate|unit tests?|'
-                    r'(?:write|add|run|fix) (?:the |some |unit )?tests|test suite|pytest|github|pull request|'
-                    r'repository|repo|stack ?trace|traceback|compile|crée|créer|implémente|développe|script|module|'
-                    r'plugin|code|bug|function|class)\b', re.I)
-_FIX_CODE = re.compile(r'\b(fix|corrige)\b.{0,40}\b(bug|error|crash|code|test|build|script|function|app)\b', re.I | re.S)
-_SMALL = re.compile(r'\b(what is|what\'s|define|translate|summari[sz]e|reply|rewrite|reformulate|explain|'
-                    r'qu\'est-ce|traduis|résume|reformule|réponds|corrige ce texte|e-?mail|mail|which|how|why|who|'
-                    r'when|where|tell me|test)\b', re.I)
-
-
-# 0.19: requests that need reasoning, not only development ones, go to the strong setting
-_THINK = re.compile(r'\b(analy[sz]e|analysis|compare|comparison|derive|derivation|prove|proof|calculate|compute|estimate|'
-                    r'design|review|evaluate|assess|diagnos\w*|interpret\w*|optimi[sz]e|investigate|research|literature|'
-                    r'paper|manuscript|report|proposal|strategy|step[- ]by[- ]step|in detail|pros and cons|trade-?offs?|'
-                    r'explain (?:why|how)|why (?:do|does|did|is|are|was|were|can|can\'t|cannot|would|should)|'
-                    r'how (?:do|does|did|can|could|should|would) |what (?:causes|explains|would happen)|'
-                    r'plan (?:a|an|the|my|our)\b|latex|slides?|presentation|'
-                    r'analyse|compar\w+|démontre|calcule|pourquoi|comment (?:faire|est-ce)|explique)\b', re.I)
-# a short message that carries on the work in hand ("yes", "continue", "do it", "and the second one?")
-_TRIVIAL = re.compile(r'^\s*(hi|hello|hey|thanks?|thank you|merci|bonjour|salut|ok thanks|good (?:morning|evening|night))\b'
-                      r'|\b(translate|traduis|define|what time|weather)\b', re.I)
-FOLLOW_UP_MAX = 240
-
-
-def task_size(text: str, conf=None, earlier: list[str] | None = None) -> tuple[str, str]:
-    """('small' | 'large', why). Uses the local Judge when one is configured, else simple rules. ``earlier``: the
-    user's previous messages in this chat, oldest first — a short message that carries on a demanding task
-    ("yes, do it", "continue") stays with the strong setting instead of dropping to the quick one."""
-    text = str(text or '')
-    size, why = _size_of(text, conf)
-    if size == 'small' and earlier and len(text) <= FOLLOW_UP_MAX and not _TRIVIAL.search(text):
-        for prev in reversed([str(x or '') for x in earlier][-6:]):
-            prev_size, _w = _size_of(prev, None)
-            if prev_size == 'large':
-                return 'large', 'rules: carries on a demanding task'
-            if len(prev) > FOLLOW_UP_MAX or _TRIVIAL.search(prev):
-                break                                     # the chat had moved on to small talk
-    return size, why
-
-
-def _size_of(text: str, conf=None) -> tuple[str, str]:
-    try:
-        conf = conf or {}
-        if conf.get('judge') == 'local' and conf.get('judge_model'):
-            from .agents import ollama
-            d = ollama.classify(text, conf['judge_model'], conf.get('judge_url') or ollama.OLLAMA_URL, timeout=8)
-            return ('large' if d['tier'] == 'Smart' else 'small'), f"local Judge: {d['tier']} ({d['reason']})"
-    except Exception:
-        pass
-    if _LARGE.search(text) or _FIX_CODE.search(text) or len(text) > 1200 or '```' in text:
-        return 'large', 'rules: development task'
-    if _THINK.search(text):
-        return 'large', 'rules: needs reasoning'
-    if _SMALL.search(text) or len(text) < 160:
-        return 'small', 'rules: short request'
-    return 'large', 'rules: long request'
-
-
 # ------------------------------------------------------------------ capacity
 def capacity(backend: dict, running: dict, conf: dict) -> int:
     """Free slots in the backend's account group (``running``: {group: count})."""
@@ -269,83 +175,57 @@ def capacity(backend: dict, running: dict, conf: dict) -> int:
     return limit - int(running.get(group, 0))
 
 
-def _ordered(backends: list[dict], size: str, need_tools: bool, conf: dict) -> list[dict]:
-    pref = list(conf.get('preference') or ['pi', 'claude-code', 'codex'])
-    agents = sorted([b for b in backends if b['tools']],
-                    key=lambda b: pref.index(b['key']) if b['key'] in pref else len(pref))
-    local = sorted([b for b in backends if b['kind'] == 'ollama'], key=lambda b: b.get('size', 0))
-    api = [b for b in backends if b['kind'] == 'api']
-    if need_tools:
-        return agents
-    if size == 'small' and conf.get('local_for_small', True):
-        # mid-size local model first: the smallest one is usually the Judge
-        if len(local) > 1:
-            local = local[1:] + local[:1]
-        return local + agents + api
-    return agents + api + local
+def default_key(backends: list[dict], conf: dict) -> str:
+    """0.24: the model a chat uses when the user has not picked one (a chat from before 0.24 on "Auto" or "Pi"): the
+    default chosen in Settings, else the first signed-in agent (Claude Code, then Codex), else the first model."""
+    wanted = str((conf or {}).get('default_backend') or '')
+    if wanted and find(backends, wanted):
+        return wanted
+    usable = [b for b in backends if b.get('ready', True)] or list(backends)
+    for kind in ('claude-code', 'codex'):
+        hit = next((b for b in usable if b['kind'] == kind), None)
+        if hit:
+            return hit['key']
+    return usable[0]['key'] if usable else ''
 
 
-def plan(requested: str, backends: list[dict], running: dict, conf: dict, size: str = 'large',
-         need_tools: bool = True, busy_names: dict | None = None, explicit: bool = False) -> dict:
-    """Decide how to run a request.
+def _others(backends: list[dict], chosen: dict) -> list[dict]:
+    """Other models that could take a request when the chosen one is busy: another agent for an agent (the work
+    needs tools), any model for a chat model."""
+    agents = [b for b in backends if b['tools']]
+    rest = [b for b in backends if not b['tools']]
+    return agents if chosen.get('tools') else rest + agents
+
+
+def plan(requested: str, backends: list[dict], running: dict, conf: dict, busy_names: dict | None = None,
+         explicit: bool = False, **_ignored) -> dict:
+    """Decide how to run a request on the model the user chose.
 
     Returns ``{'action': 'run' | 'ask' | 'queue', 'backend': key or '', 'alternative': key or '',
-    'reason': text}``. ``requested`` is ``'auto'`` or a backend key. ``explicit``: the user named the backend for
-    this message (``@claude`` …): it is never replaced by another model — when busy the message waits for it.
+    'reason': text}``. ``requested`` is a backend key (``'auto'``, ``'pi'`` or an unknown key from before 0.24 means
+    the default model). ``explicit``: the user named the backend for this message (``@claude`` …): when busy the
+    message waits for it. Otherwise Settings › Parallel work says what happens when the chosen model is busy: ask
+    (a card offers another free model), queue, or switch.
     """
     busy_names = busy_names or {}
-    profile = conf.get('routing_profile', 'balanced')
-    if profile == 'local':                       # never the cloud, not even as a fallback
-        backends = [b for b in backends if b.get('group') == 'local']
-        if not backends:
-            return {'action': 'queue', 'backend': '', 'alternative': '',
-                    'reason': 'Local only: no local model is available (start Ollama or a local server).'}
-    elif profile == 'eco' and not need_tools:
-        size = 'small'
-    elif profile == 'performance':
-        conf = {**conf, 'local_for_small': False}
-    if profile == 'manual':
-        conf = {**conf, 'when_busy': 'queue'}    # no automatic switching
     if not backends:
         return {'action': 'queue', 'backend': '', 'alternative': '',
-                'reason': 'No model is set up yet: open Settings › AI assistant… first.'}
-    if explicit and requested != 'auto':
-        chosen = find(backends, requested)
-        if chosen is None:
-            return {'action': 'queue', 'backend': '', 'alternative': '',
-                    'reason': f'{requested} is not available here' + (f' (routing profile “{profile}”)'
-                                                                      if profile == 'local' else '') + '.'}
-        if capacity(chosen, running, conf) > 0:
-            return {'action': 'run', 'backend': chosen['key'], 'alternative': '', 'reason': ''}
-        busy = busy_names.get(chosen['group'], '')
+                'reason': 'No model is set up yet: open Settings › AI accounts first.'}
+    chosen = find(backends, requested)
+    if chosen is None:
+        if explicit:
+            return {'action': 'queue', 'backend': '', 'alternative': '', 'reason': f'{requested} is not available here.'}
+        chosen = find(backends, default_key(backends, conf))
+    if capacity(chosen, running, conf) > 0:
+        return {'action': 'run', 'backend': chosen['key'], 'alternative': '', 'reason': ''}
+    busy = busy_names.get(chosen['group'], '')
+    if explicit:
         return {'action': 'queue', 'backend': chosen['key'], 'alternative': '',
                 'reason': f"{chosen['label']} is already working" + (f' on “{busy}”' if busy else '') +
                 '; your message waits for it.'}
-    if requested == 'auto' and conf.get('auto_engine') == 'pi' and profile not in ('local', 'manual'):
-        # 0.12: Auto hands the message to Pi, whose own router picks the model (Settings › Routing › Auto decides)
-        pi = next((b for b in backends if b.get('kind') == 'pi' and b.get('ready', True)), None)
-        if pi is not None and capacity(pi, running, conf) > 0:
-            return {'action': 'run', 'backend': pi['key'], 'alternative': '', 'tier': '',
-                    'reason': "Auto: Pi's router picks the model"}
-    if requested == 'auto' or (not find(backends, requested) and profile != 'local'):
-        usable = [b for b in backends if b.get('ready', True)] or backends     # 0.10: signed-in agents first
-        order = _ordered(usable, size, need_tools, conf) or usable
-        for b in order:
-            if capacity(b, running, conf) > 0:
-                why = ('short request → ' if size == 'small' else 'development task → ') + b['label']
-                return {'action': 'run', 'backend': b['key'], 'alternative': '', 'reason': why,
-                        'tier': 'fast' if size == 'small' else 'smart'}
-        return {'action': 'queue', 'backend': order[0]['key'], 'alternative': '',
-                'reason': 'Every model is busy; this request starts as soon as one is free.'}
-    chosen = find(backends, requested)
-    if chosen is None:                           # e.g. a cloud model in local-only mode
-        return {'action': 'queue', 'backend': '', 'alternative': '',
-                'reason': f'{requested} is not allowed by the routing profile “{profile}”.'}
-    if capacity(chosen, running, conf) > 0:
-        return {'action': 'run', 'backend': chosen['key'], 'alternative': '', 'reason': ''}
-    others = [b for b in _ordered(backends, size, need_tools or chosen['tools'], conf)
-              if b['key'] != chosen['key'] and b['group'] != chosen['group'] and capacity(b, running, conf) > 0]
-    busy = busy_names.get(chosen['group'], '')
+    others = [b for b in _others(backends, chosen)
+              if b['key'] != chosen['key'] and b['group'] != chosen['group'] and b.get('ready', True)
+              and capacity(b, running, conf) > 0]
     reason = (f"{chosen['label']} is already working" + (f' on “{busy}”' if busy else '') +
               f" ({GROUP_LABELS.get(chosen['group'], chosen['group'])}: "
               f"{(conf.get('limits') or {}).get(chosen['group'], 1)} at a time).")
@@ -353,7 +233,7 @@ def plan(requested: str, backends: list[dict], running: dict, conf: dict, size: 
         return {'action': 'queue', 'backend': chosen['key'], 'alternative': '', 'reason': reason +
                 ' No other model is free, so it waits in the queue.'}
     alt = others[0]
-    mode = 'auto' if conf.get('full_access') else conf.get('when_busy', 'ask')
+    mode = conf.get('when_busy', 'ask')
     if mode == 'auto':
         return {'action': 'run', 'backend': alt['key'], 'alternative': chosen['key'],
                 'reason': reason + f" Switched to {alt['label']}."}

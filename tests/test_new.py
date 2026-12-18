@@ -26,7 +26,7 @@ def test_engine_never_imports_a_host():
             'agent_hub.brainstorm, agent_hub.usage, agent_hub.monitor, agent_hub.settings_store, agent_hub.migrate, '
             'agent_hub.github, agent_hub.launcher, agent_hub.host, agent_hub.agents.providers, '
             'agent_hub.agents.ollama, agent_hub.agents.security, agent_hub.agents.platform_util, '
-            'agent_hub.agents.cli_events, agent_hub.agents.rpc_events, agent_hub.voice.speech\n'
+            'agent_hub.agents.cli_events, agent_hub.voice.speech\n'
             'agent_hub.scheduler.detect_backends({}, ollama_timeout=0.1)\n'
             "print('spm_studio' in sys.modules)" % str(SRC))
     out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60)
@@ -88,14 +88,6 @@ B = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'grou
       'model': 'qwen3.5:0.8b', 'size': 1}]
 
 
-def test_brainstorm_choice_is_economical():
-    assert brainstorm.choose_backend(B, conf()) == 'ollama:qwen3.5:9b'               # not the Judge, not an agent
-    assert brainstorm.choose_backend(B, conf(), running={'local': 1}) == 'api:x'
-    assert brainstorm.choose_backend(B, conf(), running={'local': 1, 'api': 3}) == 'claude-code'
-    assert brainstorm.choose_backend(B, conf(brainstorm_backend='api:x')) == 'api:x'
-    assert brainstorm.choose_backend(B[:2], conf(routing_profile='local')) == ''
-
-
 def test_spec_and_final_prompt():
     msgs = [{'role': 'assistant', 'content': 'Idea.\n<spec>\nObjective: A\n</spec>'},
             {'role': 'assistant', 'content': 'Better.\n<spec>\nObjective: B\nOpen questions: - C?\n</spec>'}]
@@ -107,23 +99,12 @@ def test_spec_and_final_prompt():
         assert section in req
 
 
-# ------------------------------------------------------------------ routing profiles
-def test_local_only_never_uses_the_cloud():
-    c = conf(routing_profile='local')
-    assert scheduler.plan('auto', B, {}, c, size='large', need_tools=True)['backend'].startswith('ollama:')
-    d = scheduler.plan('claude-code', B, {}, c)
-    assert d['action'] == 'queue' and d['backend'] == '' and 'not allowed' in d['reason']
-    d = scheduler.plan('auto', B[:2], {}, c)
-    assert d['action'] == 'queue' and 'Local only' in d['reason']
-
-
-def test_manual_and_eco_profiles():
-    d = scheduler.plan('claude-code', B, {'anthropic': 1}, conf(routing_profile='manual', when_busy='auto'))
-    assert d['action'] == 'queue'                                                     # no automatic switching
-    d = scheduler.plan('auto', B, {}, conf(routing_profile='eco'), size='large', need_tools=False)
-    assert d['backend'].startswith('ollama:')
-    d = scheduler.plan('auto', B, {}, conf(routing_profile='performance'), size='small', need_tools=False)
-    assert d['backend'] == 'claude-code'
+# ------------------------------------------------------------------ 0.24: no routing profiles
+def test_a_busy_model_never_switches_without_permission():
+    d = scheduler.plan('claude-code', B, {'anthropic': 1}, conf(when_busy='queue'))
+    assert d['action'] == 'queue' and d['backend'] == 'claude-code'
+    d = scheduler.plan('claude-code', B, {}, conf())
+    assert d['action'] == 'run' and d['backend'] == 'claude-code'
 
 
 # ------------------------------------------------------------------ usage honesty

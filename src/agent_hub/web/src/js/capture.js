@@ -47,8 +47,8 @@ export async function shrink(file, side = SIDE, quality = 0.88) {
 async function models() {
   let list = [];
   try { list = (await api.get('/api/v1/backends')).backends || []; } catch {}
-  const reads = list.filter((b) => ['claude-code', 'codex', 'pi', 'ollama'].includes(b.kind) || (b.kind === 'api' && ['openai', 'anthropic', 'gemini', 'ollama'].includes(b.wire)));
-  return [['auto', 'Auto (the first that reads pictures)']].concat(reads.map((b) => [b.key, b.label]));
+  const reads = list.filter((b) => ['claude-code', 'codex', 'ollama'].includes(b.kind) || (b.kind === 'api' && ['openai', 'anthropic', 'gemini', 'ollama'].includes(b.wire)));
+  return [['auto', 'The first one that reads pictures']].concat(reads.map((b) => [b.key, b.label]));
 }
 
 export async function chooseModel() {

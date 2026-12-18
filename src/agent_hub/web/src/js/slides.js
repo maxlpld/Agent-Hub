@@ -11,6 +11,7 @@ import { ChatView } from './chat.js';
 import { toHtml } from './formula.js';
 import { linkedApps, askApp } from './linked.js';
 import { pickFiles } from './latex.js';
+import { Home, locationField, byChanged, byName } from './home.js';
 import { saveAs } from './save.js';
 import { ensureFonts, deckFamilies, reportFonts, fontList, fontInfo } from './fonts.js';
 import { GraphicsPicker, AssetBrowser, colourField, swatchPopover, library } from './assets.js';
@@ -771,6 +772,23 @@ export class SlidesView {
 
   async mount(container) {
     this.container = container;
+    this.shell();
+    try { this.overview = await api.get(B); } catch (e) { put(this.mainEl, h('div', { class: 'empty' }, h('p', {}, e.message))); return; }
+    if (this.hooks.poster) {
+      try { await this.openDeck(this.path, false); } catch { this.hooks.poster.back(); }
+      return;
+    }
+    const wanted = this.path || load(LAST);
+    if (wanted) { try { await this.openDeck(wanted, true); return; } catch { /* the list */ } }
+    this.welcome();
+  }
+
+  goHome() { return this.hooks.poster ? null : this.leave(); }
+
+  // the editor's frame; the start screen (welcome) replaces it, opening a presentation brings it back
+  shell() {
+    if (this.page && this.page.isConnected && this.page.classList.contains('slides-page')) return;
+    put(this.container);
     this.titleEl = h('h1', {}, 'Presentations');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row doc-actions' });
@@ -780,15 +798,7 @@ export class SlidesView {
     const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'doc-main slides-main' });
     this.page = h('div', { class: 'doc-page slides-page' + (this.hooks.poster ? ' poster-mode' : '') }, top, this.mainEl);
-    container.append(this.page);
-    try { this.overview = await api.get(B); } catch (e) { put(this.mainEl, h('div', { class: 'empty' }, h('p', {}, e.message))); return; }
-    if (this.hooks.poster) {
-      try { await this.openDeck(this.path, false); } catch { this.hooks.poster.back(); }
-      return;
-    }
-    const wanted = this.path || load(LAST);
-    if (wanted) { try { await this.openDeck(wanted, true); return; } catch { /* the list */ } }
-    this.welcome();
+    this.container.append(this.page);
   }
 
   isPoster() { return !!(this.overview && this.overview.poster_sizes && this.deck && this.overview.poster_sizes[this.deck.size]); }
@@ -803,35 +813,56 @@ export class SlidesView {
   }
 
   // ------------------------------------------------------------------ no presentation yet
+  // 0.24: the start screen, like the Posters page: new, import, then every presentation with its first slide
   welcome() {
     this.path = '';
     this.deck = null;
-    this.backEl.hidden = true;
-    this.titleEl.textContent = 'Presentations';
-    put(this.subEl, h('span', { class: 'muted' }, 'Talks and slides with LaTeX formulas, made and presented here — from the computer or the phone.'));
-    put(this.actionsEl);
-    const ov = this.overview;
+    const ov = this.overview || {};
+    const others = (ov.recent || []).filter((r) => !(ov.decks || []).some((d) => d.path === r.path));
+    const home = new Home({
+      title: 'Presentations', sub: 'Talks and slides with LaTeX formulas, made and presented here — from the computer or the phone.',
+      menuButton: this.hooks.menuButton,
+      before: !ov.tex ? h('p', { class: 'muted small-text' }, 'LaTeX is not installed on the computer where Mona runs: LaTeX boxes show formulas only. ',
+        button('Install LaTeX', { kind: 'small', icon: 'download', onclick: () => this.installTex() })) : null,
+      choices: [
+        { title: 'New presentation', text: 'From a template, in 16:9, 4:3 or 16:10.', icon: 'slides', onclick: () => this.newDeckDialog() },
+        { title: 'Import', text: 'A presentation file (.pptx) or an exported presentation (.zip).', icon: 'import', onclick: () => this.importFile() },
+      ],
+      heading: 'Presentations', items: [...(ov.decks || []), ...others], sortKey: 'mona-slides-sort',
+      sorts: [['recent', 'Last changed', byChanged()], ['name', 'Name', byName('title')]],
+      search: (d) => d.title + ' ' + d.path,
+      empty: { icon: 'slides', title: 'No presentation yet.', text: 'Start one above, or import a .pptx file.' },
+      card: (d) => ({
+        title: d.title, icon: 'slides', tip: d.path, changed: d.modified, meta: d.folder || '',
+        thumb: async (box) => {
+          const r = await api.get(`${B}/deck${qs({ path: d.path })}`);
+          if (!r.deck || !r.deck.slides || !r.deck.slides.length) return;
+          r.deck._path = r.path;
+          put(box, fittedSlide(r.deck, 0, r.path, Math.max(200, box.clientWidth || 260)));
+        },
+        open: () => this.openDeck(d.path),
+        menu: (anchor) => menu(anchor, [{ label: 'Open', icon: 'folder-open', onclick: () => this.openDeck(d.path) }]),
+      }),
+      footer: h('span', {}, 'Presentations are in ', h('code', {}, ov.root || ''), ' (Settings › General › Default folder). Mona can write slides: open one and ask in the Mona panel.'),
+    });
+    home.render(this.container);
+    this.page = home.el;
+  }
+
+  async newDeckDialog() {
+    const ov = this.overview || {};
     const name = h('input', { type: 'text', placeholder: 'Presentation name', 'aria-label': 'Presentation name' });
     const template = h('select', { 'aria-label': 'Template' }, (ov.templates || []).map((t) => h('option', { value: t.name, selected: t.name.replace(/\.json$/, '') === this.conf().slides_default_template }, t.label)),
       h('option', { value: '(none)' }, 'No template'));
-    const size = h('select', { 'aria-label': 'Slide size' }, (ov.sizes || ['16:9']).map((s) => h('option', { value: s, selected: s === this.conf().slides_size }, s)));
-    const create = async () => {
-      try { const r = await api.post(B, { name: name.value.trim() || 'Presentation', template: template.value, size: size.value }); await this.openDeck(r.path); }
-      catch (e) { toast(e.message, 'error'); }
-    };
-    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
-    const row = (d) => h('button', { type: 'button', class: 'recent-folder', title: d.path, onclick: () => this.openDeck(d.path) },
-      icon('slides'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, d.title), h('span', { class: 'muted small-text recent-path' }, new Date(d.modified * 1000).toLocaleString())));
-    const others = (ov.recent || []).filter((r) => !(ov.decks || []).some((d) => d.path === r.path));
-    put(this.mainEl, h('div', { class: 'code-welcome' }, h('div', { class: 'welcome-card' },
-      h('h2', {}, 'New presentation'),
-      h('div', { class: 'row' }, name, template, size, button('Create', { kind: 'primary', icon: 'plus', onclick: create })),
-      h('div', { class: 'row' }, button('Import…', { icon: 'import', title: 'A presentation file (.pptx) or an exported presentation (.zip)', onclick: () => this.importFile() })),
-      !ov.tex ? h('p', { class: 'muted small-text' }, 'LaTeX is not installed on the computer where Mona runs: LaTeX boxes show formulas only. ',
-        button('Install LaTeX', { kind: 'small', icon: 'download', onclick: () => this.installTex() })) : null,
-      (ov.decks || []).length ? h('h3', {}, 'Presentations') : null, ...(ov.decks || []).map(row),
-      others.length ? h('h3', {}, 'Other folders') : null, ...others.map(row),
-      h('p', { class: 'muted small-text' }, 'Presentations are in ', h('code', {}, ov.root || ''), '. Mona can write slides: open one and ask in the Mona panel.'))));
+    const size = h('select', { 'aria-label': 'Slide size' }, (ov.sizes || ['16:9']).map((x) => h('option', { value: x, selected: x === this.conf().slides_size }, x)));
+    const where = locationField(ov.root || '', 'Where the presentation goes');
+    const ok = await dialog('New presentation', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+      h('label', { class: 'field' }, h('span', {}, 'Template'), template), h('label', { class: 'field' }, h('span', {}, 'Size'), size),
+      h('label', { class: 'field' }, h('span', {}, 'Location'), where.el)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok') return;
+    const folder = where.value() && where.value() !== ov.root ? where.value() : '';
+    try { const r = await api.post(B, { name: name.value.trim() || 'Presentation', template: template.value, size: size.value, folder }); await this.openDeck(r.path); }
+    catch (e) { toast(e.message, 'error'); }
   }
 
   // 0.20: one Import: the page works out what the file is
@@ -858,6 +889,7 @@ export class SlidesView {
 
   // ------------------------------------------------------------------ a presentation is open
   async openDeck(path, quiet = false) {
+    this.shell();
     const r = await api.get(`${B}/deck${qs({ path })}`).catch((e) => { if (!quiet) toast(e.message, 'error'); throw e; });
     if (this.path && this.path !== r.path) await this.save();
     this.path = r.path;
@@ -1025,18 +1057,6 @@ export class SlidesView {
       { label: 'Rename…', icon: 'rename', onclick: () => this.rename() },
       { label: poster ? 'Back to the project' : 'Close', icon: 'close', onclick: () => this.leave() },
     ]);
-  }
-
-  async newDeckDialog() {
-    const name = h('input', { type: 'text', placeholder: 'Presentation name' });
-    const template = h('select', {}, (this.overview.templates || []).map((t) => h('option', { value: t.name }, t.label)), h('option', { value: '(none)' }, 'No template'));
-    const size = h('select', {}, (this.overview.sizes || ['16:9']).map((s) => h('option', { value: s }, s)));
-    const ok = await dialog('New presentation', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
-      h('label', { class: 'field' }, h('span', {}, 'Template'), template), h('label', { class: 'field' }, h('span', {}, 'Slide size'), size)),
-    [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
-    if (ok !== 'ok') return;
-    try { const r = await api.post(B, { name: name.value.trim() || 'Presentation', template: template.value, size: size.value }); await this.openDeck(r.path); }
-    catch (e) { toast(e.message, 'error'); }
   }
 
   // ------------------------------------------------------------------ ribbon

@@ -1,12 +1,12 @@
 // Usage rings: one per cloud model account (Claude subscription, ChatGPT / Codex, each API-key provider), in the
-// provider's colour. Pi is a router, not an account: no ring; its use counts in the account it used. The ring shows
+// provider's colour. The ring shows
 // the share of the current limit window and the time to reset only as reported by the provider; otherwise "not
 // reported yet" with the reason and a Refresh button (never guessed).
 import { h, popover, button, toast } from './ui.js';
 import { api } from './api.js';
 import { METERS } from './mona.js';
 
-const COLORS = { anthropic: '#D97757', openai: '#10A37F', pi: '#8B6CEF', local: '#4C8DF6', api: '#E0A030',
+const COLORS = { anthropic: '#D97757', openai: '#10A37F', local: '#4C8DF6', api: '#E0A030',
   'api:openai': '#10A37F', 'api:anthropic': '#D97757', 'api:gemini': '#4285F4', 'api:openrouter': '#6467F2',
   'api:mistral': '#FA520F', 'api:deepseek': '#4D6BFE', 'api:groq': '#F55036', 'api:xai': '#9AA0A6',
   'api:together': '#0F6FFF', 'api:custom': '#E0A030' };
@@ -74,7 +74,7 @@ export function providerIcon(group, provider = '', local = false) {
 
 function ringKeys(data, backends) {
   if (Array.isArray(data.rings)) return data.rings;
-  return [...new Set(backends.filter((b) => !['local', 'pi'].includes(b.group))
+  return [...new Set(backends.filter((b) => !['local'].includes(b.group))
     .map((b) => (b.group === 'api' ? 'api:' + (b.provider || '') : b.group)))];
 }
 
@@ -140,7 +140,6 @@ function details(anchor, group, data) {
     h('hr'),
     h('h3', {}, 'Observed in Mona'),
     h('div', { class: 'pop-row' }, `Last 5 h: ${total5.toLocaleString()} tokens · last 7 days: ${totalW.toLocaleString()} tokens`),
-    h('div', { class: 'pop-row muted' }, "Includes Pi's use of this account."),
     h('div', { class: 'pop-row' }, 'Cost reported: ' + (cost.length ? '$' + cost.reduce((a, c) => a + c, 0).toFixed(2) + ' (7 days)'
       : 'not reported (subscriptions are not billed per token)')),
     PAGES[group] ? h('a', { href: PAGES[group], target: '_blank', rel: 'noopener noreferrer' }, "The provider's own usage page") : null);

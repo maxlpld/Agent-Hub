@@ -28,13 +28,13 @@ PERMISSIONS = {'full_access': True, 'always_rules': [{'tool': 'Bash', 'pattern':
 
 def test_export_leaves_out_personal_data_secrets_and_permissions(hub):
     handle, api = hub
-    api.call('PUT', '/api/v1/settings', dict(PERSONAL, routing_profile='eco', code_tab_size=2, theme_name='mona-night',
+    api.call('PUT', '/api/v1/settings', dict(PERSONAL, when_busy='queue', code_tab_size=2, theme_name='mona-night',
                                              full_access=True))
     api.call('PUT', '/api/v1/newspaper/settings', {'papers': 5, 'contact_email': 'me@example.org', 'keywords': ['secret topic'],
                                                    'library_proxy': 'https://proxy.example.org/login?url=', 'printer': 'EPSON',
                                                    'print_color': False})
     data = api.get('/api/v1/settings/export')
-    assert data['format'] == 'mona-settings' and data['settings']['routing_profile'] == 'eco'
+    assert data['format'] == 'mona-settings' and data['settings']['when_busy'] == 'queue'
     assert data['settings']['code_tab_size'] == 2 and data['settings']['theme_name'] == 'mona-night'
     for key in list(PERSONAL) + ['full_access', 'always_rules', 'code_remote', 'mode', 'first_run_done']:
         assert key not in data['settings'], key
@@ -50,17 +50,17 @@ def test_export_leaves_out_personal_data_secrets_and_permissions(hub):
 
 def test_import_shows_the_changes_then_applies_them_and_never_permissions(hub):
     handle, api = hub
-    data = {'format': 'mona-settings', 'version': 1, 'settings': dict(PERSONAL, **PERMISSIONS, routing_profile='performance',
+    data = {'format': 'mona-settings', 'version': 1, 'settings': dict(PERSONAL, **PERMISSIONS, when_busy='auto',
                                                                       code_font_size=16, no_such_key=1),
             'newspaper': {'papers': 5, 'print_color': False, 'contact_email': 'other@example.org'}}
     preview = api.post('/api/v1/settings/import', {'data': data})
     assert preview['applied'] is False
-    assert sorted(preview['settings']) == ['code_font_size', 'routing_profile']
+    assert sorted(preview['settings']) == ['code_font_size', 'when_busy']
     assert sorted(preview['newspaper']) == ['papers', 'print_color']
-    assert api.get('/api/v1/settings')['routing_profile'] != 'performance'                 # nothing changed yet
+    assert api.get('/api/v1/settings')['when_busy'] != 'auto'                 # nothing changed yet
     assert api.post('/api/v1/settings/import', {'data': data, 'apply': True})['applied'] is True
     conf = api.get('/api/v1/settings')
-    assert conf['routing_profile'] == 'performance' and conf['code_font_size'] == 16
+    assert conf['when_busy'] == 'auto' and conf['code_font_size'] == 16
     assert conf['full_access'] is False and conf['always_rules'] == [] and conf['code_remote'] is True
     assert conf['remote_url'] == '' and conf['extra_folders'] == []
     paper = api.get('/api/v1/newspaper/settings')
@@ -70,7 +70,7 @@ def test_import_shows_the_changes_then_applies_them_and_never_permissions(hub):
 
 def test_export_and_import_in_the_browser(hub, tmp_path):
     handle, api = hub
-    api.call('PUT', '/api/v1/settings', {'routing_profile': 'eco'})
+    api.call('PUT', '/api/v1/settings', {'when_busy': 'queue'})
     pw, browser = _browser()
     try:
         ctx = browser.new_context(accept_downloads=True, viewport={'width': 1280, 'height': 860})
@@ -87,15 +87,15 @@ def test_export_and_import_in_the_browser(hub, tmp_path):
         saved = tmp_path / 'mona-settings.json'
         dl.value.save_as(saved)
         data = json.loads(saved.read_text())
-        assert data['settings']['routing_profile'] == 'eco'
-        data['settings']['routing_profile'] = 'performance'
+        assert data['settings']['when_busy'] == 'queue'
+        data['settings']['when_busy'] = 'auto'
         saved.write_text(json.dumps(data))
         page.set_input_files('.settings-page input[type=file][accept*=json]', str(saved))
         page.wait_for_selector('.overlay :text("Import 1 setting")', timeout=15000)
-        assert 'routing_profile' not in page.inner_text('.overlay')                # the names Settings shows
+        assert 'when_busy' not in page.inner_text('.overlay')                # the names Settings shows
         page.click('.overlay button:has-text("Import")')
         page.wait_for_selector('text=Settings imported', timeout=15000)
-        assert api.get('/api/v1/settings')['routing_profile'] == 'performance'
+        assert api.get('/api/v1/settings')['when_busy'] == 'auto'
         assert not errors, errors
     finally:
         browser.close()

@@ -1,10 +1,8 @@
 """First-run wizard (optional, skippable). Never changes an existing setup without asking.
 
-Four paths, combinable later in Settings:
-A. Recommended Pi setup (through the host's own wizard when it has one, e.g. SPM Studio).
-B. Use my existing Pi (detected; its ~/.pi configuration is used as it is, never modified).
-C. Connect AI providers directly (API keys, Ollama, LM Studio, llama.cpp, custom endpoints) — no Pi needed.
-D. Hybrid: any mix of the above; Auto routing picks among them.
+Two paths, combinable later in Settings (0.24: Pi and Auto routing were removed; you pick the model yourself):
+A. Agents with your subscriptions (Claude Code, Codex).
+B. Connect AI providers directly (API keys, Ollama, LM Studio, llama.cpp, custom endpoints).
 """
 from __future__ import annotations
 
@@ -33,22 +31,17 @@ class Onboarding(QDialog):
         intro.setWordWrap(True)
         lay.addWidget(intro)
         self.group = QButtonGroup(self)
-        has_wizard = self.host.name != 'standalone'
         options = [
-            ('pi', 'A · Recommended Pi setup' + (f' (opens {self.host.label}\'s wizard: router, local Judge, sign-in)'
-                                                 if has_wizard else ' (shows how to install Pi)')),
-            ('pi_existing', 'B · Use my existing Pi as it is' + ('' if any(b['key'] == 'pi' for b in found)
-                                                                 else ' (none detected)')),
-            ('direct', 'C · Connect providers directly (API keys, Ollama, LM Studio, llama.cpp…) — no Pi'),
-            ('hybrid', 'D · Hybrid: agents, direct APIs and local models together (Auto routing)'),
+            ('agents', 'A · Agents with my subscriptions (Claude Code, Codex)'),
+            ('direct', 'B · Connect providers directly (API keys, Ollama, LM Studio, llama.cpp…)'),
         ]
         for i, (key, text) in enumerate(options):
             b = QRadioButton(text)
             b.setProperty('key', key)
             self.group.addButton(b, i)
             lay.addWidget(b)
-        self.group.button(3 if found else 2).setChecked(True)
-        note = QLabel('Nothing is installed without asking, and existing Pi, Ollama, Claude Code or Codex installations '
+        self.group.button(0 if any(b['tools'] for b in found) else 1).setChecked(True)
+        note = QLabel('Nothing is installed without asking, and existing Ollama, Claude Code or Codex installations '
                       'and their sign-ins are never removed or overwritten.')
         note.setObjectName('hubHint')
         note.setWordWrap(True)
@@ -78,12 +71,4 @@ def maybe_run(core, hub_widget) -> None:
     marker.write_text(dialog.choice or 'skipped', encoding='utf8')
     if result != QDialog.DialogCode.Accepted:
         return
-    if dialog.choice == 'pi':
-        hub_widget.open_settings('Pi Agent')
-    elif dialog.choice in ('direct', 'hybrid'):
-        hub_widget.open_settings('AI Providers')
-    elif dialog.choice == 'pi_existing':
-        hub_widget.open_settings('Pi Agent')
-    conf = dict(core.conf)
-    conf['routing_profile'] = 'balanced'
-    core.save_settings(conf)
+    hub_widget.open_settings('AI Providers')

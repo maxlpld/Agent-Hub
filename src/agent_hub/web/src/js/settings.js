@@ -1,6 +1,6 @@
 // Settings: every AI option lives here (a host app duplicates none of it). The pages, their one-sentence intros and
 // the search texts come from the engine (agent_hub.settings_layout, shared with the native window): General, AI
-// accounts, Agents, Routing & usage, Permissions, Mode & server, Skills, Calendar · To-do · Email, Voice, Updates,
+// accounts, Agents, Models & usage, Permissions, Mode & server, Skills, Calendar · To-do · Email, Voice, Updates,
 // About, and the host app's own pages (named by what they contain, e.g. Literature) when running inside a host app.
 // Older page addresses still open the right page.
 import { api, Client } from './api.js';
@@ -10,10 +10,12 @@ import { reinstallNote } from './save.js';
 import { THEMES, findTheme, applyTheme, themeChoice } from './themes.js';
 import { subscribePush, unsubscribePush, pushState } from './push.js';
 import { guideView, diagram } from './guide.js';
+import { chooseFolder } from './home.js';
+import { VERSIONS, EFFORT_LABELS, effortsFor, agentMark } from './picker.js';
 
 const FALLBACK_PAGES = [
-  ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'ai'],
-  ['routing', 'Routing & usage', 'compare'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
+  ['general', 'General', 'settings'], ['accounts', 'AI accounts', 'key'], ['agents', 'Agents', 'users'],
+  ['routing', 'Models & usage', 'usage'], ['permissions', 'Permissions', 'shield'], ['mode', 'Mode & server', 'server'],
   ['research', 'Research sources', 'book'], ['commands', 'Commands', 'prompt'], ['code', 'Code', 'code'], ['skills', 'Skills', 'skill'], ['calendar', 'Calendar', 'calendar'], ['todo', 'To-do', 'todo'], ['email', 'Email', 'mail'],
   ['voice', 'Voice', 'mic'], ['newspaper', 'Purrview', 'newspaper'],
   ['personalization', 'Personalisation', 'palette'], ['devices', 'Devices', 'devices'],
@@ -21,19 +23,19 @@ const FALLBACK_PAGES = [
 ].map(([key, title, ic]) => ({ key, title, icon: ic, intro: '' }));
 // 0.4 page names → 0.5 pages
 const OLD = { models: 'accounts', usage: 'routing', devices: 'mode', notifications: 'general', profile: 'general',
-  worktrees: 'agents', organizer: 'calendar', mail: 'email' };
+  worktrees: 'code', organizer: 'calendar', mail: 'email' };
 const SERVER_SUMMARY = ['Your server runs the agents, so they keep working when your PC is off.',
   'Your phone and PC reach it through Tailscale, a private network.', 'Nothing is open to the internet.'];
 // each page: [section title ('' = none), builder]
 const SECTIONS = {
   general: [['Interface', 'page_general'], ['Start', 'sec_start'], ['Files', 'sec_files'], ['Notifications', 'page_notifications'],
     ['Back up and move', 'sec_backup'], ['Export and import settings', 'sec_share'], ['Share a profile', 'page_profile']],
-  accounts: [['Cloud subscriptions', 'sec_subscriptions'], ['API keys and local models', 'page_models']],
-  agents: [['', 'sec_agents'], ["Pi's router", 'sec_pi_router'], ['', 'sec_worktrees_advanced']],
+  accounts: [['Cloud subscriptions', 'sec_subscriptions'], ['Claude Code and Codex', 'sec_agents'], ['API keys and local models', 'page_models']],
+  agents: [['', 'sec_specialists']],
   research: [['Zotero', 'sec_zotero'], ['Consensus', 'sec_consensus'], ['Research agents', 'sec_research_agents']],
   commands: [['', 'page_commands']],
-  code: [['Editor', 'sec_code_editor'], ['Python', 'sec_code_python'], ['Access', 'sec_code_access'], ['', 'sec_code_latex']],
-  routing: [['Profiles and limits', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
+  code: [['Editor', 'sec_code_editor'], ['Python', 'sec_code_python'], ['Access', 'sec_code_access'], ['Git', 'sec_worktrees_advanced'], ['', 'sec_code_latex']],
+  routing: [['New chats', 'page_routing'], ['Usage rings', 'sec_rings'], ['Observed usage', 'page_usage']],
   permissions: [['', 'page_permissions']],
   mode: [['', 'page_mode'], ['Server guide', 'sec_guide'], ['Devices', 'page_devices']],
   personalization: [['Theme', 'sec_themes'], ['Usage', 'sec_usage_icons']],
@@ -60,15 +62,14 @@ const NAV_GROUPS = [
 // pages whose sections fold (the first one open): long pages become a short list of what can be set
 const FOLD_FROM = 4;
 const AGENT_CARDS = [
-  ['pi', 'Pi', 'ai', 'Routes each request to the best model and splits big tasks.', 'npm install -g @earendil-works/pi-coding-agent', 'pi'],
   ['claude', 'Claude Code', 'prompt', "Anthropic's coding agent, uses your Claude subscription.", 'npm install -g @anthropic-ai/claude-code', 'claude auth login'],
   ['codex', 'Codex', 'run', "OpenAI's agent, uses your ChatGPT subscription.", 'npm install -g @openai/codex', 'codex login'],
 ];
 // the same three states as the native window (settings_sections.agent_state)
 export function agentState(key, acc) {
   const info = acc[key] || {};
-  const installed = key === 'pi' ? !!(info.installed || info.managed) : !!info.installed;
-  const signed = key === 'pi' ? !!(info.managed || (info.accounts && info.accounts.length)) : !!info.signed_in;
+  const installed = !!info.installed;
+  const signed = !!info.signed_in;
   if (!installed) return ['missing', 'Not installed'];
   if (!signed) return ['signed-out', 'Installed, not signed in'];
   return ['ready', 'Installed and signed in'];
@@ -159,7 +160,7 @@ export class SettingsView {
     const spec = this.layout.pages.find((p) => p.key === this.page) || this.layout.pages[0];
     const page = clear(this.body).appendChild(h('div', {}));
     page.append(h('h2', {}, spec.title), spec.intro ? h('p', { class: 'muted page-intro' }, spec.intro) : null);
-    // 0.13.1: every section starts at once, in its own place: a slow check (Pi's router) no longer holds back the
+    // 0.13.1: every section starts at once, in its own place: a slow check no longer holds back the
     // sections below it
     const drawing = [];
     const sections = (spec.host ? [['', 'page_host']] : SECTIONS[spec.key]) || [];
@@ -213,6 +214,8 @@ export class SettingsView {
       h('div', { class: 'section' },
         field('Interface', select([['native', 'Native window'], ['web', 'Web pages (this one)']], c.interface,
           (v) => this.save({ interface: v })), 'Applies the next time Mona starts.'),
+        field('Start in', select([['chat', 'Chat'], ['code', 'Code']], c.app_mode || 'chat', (v) => this.save({ app_mode: v })),
+          'The switch at the top left (Ctrl+.).'),
         hostTheme() ? null : field('Theme', select([['', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], theme, (v) => {
           try { v ? localStorage.setItem('agent-hub-theme', v) : localStorage.removeItem('agent-hub-theme'); } catch {}
           if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
@@ -315,8 +318,22 @@ export class SettingsView {
         await this.save({ first_run_done: false }); location.reload(); } }))));
   }
 
-  sec_files(p) {
+  async sec_files(p) {
     const c = this.conf;
+    // 0.24: the default folder of new projects (LaTeX, presentations, posters, PDFs) and the first place an export
+    // is saved; you are still asked each time
+    let docs = {};
+    try { docs = await api.get('/api/v1/docs/settings'); } catch {}
+    const folderIn = h('input', { type: 'text', value: docs.documents_root || '', placeholder: docs.documents_home || '~/Documents/Mona', 'aria-label': 'Default folder' });
+    const saveFolder = async (value) => {
+      try { await api.patch('/api/v1/docs/settings', { documents_root: value }); toast(value ? 'Default folder: ' + value : 'Default folder: Documents › Mona'); if (bridge() && bridge().setSaveFolder) call('setSaveFolder', value || docs.documents_home || ''); }
+      catch (e) { toast(e.message, 'error'); }
+    };
+    folderIn.addEventListener('change', () => saveFolder(folderIn.value.trim()));
+    p.append(h('div', { class: 'section' },
+      h('label', { class: 'field' }, h('span', {}, 'Default folder'), h('div', { class: 'row location-field' }, folderIn,
+        button('Change…', { icon: 'folder-open', kind: 'small', onclick: async () => { const f = await chooseFolder('Default folder', folderIn.value.trim() || docs.documents_home || ''); if (f) { folderIn.value = f; saveFolder(f); } } })),
+        h('small', {}, 'New LaTeX projects, presentations, posters and PDFs go here first (each in its own subfolder), and exports are saved here first. You are still asked each time. Empty: Documents › Mona.'))));
     const roots = h('textarea', { rows: 3, placeholder: 'One folder per line, e.g. ~/Downloads' }, (c.file_search_roots || []).join('\n'));
     p.append(h('div', { class: 'section' },
       toggle('Attach file paths', c.attach_paths !== false, (v) => this.save({ attach_paths: v }),
@@ -365,14 +382,11 @@ export class SettingsView {
         try { const r = await api.post('/api/v1/accounts/refresh'); result.textContent = `${title}: ${agentState(key, r.accounts || {})[1]}.`; }
         catch (e) { result.textContent = e.message; }
       };
-      const idx = { claude: 0, codex: 1, pi: 2 }[key];
+      const idx = { claude: 0, codex: 1 }[key];
       const adv = collapsible('Advanced',
         h('p', { class: 'muted small-text' }, a.lines[idx] || ''),
         h('p', { class: 'small-text' }, 'Install command: ', h('code', {}, install)),
         h('p', { class: 'small-text' }, 'Sign in: ', h('code', {}, login)),
-        key === 'pi' && bridge() && this.host && (this.host.pages || []).some((x) => x.place === 'agents')
-          ? h('div', { class: 'row' }, this.host.pages.filter((x) => x.place === 'agents').map((x) =>
-            button(x.title + '…', { icon: 'ai', onclick: () => call('openHostPage', x.title) }))) : null,
         h('div', { class: 'row' }, button('Look again', { icon: 'refresh', onclick: async () => {
           try { await api.post('/api/v1/accounts/refresh'); this.render(); } catch (e) { toast(e.message, 'error'); } } })));
       p.append(h('div', { class: 'section agent-card', 'data-agent': key },
@@ -385,8 +399,18 @@ export class SettingsView {
 
   async sec_worktrees_advanced(p) {
     const inner = h('div', {});
-    p.append(collapsible('Advanced: worktrees', inner));
+    p.append(collapsible('Worktrees and GitHub', inner));
     await this.page_worktrees(inner);
+  }
+
+  // 0.24: the specialist agents — the full page is Agents in the sidebar; here what they are and a way there
+  sec_specialists(p) {
+    const list = this.state.agents || [];
+    p.append(h('div', { class: 'section' },
+      h('p', {}, 'Agents are specialists any model can work as: Searcher finds sources, Reader reads them faithfully, Writer explains, Reviewer checks, Planner plans, Coder codes — and the ones you add.'),
+      h('p', { class: 'muted small-text' }, 'Pick them with the Agents button next to the model in the message box. With none picked, all are available and the model decides which help. Write @reviewer (or another name) in a message to ask one for that message only.'),
+      h('div', { class: 'agent-strip' }, list.map((a) => h('span', { class: 'chip', title: a.description || '' }, agentMark(a), a.name))),
+      h('div', { class: 'row' }, button('Open the Agents page', { kind: 'primary', icon: 'users', onclick: () => { location.hash = '#/agents'; } }))));
   }
 
   sec_rings(p) {
@@ -564,6 +588,10 @@ export class SettingsView {
   }
 
   async page_mode(p) {
+    // 0.24: a device of a server keeps working while the server cannot be reached
+    p.append(h('div', { class: 'section' }, h('h3', {}, 'Working offline'),
+      h('p', { class: 'muted small-text' }, 'When the server cannot be reached (no Wi-Fi, travelling), this device keeps what it opened: notes, tasks, events, chats and documents. What you change meanwhile is kept here and sent to the server by itself as soon as it answers again — a small bar shows the sync while you keep working.'),
+      h('p', { class: 'small-text' }, (() => { const st = api.offline.status(); return st.pending ? `${st.pending} change(s) waiting to be synced.` : 'Nothing waiting to be synced.'; })())));
     const c = this.conf;
     const stored = c.mode || '';
     const current = stored || 'direct';
@@ -692,7 +720,7 @@ export class SettingsView {
       };
       draw();
       refresh();
-      const ok = await dialog(`Models of ${c.label || c.provider}`, h('div', { class: 'form' }, h('p', { class: 'muted small-text' }, 'Each ticked model is a choice of its own wherever a model is picked: chats, projects, Notes, routing.'), filter, status, rows),
+      const ok = await dialog(`Models of ${c.label || c.provider}`, h('div', { class: 'form' }, h('p', { class: 'muted small-text' }, 'Each ticked model is a choice of its own wherever a model is picked: chats, projects and Notes.'), filter, status, rows),
         [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', value: () => 'ok' }]);
       if (ok !== 'ok') return;
       if (!chosen.size || !main) { toast('Keep at least one model', 'error'); return; }
@@ -720,80 +748,51 @@ export class SettingsView {
       } })));
   }
 
+  // 0.24: no Auto any more. New chats start with the model, version, effort and agents chosen here; each chat
+  // changes them in its message box.
   page_routing(p) {
     const c = this.conf;
-    p.append(h('h2', {}, 'Routing'),
-      h('div', { class: 'section' },
-        field('Routing profile', select([['eco', 'Eco: local or low-cost first'], ['balanced', 'Balanced: by task size'], ['performance', 'Performance: strong models first'],
-          ['local', 'Local only: never the cloud'], ['manual', 'Manual: only the model you pick']], c.routing_profile, (v) => this.save({ routing_profile: v }))),
-        field('New chats use', select([['auto', 'Auto: by task and free capacity']].concat((this.state.backends || []).map((x) => [x.key, x.label])),
-          c.default_backend, (v) => this.save({ default_backend: v }))),
-        field('Busy model', select([['ask', 'Ask me which model to use'], ['auto', 'Switch to a free model'], ['queue', 'Wait until it is free']],
-          c.when_busy, (v) => this.save({ when_busy: v }))),
-        field('Auto decides', select([['mona', 'Mona: picks the agent and its strength'], ['pi', "Pi: Pi's router picks the model"]],
-          c.auto_engine || 'mona', (v) => this.save({ auto_engine: v }))),
-        h('p', { class: 'muted small-text' }, (c.auto_engine === 'pi')
-          ? "On Auto every message goes to Pi; Pi's router (Settings › Agents › Pi's router) picks among the accounts signed in to Pi."
-          : 'On Auto Mona chooses Claude Code, Codex or Pi for each message, and a quick or strong setting by the size of the request.'),
-        toggle('Local for short questions', c.local_for_small, (v) => this.save({ local_for_small: v }), 'Use a local model for short questions when one is installed. Saves tokens.'),
-        toggle('Model by request', c.auto_tiers !== false, (v) => this.save({ auto_tiers: v }),
-          'Auto uses a quick model for small requests and the strongest for development and for questions that need reasoning.'),
-        collapsible('Advanced: models by request, requests at once, brainstorming', h('div', { class: 'grid2' },
-          field('Claude Code, short requests', h('input', { value: c.fast_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ fast_model_claude: e.target.value.trim() }) })),
-          field('Claude Code, development', h('input', { value: c.smart_model_claude || '', placeholder: 'default', onchange: (e) => this.save({ smart_model_claude: e.target.value.trim() }) })),
-          field('Codex, short requests', select([['', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], c.fast_effort_codex || '', (v) => this.save({ fast_effort_codex: v }))),
-          field('Codex, development', select([['', 'Default'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], c.smart_effort_codex || '', (v) => this.save({ smart_effort_codex: v })))),
-        (this.state.backends || []).filter((x) => x.ready === false).map((x) =>
-          h('p', { class: 'muted small-text' }, `${x.label}: ${x.ready_note || 'not signed in'}. Auto skips it until then.`)),
+    const backends = this.state.backends || [];
+    const kind = (key) => ((backends.find((x) => x.key === key) || {}).kind || '');
+    const versionBox = h('div');
+    const effortBox = h('div');
+    const drawChoices = () => {
+      const k = kind(this.conf.default_backend) || ((backends.find((x) => x.tools && x.ready !== false) || {}).kind || '');
+      const versions = VERSIONS[k];
+      put(versionBox, versions ? field('Version', h('input', { value: this.conf.default_model || '', placeholder: versions.map((v) => v[1]).join(', '), list: 'mona-versions',
+        onchange: (e) => this.save({ default_model: e.target.value.trim() }) }), h('datalist', { id: 'mona-versions' }, versions.filter((v) => v[0]).map((v) => h('option', { value: v[0] }, v[1])))) : null);
+      const efforts = effortsFor(k);
+      put(effortBox, efforts.length ? field('Effort', select([['', 'Default']].concat(efforts.map((e) => [e, EFFORT_LABELS[e]])), this.conf.default_effort || '', (v) => this.save({ default_effort: v }))) : null);
+    };
+    drawChoices();
+    const agents = this.state.agents || [];
+    const chosen = new Set(c.default_agents || []);
+    const agentRow = h('div', { class: 'agent-strip' }, h('button', { type: 'button', class: 'chip' + (chosen.size ? '' : ' active'), onclick: () => { this.save({ default_agents: [] }).then(() => this.render()); } }, agentMark(null), 'All (the model decides)'),
+      agents.map((a) => h('button', { type: 'button', class: 'chip' + (chosen.has(a.id) ? ' active' : ''), title: a.description || '', onclick: () => {
+        if (chosen.has(a.id)) chosen.delete(a.id); else chosen.add(a.id);
+        this.save({ default_agents: [...chosen] }).then(() => this.render());
+      } }, agentMark(a), a.name)));
+    p.append(h('div', { class: 'section' },
+      h('p', { class: 'muted small-text' }, 'Mona never chooses a model by itself: each chat uses the model, version and effort shown in its message box. New chats start with these.'),
+      field('Model', select([['', 'The first signed-in agent']].concat(backends.map((x) => [x.key, x.label + (x.ready === false ? ' (not signed in)' : '')])),
+        c.default_backend || '', async (v) => { await this.save({ default_backend: v, default_model: '', default_effort: '' }); drawChoices(); })),
+      versionBox, effortBox,
+      h('div', { class: 'field' }, h('span', {}, 'Agents'), agentRow),
+      field('Busy model', select([['ask', 'Ask me which model to use'], ['auto', 'Switch to a free model'], ['queue', 'Wait until it is free']],
+        c.when_busy, (v) => this.save({ when_busy: v }))),
+      (backends).filter((x) => x.ready === false).map((x) =>
+        h('p', { class: 'muted small-text' }, `${x.label}: ${x.ready_note || 'not signed in'}.`)),
+      collapsible('Requests at once, brainstorming',
         h('h3', {}, 'Requests at once, per account'),
         Object.entries(c.limits || {}).map(([g, n]) => h('div', { class: 'list-row' }, h('div', { class: 'grow' },
-          { anthropic: 'Claude subscription', openai: 'ChatGPT subscription', pi: 'Pi accounts', local: 'This computer', api: 'API keys' }[g] || g),
+          { anthropic: 'Claude subscription', openai: 'ChatGPT subscription', local: 'This computer', api: 'API keys' }[g] || g),
         h('input', { type: 'number', min: 1, max: 8, value: n, style: { width: '80px' }, 'aria-label': 'Parallel requests',
           onchange: (e) => this.save({ limits: { ...c.limits, [g]: Number(e.target.value) } }) }))),
         h('h3', {}, 'Brainstorming'),
+        field('Brainstorming model', select([['', "The chat's own model"]].concat(backends.map((x) => [x.key, x.label])), c.brainstorm_backend || '', (v) => this.save({ brainstorm_backend: v }))),
         toggle('Web research (read-only)', c.brainstorm_research, (v) => this.save({ brainstorm_research: v })),
         field('Token budget (0 = no limit)', h('input', { type: 'number', min: 0, step: 1000, value: c.brainstorm_budget_tokens,
           onchange: (e) => this.save({ brainstorm_budget_tokens: Number(e.target.value) }) })))));
-  }
-
-  // ------------------------------------------------------------ 0.12: Pi's router
-  async sec_pi_router(p) {
-    const box = h('div', { class: 'section' }, h('p', { class: 'muted' }, "Checking Pi's router…"));
-    p.append(box);
-    let r;
-    try { r = await api.get('/api/v1/pi/router'); } catch (e) { put(box, h('p', { class: 'muted' }, e.message)); return; }
-    if (!r.available) { put(box, h('p', { class: 'muted' }, r.message)); return; }
-    const list = (items) => h('ul', { class: 'router-list' }, (items || []).map((x) => h('li', {}, x)));
-    const cur = r.current || {};
-    const parts = [h('p', { class: 'small-text' }, "Pi picks a model for each message with its router (pi-shift-router). ",
-      r.exists ? h('span', { class: 'muted' }, r.path) : 'There is no router setup yet.')];
-    if (r.exists) {
-      parts.push(h('div', { class: 'grid2' },
-        h('div', {}, h('strong', {}, 'Fast'), list(cur.fast)), h('div', {}, h('strong', {}, 'Smart'), list(cur.smart)),
-        h('div', {}, h('strong', {}, 'Judge'), list(cur.judge)),
-        h('div', {}, h('strong', {}, 'Economics'), list([cur.economics + (cur.enabled ? '' : ' (router off)')]))));
-    }
-    if ((r.problems || []).length) {
-      parts.push(h('div', { role: 'status' }, r.problems.map((x) => h('p', { class: 'problem ' + x.level }, icon(x.level === 'error' ? 'warning' : 'info'), ' ', x.text))));
-    } else if (r.exists) parts.push(h('p', { class: 'small-text' }, icon('check'), ' The setup looks right.'));
-    if (r.models_error) parts.push(h('p', { class: 'muted small-text' }, "Pi's model list could not be read: " + r.models_error));
-    if (r.proposal) {
-      const ps = r.proposal_summary;
-      parts.push(h('h4', {}, (r.problems || []).length || !r.exists ? 'Proposed setup' : 'Another setup you can use'),
-        h('p', { class: 'muted small-text' }, `From the accounts signed in to Pi (${(r.accounts || []).join(', ') || 'none'}) and the ${r.models} models it lists. ` +
-          'Economics follow your routing profile.'),
-        h('div', { class: 'grid2' },
-          h('div', {}, h('strong', {}, 'Fast'), list(ps.fast)), h('div', {}, h('strong', {}, 'Smart'), list(ps.smart)),
-          h('div', {}, h('strong', {}, 'Judge'), list(ps.judge)), h('div', {}, h('strong', {}, 'Economics'), list([ps.economics]))),
-        h('div', { class: 'row' }, button('Use this setup', { kind: 'primary', icon: 'check', onclick: async () => {
-          const ok = await confirmDialog("Pi's router", `Mona writes this setup to ${r.path}. The current file is kept next to it as a dated backup. ` +
-            'Pi uses it from its next message.', 'Use this setup');
-          if (!ok) return;
-          try { const w = await api.post('/api/v1/pi/router', { config: r.proposal }); toast(w.backup ? 'Saved; the old setup was kept as a backup' : 'Saved'); this.render(); }
-          catch (e) { toast(e.message, 'error'); }
-        } }), button('Check again', { icon: 'refresh', onclick: () => this.render() })));
-    } else if (r.proposal_error) parts.push(h('p', { class: 'muted small-text' }, r.proposal_error));
-    put(box, ...parts);
   }
 
   // ------------------------------------------------------------ 0.12: research sources
@@ -881,7 +880,7 @@ export class SettingsView {
   async sec_research_agents(p) {
     const st = await this.researchState();
     p.append(h('div', { class: 'section' },
-      h('p', { class: 'small-text muted' }, 'The research crew (Scout, Reader, Synthesist, Critic) uses these sources first, then the web, and gives exact citations. ' +
+      h('p', { class: 'small-text muted' }, 'The research agents (Searcher, Reader, Synthesist, Reviewer) use these sources first, then the web, and give exact citations. ' +
         'Address it with /research, or let Mona call it when a message asks for papers or sources.'),
       toggle('Research automatically', st.research_auto, (v) => this.save({ research_auto: v }),
         'A message asking for papers or sources gets the research crew and your sources, without /research.'),
@@ -987,7 +986,7 @@ export class SettingsView {
   async page_commands(p) {
     let list = [];
     try { list = (await api.get('/api/v1/commands')).commands; } catch (e) { p.append(h('p', { class: 'muted' }, e.message)); return; }
-    p.append(h('p', { class: 'small-text muted' }, 'Type / at the start of a message to see them. @claude, @codex, @pi and @local anywhere in a message work too.'));
+    p.append(h('p', { class: 'small-text muted' }, 'Type / at the start of a message to see them. @claude, @codex and @local anywhere in a message send it to that AI; @reviewer, @searcher … ask that agent.'));
     const groups = [...new Set(list.map((c) => c.group))];
     for (const g of groups) {
       p.append(h('h4', {}, g), h('div', { class: 'section commands-table' }, list.filter((c) => c.group === g).flatMap((c) => [
@@ -1454,12 +1453,12 @@ export class SettingsView {
     const c = await this.npConf();
     p.append(h('p', { class: 'muted' }, 'Every edition is practice for the research agents, the way reading papers is ' +
       'practice for you. They learn from the fact checker\'s corrections, your ratings, tags and comments, and which ' +
-      'sources gave you good papers, and they keep a notebook of the papers read. Claude Code, Codex and Pi get them as ' +
+      'sources gave you good papers, and they keep a notebook of the papers read. Claude Code and Codex get them as ' +
       'skills (Settings › Skills), so they help when you write, search for sources or want something explained. ' +
       'Learning costs no tokens; the weekly reflection is one small request within the budget.'));
     p.append(h('div', { class: 'section' },
       toggle('Practise on each edition', c.crew_enabled !== false, async (v) => { await this.npSave({ crew_enabled: v }); this.render(); },
-        'The research agents learn from every edition and are given to Claude Code, Codex and Pi as skills.'),
+        'The research agents learn from every edition; they are the built-in Searcher, Reader, Writer, Synthesist and Reviewer.'),
       toggle('Weekly reflection', c.crew_reflection !== false, (v) => this.npSave({ crew_reflection: v }),
         'One small request a week writes practice notes from the corrections, ratings and comments.'),
       this.npNumber('Reflect every (days)', 'crew_reflect_days', c, 1, 60),
@@ -1639,7 +1638,7 @@ export class SettingsView {
 
   async page_profile(p) {
     p.append(h('h2', {}, 'Profile'),
-      h('p', { class: 'muted' }, 'Share your routing profile, skills and project templates; secrets and paths are removed.'),
+      h('p', { class: 'muted' }, 'Share your model choices, skills and project templates; secrets and paths are removed.'),
       h('div', { class: 'row' }, button('Export profile', { icon: 'export', onclick: async () => {
         const prof = await api.get('/api/v1/profile');
         const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(prof, null, 1)], { type: 'application/json' })), download: 'agent-hub-profile.json' });

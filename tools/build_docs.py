@@ -33,12 +33,12 @@ def render() -> str:
     lines += ['## Where the AI runs', '',
               '1. **Cloud only (no agents)**: chat with a cloud API or a local model. Simple setup, no agents or file '
               'tools.',
-              '2. **This computer**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, routing, '
+              '2. **This computer**: the full setup on your PC (Claude Code, Codex, cloud and local models, '
               'approvals, skills, worktrees), with the engine running in the background.',
               '3. **My server**: the same, with the engine on a home server or VPS; this app is then one of its devices.',
               '', 'Choices 2 and 3 run the same engine in a different place. "Move my local setup to a server" '
               '(Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any '
-              'secret; on the server you sign in to Claude, Codex and Pi again.', '']
+              'secret; on the server you sign in to Claude and Codex again.', '']
     return '\n'.join(lines).rstrip() + '\n'
 
 

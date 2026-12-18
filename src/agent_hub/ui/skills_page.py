@@ -91,7 +91,7 @@ class SkillPreview(QFrame):
         facts = [('Source', card.get('origin') or card.get('source', '')),
                  ('Pinned to', card.get('pin', '')),
                  ('Agents that get it', ', '.join(card.get('agents') or []) or
-                  'none found on this computer yet (it is linked when Claude Code, Codex or Pi is installed)')]
+                  'none found on this computer yet (it is linked when Claude Code or Codex is installed)')]
         if card.get('command'):
             facts.append(('From the command', f"\"{card['command']}\" was read, not run: Agent Hub installs the "
                                               'same files itself.'))
@@ -247,7 +247,7 @@ class SkillsPage(QWidget):
         v.addLayout(self.preview_box)
         v.addSpacing(6)
         v.addWidget(_label('Installed skills', 'hubSectionTitle'))
-        v.addWidget(_label('Each enabled skill is linked into Claude Code, Codex and Pi; chat-only models get its '
+        v.addWidget(_label('Each enabled skill is linked into Claude Code and Codex; chat-only models get its '
                            'instructions when a message matches it.', 'hubHint'))
         self.list_box = QVBoxLayout()
         self.list_box.setSpacing(0)

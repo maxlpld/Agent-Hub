@@ -1,7 +1,7 @@
 """Text that comes from external tools, made safe to show (Qt-free).
 
 * ``plain()`` strips emoji and pictographic symbols from status lines, activity, tool names and model labels
-  that Pi, its router extensions, Claude Code or Codex pass through (Agent Hub's interface uses line icons only).
+  that Claude Code or Codex pass through (Agent Hub's interface uses line icons only).
 * ``merge_final()`` replaces the streamed part of a message by the final text of that message, so a reply is
   never shown twice (stream + final glued together).
 """
@@ -59,7 +59,7 @@ def merge_final(partial: str, streamed: str, final: str) -> str:
 
 
 def final_text(message: dict) -> str:
-    """The text of a finished assistant message (Pi ``message_end``). With OpenAI's phased output a message
+    """The text of a finished assistant message (an agent's final message). With OpenAI's phased output a message
     can hold a *commentary* text block and a *final_answer* block; the final answer alone is the reply."""
     blocks = [b for b in (message or {}).get('content') or [] if isinstance(b, dict) and b.get('type') == 'text']
     if not blocks:

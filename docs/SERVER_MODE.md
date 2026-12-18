@@ -10,7 +10,7 @@ Your server runs the agents, so they keep working when your PC is off. Your phon
 
 ## What happens where
 
-The Mona engine runs on the server: the agents (Claude Code, Codex, Pi), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts.
+The Mona engine runs on the server: the agents (Claude Code, Codex), your chats and your skills live there, and the server talks to the cloud AIs with your own accounts.
 
 Closing your PC changes nothing: runs continue on the server, and you can follow them and approve from the iPhone.
 
@@ -26,13 +26,13 @@ Your API keys and mail passwords are stored on the server in its keyring, or, on
 
 ### 1. Requirements
 
-A computer that stays on (Linux is easiest; macOS works too), with Python 3.10 or newer, git and Node.js 20 or newer (for Claude Code, Codex and Pi).
+A computer that stays on (Linux is easiest; macOS works too), with Python 3.10 or newer, git and Node.js 20 or newer (for Claude Code and Codex).
 
 A free Tailscale account, with Tailscale installed on the server, your PC and your iPhone.
 
 ### 2. Install
 
-One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code and Codex, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
 
 ```sh
 curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
@@ -61,7 +61,7 @@ docker compose up -d --build
 
 To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing.
 
-### 3. Sign in to Claude Code, Codex and Pi on the server
+### 3. Sign in to Claude Code and Codex on the server
 
 The agents use their own sign-in, on the machine where they run. Sign in once as the Mona user; each command prints a link you open on your PC.
 
@@ -136,7 +136,7 @@ A small Linux VPS (2 GB of memory is enough; more for many parallel agents) with
 
 ### 2. Install
 
-One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code, Codex and Pi, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
+One command does everything: it installs what is missing, the service (or, with --docker, a Docker container), Claude Code and Codex, sets up Tailscale Serve when Tailscale is ready, and prints a pairing code for your first device. Steps 3 to 5 below then only need the agent sign-in.
 
 ```sh
 curl -fsSL https://github.com/maxlpld/Mona/releases/latest/download/install.sh | sudo bash
@@ -165,7 +165,7 @@ docker compose up -d --build
 
 To print Purrview from the server: install CUPS there (sudo apt install cups cups-client; most network printers are found by themselves). In Docker, Mona uses it through its socket, read-only (no privileged container, no open port). Then choose the printer in Settings › Purrview › Printing, which also says what is missing.
 
-### 3. Sign in to Claude Code, Codex and Pi on the server
+### 3. Sign in to Claude Code and Codex on the server
 
 ```sh
 sudo -iu agenthub npm install -g @anthropic-ai/claude-code @openai/codex @mariozechner/pi-coding-agent
@@ -236,7 +236,7 @@ Settings › Mode & server › Test connection.
 ## Where the AI runs
 
 1. **Cloud only (no agents)**: chat with a cloud API or a local model. Simple setup, no agents or file tools.
-2. **This computer**: the full setup on your PC (Pi, Claude Code, Codex, cloud and local models, routing, approvals, skills, worktrees), with the engine running in the background.
+2. **This computer**: the full setup on your PC (Claude Code, Codex, cloud and local models, approvals, skills, worktrees), with the engine running in the background.
 3. **My server**: the same, with the engine on a home server or VPS; this app is then one of its devices.
 
-Choices 2 and 3 run the same engine in a different place. "Move my local setup to a server" (Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any secret; on the server you sign in to Claude, Codex and Pi again.
+Choices 2 and 3 run the same engine in a different place. "Move my local setup to a server" (Settings › Mode & server) exports chats, projects, settings, skills, calendar and to-do without any secret; on the server you sign in to Claude and Codex again.

@@ -9,6 +9,7 @@ import { Editor } from './editor.js';
 import { highlightLines, languageOf } from './highlight.js';
 import { renderPreview, codeSource, previewKind, documentMarkdown, kindIcon, download } from './preview.js';
 import { ChatView } from './chat.js';
+import { Home, locationField } from './home.js';
 
 const LAST = 'mona-code-folder';
 const SIZES = 'mona-code-sizes';
@@ -61,6 +62,17 @@ export class CodeView {
   // ------------------------------------------------------------ mounting
   async mount(container) {
     this.container = container;
+    this.shell();
+    let overview;
+    try { overview = await api.get('/api/v1/code'); } catch (e) { this.message(e.message); return; }
+    this.overview = overview;
+    this.mounted(overview);
+  }
+
+  // the editor's frame (top bar and main area); the start screen replaces it, opening a folder brings it back
+  shell() {
+    if (this.page && this.page.isConnected && this.page.classList.contains('code-page')) return;
+    clear(this.container);
     this.titleEl = h('h1', {}, 'Code');
     this.subEl = h('div', { class: 'sub' });
     this.actionsEl = h('div', { class: 'row code-actions' });
@@ -68,10 +80,10 @@ export class CodeView {
     const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
     this.mainEl = h('div', { class: 'code-main' });
     this.page = h('div', { class: 'code-page' }, top, this.mainEl);
-    container.append(this.page);
-    let overview;
-    try { overview = await api.get('/api/v1/code'); } catch (e) { this.message(e.message); return; }
-    this.overview = overview;
+    this.container.append(this.page);
+  }
+
+  async mounted(overview) {
     if (!overview.allowed) {
       // 0.13.2: the way to turn it on, on a desktop engine and on a server
       put(this.mainEl, h('div', { class: 'empty' }, icon('code'), h('h2', {}, 'Code'),
@@ -92,6 +104,7 @@ export class CodeView {
   }
 
   message(text) {
+    this.shell();
     put(this.mainEl, h('div', { class: 'empty' }, icon('code'), h('h2', {}, 'Code'), h('p', {}, text)));
   }
 
@@ -104,41 +117,68 @@ export class CodeView {
   }
 
   // ------------------------------------------------------------ no folder yet
+  // 0.24: the start screen of Code, like the Posters page: ways to start at the top, then your folders as cards
+  // with a preview (their files, languages, git branch). LaTeX has its own page again.
   welcome() {
     this.folder = '';
     store(LAST, '');                                     // coming back to Code shows this list, not the last folder
-    this.backEl.hidden = true;
-    this.titleEl.textContent = 'Code';
-    put(this.subEl, h('span', { class: 'muted' }, 'Folders of code, LaTeX projects and the folders of linked applications.'));
-    put(this.actionsEl);
+    if (this.hooks.changed) this.hooks.changed();
     const ov = this.overview || { folders: [], projects: [] };
     const pathInput = h('input', { type: 'text', placeholder: (ov.home || '~') + '/my-project', 'aria-label': 'Folder path' });
     const openTyped = () => pathInput.value.trim() && this.openFolder(pathInput.value.trim());
     pathInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') openTyped(); });
-    const row = (f, sub) => h('button', { type: 'button', class: 'recent-folder', title: f.path, onclick: () => this.openFolder(f.path) },
-      icon('folder'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, f.name || baseName(f.path)),
-        h('span', { class: 'muted small-text recent-path' }, sub || f.path)));
-    const recent = [...ov.folders.map((f) => row(f)), ...ov.projects.filter((p) => !ov.folders.some((f) => f.path === p.path)).map((p) => row({ path: p.path, name: p.name }, 'Mona project · ' + p.path))];
-    // 0.20.1: one screen, three kinds of things: your folders, LaTeX, and the folders of linked applications by
-    // category. Mona's own documents are not listed here (presentations have their page).
+    const items = [...ov.folders.map((f) => ({ ...f, kind: 'folder' })),
+      ...ov.projects.filter((p) => !ov.folders.some((f) => f.path === p.path)).map((p) => ({ path: p.path, name: p.name, kind: 'project' }))];
     const linked = hostFolderGroups(ov, (f) => this.openFolder(f.path));
-    put(this.mainEl, h('div', { class: 'code-welcome' },
-      h('div', { class: 'welcome-card code-home' },
-        h('div', { class: 'home-grid' },
-          h('section', { class: 'home-card' },
-            h('h2', {}, 'Folders'),
-            h('p', { class: 'muted small-text' }, 'Edit, run and improve code with Mona: you see every change and accept or reject it.'),
-            h('div', { class: 'row' }, button('Browse…', { kind: 'primary', icon: 'folder-open', onclick: () => this.browse() }),
-              pathInput, button('Open', { onclick: openTyped })),
-            recent.length ? h('div', { class: 'home-label' }, 'Recent') : null,
-            h('div', { class: 'home-list' }, recent.slice(0, 8))),
-          h('section', { class: 'home-card' }, this.latexBox = h('div', { class: 'code-latex' }))),
-        ...linked,
-        linked.length ? null : h('p', { class: 'muted small-text home-hint' }, 'An application linked with Mona lists its folders here, by category, once it has been opened on a computer where this Mona is set up.'))));
-    // 0.20: LaTeX projects are part of Code: new, import, open — each opens with its live PDF
-    const box = this.latexBox;
-    const latex = this.hooks.latex && this.hooks.latex();
-    if (latex) latex.codeCard().then((nodes) => { if (box.isConnected) put(box, ...nodes); }).catch(() => {});
+    const home = new Home({
+      title: 'Code', sub: 'Edit, run and improve code with Mona: you see every change and accept or reject it.',
+      menuButton: this.hooks.menuButton,
+      choices: [
+        { title: 'Open a folder', text: 'Browse the folders of the computer where Mona runs.', icon: 'folder-open', plus: false, onclick: () => this.browse() },
+        { title: 'New folder', text: 'Start a new project in an empty folder (in your default folder, or where you choose).', icon: 'plus', onclick: () => this.newFolder() },
+      ],
+      afterChoices: h('div', { class: 'row code-path-row' }, pathInput, button('Open', { onclick: openTyped })),
+      heading: 'Folders', items, sortKey: 'mona-code-sort',
+      sorts: [['recent', 'Last opened', (x, y) => (y.opened || 0) - (x.opened || 0)], ['name', 'Name', (x, y) => String(x.name).localeCompare(String(y.name))]],
+      search: (f) => f.name + ' ' + f.path,
+      empty: { icon: 'code', title: 'No folder yet.', text: 'Open a folder above: Mona keeps it here for next time.' },
+      card: (f) => ({
+        title: f.name || baseName(f.path), icon: 'folder', tip: f.path,
+        meta: f.kind === 'project' ? 'Mona project · ' + f.path : f.path, changed: f.opened || 0,
+        thumb: async (box) => {
+          const p = await api.get('/api/v1/code/peek' + q(f.path));
+          put(box, h('div', { class: 'code-peek' },
+            h('div', { class: 'code-peek-files' }, p.files.slice(0, 8).map((e) => h('div', { class: 'code-peek-file' }, icon(e.dir ? 'folder' : 'file'), h('span', {}, e.name))),
+              p.count > 8 ? h('div', { class: 'muted small-text' }, `+ ${p.count - 8} more`) : null),
+            h('div', { class: 'code-peek-tags' }, p.branch ? h('span', { class: 'chip small' }, icon('branch'), p.branch) : null,
+              p.languages.map((l) => h('span', { class: 'chip small' }, l)))));
+        },
+        open: () => this.openFolder(f.path),
+        menu: f.kind === 'folder' ? (anchor) => menu(anchor, [
+          { label: 'Open', icon: 'folder-open', onclick: () => this.openFolder(f.path) },
+          { label: 'Remove from this list', icon: 'close', onclick: async () => { await api.del('/api/v1/code/recent' + q('', { path: f.path })).catch(() => {}); this.goHome(); } },
+        ]) : null,
+      }),
+      after: linked.length ? [h('div', { class: 'poster-head' }, h('h2', {}, 'Linked applications')), ...linked] : [],
+    });
+    home.render(this.container);
+    home.el.classList.add('code-welcome');               // the name hosts and tests know the start screen by
+    this.page = home.el;
+  }
+
+  async newFolder() {
+    let root = '';
+    try { root = ((await api.get('/api/v1/docs/settings')) || {}).documents_home || ''; } catch {}
+    const name = h('input', { type: 'text', placeholder: 'my-project', 'aria-label': 'Folder name' });
+    const where = locationField(root ? root + '/Code' : '');
+    const ok = await dialog('New folder', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+      h('label', { class: 'field' }, h('span', {}, 'Location'), where.el)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
+    if (ok !== 'ok' || !name.value.trim()) return;
+    const base = where.value().replace(/[\\/]+$/, '');
+    try {
+      const r = await api.post('/api/v1/code/mkdir', { path: base + '/' + name.value.trim() });
+      await this.openFolder(r.path);
+    } catch (e) { toast(e.message, 'error'); }
   }
 
   async browse(start = '') {
@@ -165,6 +205,7 @@ export class CodeView {
 
   // ------------------------------------------------------------ a folder is open
   async openFolder(path, quiet = false) {
+    this.shell();
     let info;
     try {
       info = await api.post('/api/v1/code/open', { path });
@@ -183,6 +224,7 @@ export class CodeView {
     this.folder = info.path;
     this.info = info;
     store(LAST, this.folder);
+    api.get('/api/v1/code').then((ov) => { this.overview = ov; if (this.hooks.changed) this.hooks.changed(); }).catch(() => {});
     this.layout();
     await this.loadDir('');
     this.renderTree();

@@ -9,7 +9,7 @@ export const SHORTCUTS = [
   ['Esc', 'Stop the reply'], ['Alt+Y / Alt+N / Alt+A', 'Allow / deny / always allow the approval card'],
   ['Hold F11 or Ctrl+Space', 'Voice input'], ['Calendar: d w m a', 'Day · week · month · schedule'],
   ['Calendar: t j k c', 'Today · next · previous · new event'], ['To-do: n', 'New task'],
-  ['Ctrl+Shift+M', 'Choose the model of this chat'], ['@claude · @codex · @pi · @local', 'At the start of a message: send it to that AI (Tab completes)'],
+  ['Ctrl+Shift+M', 'Choose the model of this chat'], ['@claude · @codex · @local', 'In a message: send it to that AI (Tab completes)'], ['@reviewer · @searcher …', 'In a message: ask that agent for this message'],
   ['Ctrl+Shift+F', 'Full access on / off (on the Code page: search in the folder)'],
   ['Code: F5 · Ctrl+S · Ctrl+P', 'Run the open file · save · go to a file'],
   ['Code: Ctrl+/ · Tab · Shift+Tab', 'Comment lines · indent · outdent'],

@@ -67,7 +67,6 @@ def system_dark() -> bool:
 PROVIDER_COLORS = {
     'anthropic': '#D97757',      # Claude subscription (Claude Code)
     'openai': '#10A37F',         # ChatGPT subscription (Codex)
-    'pi': '#8B6CEF',             # Pi accounts
     'local': '#4C8DF6',          # this computer
     'api': '#E0A030',            # API keys (generic)
     'api:openai': '#10A37F', 'api:anthropic': '#D97757', 'api:gemini': '#4285F4', 'api:openrouter': '#6467F2',

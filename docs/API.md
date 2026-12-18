@@ -93,16 +93,14 @@ Events: `{seq, epoch, type, time, chat?, …}` — `run.state`, `run.delta` (tex
 |---|---|---|
 | GET | `/api/v1/backends` | models and agents found on the engine computer |
 | POST | `/api/v1/backends/refresh` | detect again |
-| GET | `/api/v1/usage` | observed usage, provider-reported limits (`null` = nothing reported yet, with `reasons`), one ring per cloud account (`rings`; Pi has none) |
+| GET | `/api/v1/usage` | observed usage, provider-reported limits (`null` = nothing reported yet, with `reasons`), one ring per cloud account (`rings`) |
 | GET | `/api/v1/settings/layout` | settings pages (one-sentence intros) and every option's label and help, for the search; `?pages=<json>` adds the host app's own pages (`[{title, icon, intro, place}]`, named by what they contain) |
-| GET | `/api/v1/accounts` | sign-in states of Claude Code, Codex and Pi (names and states only, never a secret) and one plain line each |
+| GET | `/api/v1/accounts` | sign-in states of Claude Code and Codex (names and states only, never a secret) and one plain line each |
 | POST | `/api/v1/accounts/refresh` | look again for agents, sign-ins and local models, and refresh the usage rings |
 | GET | `/api/v1/updates/check` | the latest Mona release: version, newer, changelog, wheel and checksum file |
 | POST | `/api/v1/engine/handoff` | this computer only: a newer Mona asks for the data folder; accepted only when no agent is working (the windows reconnect to the newer engine) |
 | POST | `/api/v1/updates/install` | this computer only: download the wheel, verify its SHA-256, install it (pipx / pip); `{hosted: true, needs: [1, 3]}` inside a host: also check the release pin (wheel and package tree hash) and unpack it into the user versions folder |
 | GET | `/api/v1/updates/progress` | the running update: `{state, percent, message, version, error, current}` (with `{background: true}` the install returns at once) |
-| GET | `/api/v1/pi/router` | 0.12: Pi's router (pi-shift-router): the current setup, its problems (a judge that points to a local model that is not running, models Pi does not list …) and a proposed setup built from Pi's accounts and models; nothing is changed |
-| POST | `/api/v1/pi/router` | `{config}`: write the router setup the user accepted; the previous file is kept as `pi-shift-router.json.bak-<date>` and idle Pi processes restart |
 | GET | `/api/v1/research` | 0.12: research sources: Zotero (on, mode, library, key stored) and Consensus (on, signed in); no secrets |
 | POST | `/api/v1/research/zotero/detect` | look for the Zotero app and its data folder on the computer that runs Mona |
 | POST | `/api/v1/research/zotero/key` | `{key}`: store the zotero.org API key (keyring or the engine vault) |
@@ -140,6 +138,8 @@ route but the first three takes `folder` (an opened folder, or a Mona project's 
 |---|---|---|
 | GET | `/api/v1/code` | `{allowed, folders (recent), projects (Mona project folders), home}` |
 | POST | `/api/v1/code/open` | `{path}`: open a folder (an absolute path; not a whole disk); answers the folder's description |
+| GET | `/api/v1/code/peek` | `?path=`: a quick look for the start screen's cards `{files, count, languages, branch, readme}` (0.24) |
+| POST | `/api/v1/code/mkdir` | `{path}`: a new empty project folder (0.24) |
 | DELETE | `/api/v1/code/recent` | `?path=`: take a folder off the recent list |
 | GET | `/api/v1/code/browse` | `?path=`: the folders inside a folder, to pick one to open |
 | GET | `/api/v1/code/folder` | the folder: its Python (`venv`, `version`), run command, remembered tabs, jobs, changes waiting |
@@ -212,7 +212,7 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 | PUT | `/api/v1/docs/open/{kind}` | what a page shows `{path, file, line, slide, selection}` (`latex` or `slides`, for the agents) |
 | POST | `/api/v1/docs/chat` | the Mona chat of a project `{kind, path}` → `{id}` |
 | POST | `/api/v1/docs/import/{kind}` | a project sent as a zip (`?name=`; a linked application's older projects) |
-| GET / POST | `/api/v1/docs/latex` | projects, templates, compilers / a new project `{name, template}` |
+| GET / POST | `/api/v1/docs/latex` | projects, templates, compilers / a new project `{name, template, folder}` (0.24: `folder` = where to create it; default `<documents>/LaTeX`) |
 | POST | `/api/v1/docs/latex/import` | a project archive (.zip), or one file (a .tex) that becomes a new project (`?name=` the file's name) |
 | POST | `/api/v1/docs/latex/open` | a project folder elsewhere on the engine computer (engine computer only) |
 | GET / PATCH | `/api/v1/docs/latex/project` | files, main document, compiler, last compile (`?path=`) / `{path, main, engine}` |
@@ -247,7 +247,7 @@ Projects are folders in `<documents>/LaTeX/` and `<documents>/Presentations/` (`
 | POST | `/api/v1/docs/overleaf/run` | `{path, action: link | push | pull, project}` |
 | POST | `/api/v1/docs/overleaf/import` | clone an online project as a new project |
 | POST | `/api/v1/docs/overleaf/upload` | upload a file to an online project (`?project=&folder=&name=`) |
-| GET / POST | `/api/v1/docs/slides` | presentations, layouts, templates / a new one `{name, template, size}` |
+| GET / POST | `/api/v1/docs/slides` | presentations, layouts, templates / a new one `{name, template, size, folder}` (0.24: `folder` = where to save it) |
 | POST | `/api/v1/docs/slides/import` | a .pptx file or a zip (`?name=&kind=pptx|zip`) |
 | GET / PUT | `/api/v1/docs/slides/deck` | the presentation; `PUT {path, deck, base_mtime}` answers `conflict` when it changed |
 | GET / POST | `/api/v1/docs/slides/media` | a picture, GIF or video / add one (`?path=&name=`; a PDF becomes PNG) |
@@ -301,6 +301,33 @@ A project is a folder of `<documents>/Posters/`: `project.json`, `abstract.json`
 | POST / DELETE | `/api/v1/docs/fonts/add`, `/api/v1/docs/fonts/file` | add a font file (`?name=`, .ttf .otf .ttc) / remove one (`?name=`) |
 
 Event: `docs.changed {kind: latex | slides | poster | settings, path, by: you | agent | compile | overleaf | abstract, …}`.
+
+## Agents (0.24)
+
+Specialist agents (Searcher, Reader, Writer, Synthesist, Reviewer, Planner, Coder and the user's own) are Markdown files
+with a short front matter in `<data>/hub/agents/`. A chat or one message names the agents it asks (`agents` in
+`POST /api/v1/chats`, `PATCH /api/v1/chats/{id}`, `POST /api/v1/chats/{id}/send`, or `@reviewer` in the text); none =
+the model decides which to involve.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET / POST | `/api/v1/agents` | every agent `{agents}` / a new or changed one `{id?, name, mark, role, instructions, tools}` |
+| POST | `/api/v1/agents/import` | a file in the body (`?name=`; .md, .txt, .json or a .zip of them), or `{url}` (a GitHub file, folder or repository: its `agents` or `.claude/agents` folder), or `{text, name}` |
+| GET / PUT / DELETE | `/api/v1/agents/{id}` | one agent / change it / remove it (built-in agents come back as they were) |
+| GET | `/api/v1/agents/{id}/file` | the agent as a Markdown file to share |
+
+## PDF (0.24)
+
+PDF files live in `<documents>/PDF/`; nothing needs a note.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/pdf` | `{folder, files}` with pages, size and dates |
+| GET / DELETE | `/api/v1/pdf/file` | `?name=`: a file / move it to the trash |
+| POST | `/api/v1/pdf/import` | a file in the body (`?name=`): a PDF, or an office, text or picture file converted to PDF |
+| POST | `/api/v1/pdf/run` | `{op, files, args, replace, name}`: merge, split, extract or delete pages, rotate, compress, pictures to PDF… |
+| POST | `/api/v1/pdf/rename` | `{name, to}` |
+| POST | `/api/v1/pdf/from-note` | `{note}`: copy a note's PDF into the PDF library |
 
 ## Skills and tool servers
 
@@ -358,7 +385,7 @@ Event: `docs.changed {kind: latex | slides | poster | settings, path, by: you | 
 | GET / DELETE | `/api/v1/notes/prompt/{job}` | `{state: running | done | error | asking, text, model, backend, error}` (the hidden chat is removed once read) / cancel |
 | POST | `/api/v1/notes/{id}/images` | 0.23: the body is a picture (`?name=`): photos are turned upright and made at most 2400 px, SVG is made safe; answers `{name, ref, size}` where `ref` is the Markdown to put in the note, `![caption](picture:name)`. Pictures no longer in the note are deleted a day later, all of them with the note |
 | GET | `/api/v1/notes/{id}/images/{name}` | 0.23: a picture of the note |
-| POST | `/api/v1/capture` | 0.23: the body is a photo of paper; `?kind=notes|todo|sketch&backend=<key or auto>` (`&local=1`: a sketch traced on this computer, no model). The photo is kept in memory or, for Claude Code, Codex and Pi, in a private temporary folder, and deleted as soon as the model has read it, with the agent's record of that session → `{id, state: running, label}` |
+| POST | `/api/v1/capture` | 0.23: the body is a photo of paper; `?kind=notes|todo|sketch&backend=<key or auto>` (`&local=1`: a sketch traced on this computer, no model). The photo is kept in memory or, for Claude Code and Codex, in a private temporary folder, and deleted as soon as the model has read it, with the agent's record of that session → `{id, state: running, label}` |
 | GET / DELETE | `/api/v1/capture/{job}` | 0.23: `{state: running | done | error | cancelled, result, error, model, photo_kept: false}`; `result` is `{title, markdown, drawings: [svg]}` (notes; `[[drawing N]]` marks where each drawing goes), `{list, tasks: [{title, done, due, priority, notes, subtasks}]}` (todo) or `{svg, title, traced?}` (sketch). Read once, then forgotten / cancel |
 | GET | `/api/v1/signatures` | 0.16: the saved signatures `{signatures: [{id, name, width, height, created}]}` |
 | POST | `/api/v1/signatures` | 0.16: the body is a picture (a drawn PNG, or a photo or scan of a signature; a light background becomes transparent, the border is cut); `?name=` |
@@ -454,7 +481,7 @@ Events on the stream: `newspaper.progress` (`edition`, `stage`, `index` of `stag
 |---|---|---|
 | GET | `/api/v1/export` | .zip of chats, projects, settings, skills, calendar, to-do — no secrets, no machine identity |
 | POST | `/api/v1/import` | *(engine computer)* the .zip; existing chats / projects are kept |
-| GET | `/api/v1/profile` | shareable profile (routing, skill list, project templates), personal values stripped |
+| GET | `/api/v1/profile` | shareable profile (model choices, skill list, project templates), personal values stripped |
 | POST | `/api/v1/profile` | apply a profile |
 | GET | `/api/v1/diagnose` | checks: engine, local-only, Tailscale, Serve, Funnel off, names, agents, push |
 | GET | `/api/v1/service` | background service installed? |

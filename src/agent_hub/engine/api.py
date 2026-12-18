@@ -19,6 +19,8 @@ from .paper import NewspaperRoutes
 from .code_api import CodeRoutes
 from .apps_api import AppsRoutes
 from .docs_api import DocsRoutes
+from .agents_api import AgentsRoutes
+from .pdf_api import PdfRoutes
 from .notes_api import NotesFileRoutes
 
 
@@ -31,7 +33,7 @@ class Route:
         self.local = local
 
 
-class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
+class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes, AgentsRoutes, PdfRoutes):
     def __init__(self, server):
         self.server = server
         self.engine = server.engine
@@ -108,7 +110,6 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         # 0.14: share the settings (no personal data, no secrets, no permissions)
         r('GET', '/api/v1/settings/export', self.export_settings)
         r('POST', '/api/v1/settings/import', self.import_settings)
-        r('GET', '/api/v1/pi/router', self.pi_router)                  # 0.12: Pi's router: check and proposal
         # ---- 0.12: research sources (Zotero, Consensus) and chat commands
         r('GET', '/api/v1/research', self.research_status)
         r('POST', '/api/v1/research/zotero/detect', self.research_zotero_detect)
@@ -123,7 +124,6 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         r('POST', '/api/v1/research/consensus/test', self.research_consensus_test)
         r('POST', '/api/v1/research/search', self.research_search)
         r('GET', '/api/v1/commands', self.commands_list)
-        r('POST', '/api/v1/pi/router', self.pi_router_apply)
         r('GET', '/api/v1/providers', self.providers)
         r('POST', '/api/v1/providers', self.add_provider)
         r('DELETE', '/api/v1/providers/{id}', self.remove_provider)
@@ -204,6 +204,8 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         self.code_routes(r)                     # 0.13: the Code page and the chat's file preview
         self.apps_routes(r)                     # 0.18: linked applications (SPM Studio)
         self.docs_routes(r)                     # 0.18: LaTeX and presentations
+        self.agents_routes(r)                   # 0.24: the specialist agents
+        self.pdf_routes(r)                      # 0.24: the PDF page
 
     def add(self, method, pattern, fn, public=False, local=False):
         self.routes.append(Route(method, pattern, fn, public, local))
@@ -345,13 +347,34 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
 
     def new_chat(self, q):
         def make():
-            chat = self.engine.store.new_chat(project=str(q.get('project', '')), backend=str(q.get('backend', 'auto')),
+            conf = self.engine.conf
+            chat = self.engine.store.new_chat(project=str(q.get('project', '')),
+                                              backend=str(q.get('backend') or conf.get('default_backend') or ''),
                                               title=str(q.get('title', '')))
             if q.get('mode') == 'brainstorm':
                 self.engine.store.set_meta(chat['id'], mode='brainstorm')
+            # 0.24: the model version, effort and agents of the message box (else the defaults of Settings)
+            self.engine.store.set_meta(chat['id'], **self._choices(q.body or {}, conf))
             self.engine.chats_changed(chat['id'])
             return self.engine.store.get_chat(chat['id'])
         return self.call(make)
+
+    def _choices(self, body: dict, defaults: dict | None) -> dict:
+        """0.24: ``model`` (the agent's model, '' = its default), ``effort`` and ``agents`` (ids; [] = all, the model
+        decides) from a request body; with ``defaults`` the missing ones come from Settings."""
+        from .backends import clean_model
+        from ..settings import EFFORTS
+        out = {}
+        d = defaults or {}
+        if 'model' in body or defaults is not None:
+            out['model'] = clean_model(body.get('model', d.get('default_model', '')))
+        if 'effort' in body or defaults is not None:
+            e = str(body.get('effort', d.get('default_effort', '')) or '')
+            out['effort'] = e if e in EFFORTS else ''
+        if 'agents' in body or defaults is not None:
+            ids = body.get('agents', d.get('default_agents', []))
+            out['agents'] = [str(a)[:60] for a in (ids if isinstance(ids, list) else [])][:20]
+        return out
 
     def get_chat(self, q):
         def get():
@@ -374,6 +397,7 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
                 if flag in body:
                     self.engine.store.set_flag(cid, flag, bool(body[flag]))
             meta = {k: body[k] for k in ('backend', 'mode', 'budget') if k in body}
+            meta.update(self._choices(body, None))                     # 0.24: model version, effort, agents
             if meta:
                 self.engine.store.set_meta(cid, **meta)
             self.engine.chats_changed(cid)
@@ -408,9 +432,12 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
 
         def go():
             chat = self.chat_or_404(cid)
-            backend = str(q.get('backend') or chat.get('backend') or 'auto')
+            backend = str(q.get('backend') or chat.get('backend') or '')
             if q.get('backend'):
                 self.engine.store.set_meta(cid, backend=backend)
+            choices = self._choices(q.body or {}, None)                 # 0.24: what the message box shows now
+            if choices:
+                self.engine.store.set_meta(cid, **choices)
             run = self.engine.run_for(cid)
             if run.state == 'interrupted':
                 run.set_state('idle')
@@ -659,7 +686,7 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         prompt = str(q.get('prompt', '')).strip()
         if not prompt:
             raise ValueError('no prompt')
-        return self.call(lambda: self.engine.start_execution(q.params['id'], prompt, str(q.get('backend', 'auto'))))
+        return self.call(lambda: self.engine.start_execution(q.params['id'], prompt, str(q.get('backend', ''))))
 
     def approval(self, q):
         cid = q.params['id']
@@ -757,44 +784,8 @@ class Api(NewspaperRoutes, CodeRoutes, NotesFileRoutes, AppsRoutes, DocsRoutes):
         backends = self.call(lambda: list(self.engine.backends))
         acc = setup_info.cached() or setup_info.accounts(backends, self.engine.ai_conf)
         return {'lines': setup_info.summary_lines(acc), 'accounts': {k: v for k, v in acc.items()
-                                                                     if k in ('claude', 'codex', 'pi')}}
+                                                                     if k in ('claude', 'codex')}}
 
-    def _pi_backend(self) -> dict:
-        backends = self.call(lambda: list(self.engine.backends))
-        return next((b for b in backends if b.get('kind') == 'pi'), {})
-
-    def pi_router(self, q):
-        """0.12: Pi's router setup, what is wrong with it, and a setup that works (nothing is changed here)."""
-        from .. import pi_router
-        from ..agents import ollama
-        pi = self._pi_backend()
-        if not pi:
-            return {'available': False, 'message': 'Pi is not installed on the computer that runs Mona.'}
-        local = []
-        try:
-            if ollama.running(timeout=1.0):
-                local = [m.get('name', '') for m in sorted(ollama.installed(timeout=2), key=lambda m: m.get('size', 0))]
-        except Exception:
-            local = []
-        out = pi_router.status(pi.get('executable', ''), pi.get('env') or {},
-                               self.engine.conf.get('routing_profile', 'balanced'), [n for n in local if n])
-        out.update(available=True, managed=bool(pi.get('managed')))
-        return out
-
-    def pi_router_apply(self, q):
-        """Write the router setup the user accepted (the previous file is kept as a dated backup)."""
-        from .. import pi_router
-        pi = self._pi_backend()
-        if not pi:
-            raise KeyError('Pi is not installed')
-        config = q.get('config')
-        if not isinstance(config, dict):
-            raise ValueError('config is missing')
-        result = pi_router.apply(config, pi_router.agent_dir(pi.get('env') or {}))
-        self.call(self.engine.restart_pi_backends)
-        return result
-
-    # ---- 0.12: research sources
     def research_status(self, q):
         """What Settings › Research sources shows (no secrets, nothing contacted)."""
         from ..research import consensus, library

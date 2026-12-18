@@ -76,7 +76,7 @@ def test_agent_hub_first_then_the_host_app_finds_the_same_data_and_engine(home):
     install_fake(standalone.engine)
     api = Api(standalone.url, standalone.token())
     chat = _chat(api, 'Made in the standalone app')
-    api.call('PUT', '/api/v1/settings', {'routing_profile': 'eco'})
+    api.call('PUT', '/api/v1/settings', {'when_busy': 'queue'})
     (shared / 'skills').mkdir(exist_ok=True)
     (shared / 'skills' / 'skills.json').write_text(json.dumps({'notes': {'enabled': True}}))
     # 2) the host app is installed later and opens its panel while the standalone engine runs: it connects
@@ -86,7 +86,7 @@ def test_agent_hub_first_then_the_host_app_finds_the_same_data_and_engine(home):
     assert decision['mode'] == 'connect' and decision['url'] == standalone.url
     other = Api(decision['url'], decision['token'])
     assert any(c['id'] == chat['id'] for c in other.get('/api/v1/chats')['chats'])
-    assert other.get('/api/v1/settings')['routing_profile'] == 'eco'
+    assert other.get('/api/v1/settings')['when_busy'] == 'queue'
     standalone.stop()
     # 3) the standalone app is closed: the host app starts the engine itself, on the same data
     assert open_shared()['mode'] == 'start'
@@ -94,7 +94,7 @@ def test_agent_hub_first_then_the_host_app_finds_the_same_data_and_engine(home):
     try:
         api2 = Api(mine.url, mine.token())
         assert any(c['id'] == chat['id'] for c in api2.get('/api/v1/chats')['chats'])
-        assert api2.get('/api/v1/settings')['routing_profile'] == 'eco'
+        assert api2.get('/api/v1/settings')['when_busy'] == 'queue'
         assert 'notes' in json.loads((Path(mine.engine.root) / 'skills' / 'skills.json').read_text())
     finally:
         mine.stop()

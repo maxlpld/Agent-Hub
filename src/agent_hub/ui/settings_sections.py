@@ -214,7 +214,7 @@ class SectionsMixin:
                 ('claude', 'Claude subscription', 'claude-code', ['auth', 'login'], ['auth', 'logout']),
                 ('codex', 'ChatGPT subscription (Codex)', 'codex', ['login'], ['logout'])):
             info = acc.get(key) or {}
-            line = setup_info.summary_lines({key: info, 'pi': {'installed': True}})[0 if key == 'claude' else 1]
+            line = setup_info.summary_lines({key: info})[0 if key == 'claude' else 1]
             box = QWidget()
             h = QHBoxLayout(box)
             h.setContentsMargins(0, 0, 0, 0)
@@ -239,7 +239,7 @@ class SectionsMixin:
 
     def _account_terminal(self, key: str, args: list[str]):
         from ..agents import platform_util as pu
-        tool = {'claude': 'claude-code', 'codex': 'codex', 'pi': 'pi'}.get(key, key)
+        tool = {'claude': 'claude-code', 'codex': 'codex'}.get(key, key)
         exe = next((b.get('executable') for b in self.core.backends if b['key'] == tool), '') or \
             {'claude': 'claude'}.get(key, key)
         script = Path(self.core.root) / 'launchers' / f'{key}-account.sh'
@@ -301,8 +301,6 @@ class SectionsMixin:
 
     # ------------------------------------------------------------------ Agents
     AGENT_CARDS = (
-        ('pi', 'Pi', 'ai', 'Routes each request to the best model and splits big tasks.',
-         'npm install -g @earendil-works/pi-coding-agent', ['pi']),
         ('claude', 'Claude Code', 'prompt', "Anthropic's coding agent, uses your Claude subscription.",
          'npm install -g @anthropic-ai/claude-code', ['auth', 'login']),
         ('codex', 'Codex', 'run', "OpenAI's agent, uses your ChatGPT subscription.",
@@ -313,11 +311,7 @@ class SectionsMixin:
     def agent_state(key: str, acc: dict) -> tuple[str, str]:
         """('missing' | 'signed-out' | 'ready', the status line) of one agent."""
         info = acc.get(key) or {}
-        if key == 'pi':
-            installed = bool(info.get('installed') or info.get('managed'))
-            signed = bool(info.get('managed') or info.get('accounts'))
-        else:
-            installed, signed = bool(info.get('installed')), bool(info.get('signed_in'))
+        installed, signed = bool(info.get('installed')), bool(info.get('signed_in'))
         if not installed:
             return 'missing', 'Not installed'
         if not signed:
@@ -326,7 +320,7 @@ class SectionsMixin:
 
     def _sec_agents(self):
         """One card per agent: icon, name, purpose, status and one button that fits the status (Install help,
-        Sign in, Test). Paths, the host's Pi setup, Pi's router and the rest are in each card's Advanced part
+        Sign in, Test). Paths and the rest are in each card's Advanced part
         (collapsed); worktrees and GitHub, shared by every agent, below."""
         from .collapsible import Collapsible
         from .svg_icons import icon as line_icon
@@ -381,22 +375,13 @@ class SectionsMixin:
         return page
 
     def _agent_advanced(self, key: str, adv, acc: dict, install: str):
-        tool = {'pi': 'pi', 'claude': 'claude-code', 'codex': 'codex'}[key]
+        tool = {'claude': 'claude-code', 'codex': 'codex'}[key]
         backend = next((b for b in self.core.backends if b['key'] == tool), None)
         exe = (backend or {}).get('executable', '')
         adv.addWidget(hint('Program: <code>' + html.escape(exe or 'not found on this computer') + '</code>'))
         adv.addWidget(hint('Install command: <code>' + html.escape(install) + '</code>'))
-        if key == 'pi':
-            adv.addWidget(strip_stretch(self._pi()))
-            for page_title, widget in getattr(self, 'host_agent_pages', []):
-                head = QLabel(page_title)
-                head.setObjectName('hubSectionTitle')
-                head.setTextFormat(Qt.TextFormat.PlainText)
-                adv.addWidget(head)
-                adv.addWidget(widget)
-            return
         info = acc.get(key) or {}
-        line = setup_info.summary_lines({key: info, 'pi': {'installed': True}})[0 if key == 'claude' else 1]
+        line = setup_info.summary_lines({key: info})[0 if key == 'claude' else 1]
         adv.addWidget(hint(html.escape(line)))
         row = QHBoxLayout()
         out = QPushButton('Sign out')
@@ -416,10 +401,7 @@ class SectionsMixin:
                                     'Then sign in, and press Look again under Advanced.')
             return
         if state == 'signed-out':
-            if key == 'pi':
-                self._account_terminal('pi', [])
-            else:
-                self._account_terminal(key, login)
+            self._account_terminal(key, login)
             return
         self._test_agent(key)
 
@@ -432,7 +414,7 @@ class SectionsMixin:
             si.reset_cache()
             acc = si.accounts(self.core.backends, self.core.ai_conf, refresh=True)
             return self.agent_state(key, acc)[1]
-        name = {'pi': 'Pi', 'claude': 'Claude Code', 'codex': 'Codex'}[key]
+        name = {'claude': 'Claude Code', 'codex': 'Codex'}[key]
         self._job(work, lambda text: self.agent_result.setText(html.escape(f'{name}: {text}.')))
 
     def _refresh_agents(self):

@@ -42,7 +42,7 @@ if guard.acquire():
 * **1.2 additions** (Agent Hub 0.5, all optional): `update_action()` → `{'label', 'open': callable(parent)}`: inside
   the host, Settings › Updates says that Agent Hub comes with the host and shows this action instead of installing
   anything. `settings_pages()` entries may carry a fourth element, the placement: `'host'` (default — one settings
-  page named after the host, shown only inside it) or `'agents'` (under Agents › Pi, e.g. the host's own Pi
+  page named after the host, shown only inside it) or `'agents'` (on the Agents page, e.g. the host's own agent
   setup). Hosts keep the shared data folder (`data_dir` not overridden) so the standalone app and the host use the
   same chats, accounts, settings, skills and one engine; older host-specific locations go in `legacy_data_dirs()`
   (copied once, never moved).

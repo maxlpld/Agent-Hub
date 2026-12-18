@@ -1,7 +1,7 @@
 """End-to-end check with the real AI tools installed on this computer (not part of CI: it uses your accounts).
 
 Starts an engine on a throw-away data folder (your own ~/.pi, ~/.claude, ~/.codex sign-ins are used read-only by
-the tools themselves), then for every detected backend (Pi, Claude Code, Codex, direct API connections, Ollama):
+the tools themselves), then for every detected backend (Claude Code, Codex, direct API connections, Ollama):
 selects it, sends a short question, waits for the answer and checks which backend and model replied. Also checks
 an approval with Claude Code, an ``@mention`` hand-off, the setup self-knowledge and the usage rings data.
 
@@ -85,8 +85,8 @@ def main(argv=None) -> int:
             print(f"[{'ok' if ok else 'FAIL'}] {b['label']}: {secs}s, answered by {row['answered_by']} "
                   f"· {row['actual_model'] or 'model not reported'} · {row['reply'][:80]!r}")
 
-        # self-knowledge: Pi (or the first agent) must name the Claude subscription state correctly
-        agent = next((b for b in backends if b['kind'] in ('pi', 'claude-code', 'codex')), None)
+        # self-knowledge: the first agent must name the Claude subscription state correctly
+        agent = next((b for b in backends if b['kind'] in ('claude-code', 'codex')), None)
         if agent and (not only or any(agent['key'].startswith(o) for o in only)):
             chat, full, replies, secs, done = run_chat(agent['key'], 'Are you connected to my Claude subscription? '
                                                        'Answer in one or two sentences.')
@@ -95,17 +95,17 @@ def main(argv=None) -> int:
                             'ok': 'claude' in reply.lower()})
             print(f"[self-knowledge] {agent['label']}: {reply[:300]!r}")
 
-        # @mention: from a Pi chat, "@claude" must be answered by Claude Code in the same chat
-        if 'pi' in keys and 'claude-code' in keys and (not only or 'claude-code' in only):
-            chat = api.post('/api/v1/chats', {'title': 'mention check', 'backend': 'pi'})
+        # @mention: from a Codex chat, "@claude" must be answered by Claude Code in the same chat
+        if 'codex' in keys and 'claude-code' in keys and (not only or 'claude-code' in only):
+            chat = api.post('/api/v1/chats', {'title': 'mention check', 'backend': 'codex'})
             api.post(f"/api/v1/chats/{chat['id']}/send", {'text': '@claude Reply with exactly the word HELLO.'})
             wait(lambda: run_state(chat) in ('done', 'error'))
             msgs = api.get(f"/api/v1/chats/{chat['id']}")['messages']
             last = [m for m in msgs if m['role'] == 'assistant'][-1:] or [{}]
             ok = last[0].get('backend') == 'claude-code'
-            results.append({'check': '@claude from a Pi chat', 'ok': ok, 'answered_by': last[0].get('model', ''),
+            results.append({'check': '@claude from a Codex chat', 'ok': ok, 'answered_by': last[0].get('model', ''),
                             'reply': last[0].get('content', '')[:120]})
-            print(f"[{'ok' if ok else 'FAIL'}] @claude from a Pi chat → {last[0].get('model')} "
+            print(f"[{'ok' if ok else 'FAIL'}] @claude from a Codex chat → {last[0].get('model')} "
                   f"({last[0].get('actual_model', '')}): {last[0].get('content', '')[:60]!r}")
 
         # approval: Claude Code asked to write outside the allowed folders must ask, and an Allow lets it continue
@@ -183,12 +183,12 @@ def native(args) -> int:
         print(f"[{'ok' if ok else 'FAIL'}] native {b['label']}: {secs}s, {last.get('model', '')} · "
               f"{last.get('actual_model', '') or 'model not reported'} · {last.get('content', '')[:60]!r}")
     keys = [b['key'] for b in core.backends]
-    if 'pi' in keys and 'claude-code' in keys and (not only or 'claude-code' in only):
-        replies, secs, run = ask('pi', '@claude Reply with exactly the word HELLO.')
+    if 'codex' in keys and 'claude-code' in keys and (not only or 'claude-code' in only):
+        replies, secs, run = ask('codex', '@claude Reply with exactly the word HELLO.')
         last = replies[-1] if replies else {}
         ok = last.get('backend') == 'claude-code'
-        results.append({'engine': 'native', 'check': '@claude from a Pi chat', 'ok': ok})
-        print(f"[{'ok' if ok else 'FAIL'}] native @claude from a Pi chat → {last.get('model')}")
+        results.append({'engine': 'native', 'check': '@claude from a Codex chat', 'ok': ok})
+        print(f"[{'ok' if ok else 'FAIL'}] native @claude from a Codex chat → {last.get('model')}")
     if 'claude-code' in keys and not args.skip_approval and (not only or 'claude-code' in only):
         target = Path(tempfile.mkdtemp(prefix='agent-hub-approval-')) / 'approved.txt'
         asked = []

@@ -19,8 +19,19 @@ MAX_ATTACH = 50_000_000
 MAX_SAVE = 200_000_000
 
 
+_DEFAULT_SAVE_FOLDER = ['']
+
+
 def save_folder() -> Path:
-    """Where the Save dialog opens: the folder of the last file saved, else Downloads, else the home folder."""
+    """Where the Save dialog opens. 0.24: the default folder of Settings › General (the page tells it, see
+    ``Bridge.setSaveFolder``), else the folder of the last file saved, else Downloads, else the home folder."""
+    if _DEFAULT_SAVE_FOLDER[0]:
+        chosen = Path(_DEFAULT_SAVE_FOLDER[0]).expanduser()
+        try:
+            chosen.mkdir(parents=True, exist_ok=True)
+            return chosen
+        except OSError:
+            pass
     try:
         remembered = Path((Path(current_host().data_dir()) / 'save-folder.txt').read_text(encoding='utf8').strip())
         if remembered.is_dir():
@@ -225,6 +236,43 @@ class Bridge(QObject):
     themeChanged = Signal(str)
     askAssistant = Signal(str, bool)
     updateProgress = Signal(str)          # 0.11: JSON {state, percent, message, version, error} of this app's update
+    windowStateChanged = Signal(str)      # 0.24: normal · maximized · fullscreen · minimized (frameless window)
+
+    # ---- 0.24: the window's own buttons, drawn by the page (the Linux app has no system title bar)
+    @Slot(result=bool)
+    def windowFrameless(self) -> bool:
+        win = self.view.window()
+        return bool(win is not None and win.property('monaFrameless'))
+
+    @Slot(str)
+    def windowAction(self, action: str):
+        win = self.view.window()
+        if win is None or not win.property('monaFrameless'):
+            return
+        if action == 'move':
+            handle = win.windowHandle()
+            if handle is not None and not win.isMaximized():
+                handle.startSystemMove()
+        elif action == 'maximize':
+            win.showNormal() if (win.isMaximized() or win.isFullScreen()) else win.showMaximized()
+        elif action == 'minimize':
+            win.showMinimized()
+        elif action == 'fullscreen':
+            win.showNormal() if win.isFullScreen() else win.showFullScreen()
+        elif action == 'close':
+            win.close()
+
+    @Slot(str)
+    def setFrameColor(self, color: str):
+        """The thin border that resizes the window takes the page's background colour."""
+        win = self.view.window()
+        if win is not None and hasattr(win, 'frame_color'):
+            win.frame_color(color)
+
+    @Slot(str)
+    def setSaveFolder(self, folder: str):
+        """0.24: the default folder (Settings › General): every Save dialog of this window opens there first."""
+        _DEFAULT_SAVE_FOLDER[0] = str(folder or '').strip()
 
     def __init__(self, view: 'HubWebView'):
         super().__init__(view)
@@ -824,9 +872,47 @@ class HubWebWindow(QMainWindow):
         icon = Path(__file__).resolve().parent / 'resources' / 'agent-hub.svg'
         self.setWindowIcon(QIcon(str(icon)))
         self.web = HubWebView(link, self)
-        self.setCentralWidget(self.web)
+        # 0.24: on Linux the window draws its own title bar (the page's top bars move it, its buttons minimise,
+        # maximise and close it); a thin border resizes it. MONA_SYSTEM_FRAMES=1 brings the system frame back.
+        self.frameless = frameless_wanted()
+        if self.frameless:
+            self.setProperty('monaFrameless', True)
+            self.setWindowFlags(self.windowFlags() | Qt.WindowType.FramelessWindowHint)
+            holder = QWidget()
+            holder.setObjectName('MonaFrame')
+            holder.setMouseTracking(True)
+            box = QVBoxLayout(holder)
+            box.setContentsMargins(FRAME, FRAME, FRAME, FRAME)
+            box.addWidget(self.web)
+            self.setCentralWidget(holder)
+            self._holder = holder
+            self._grips = _Grips(self)
+            holder.installEventFilter(self._grips)
+            self.frame_color('#FFFFFF')
+        else:
+            self.setCentralWidget(self.web)
         self.resize(1280, 820)
         self._waiting = None
+
+    def frame_color(self, color: str):
+        if getattr(self, '_holder', None) is not None:
+            import re as _re
+            color = color if _re.fullmatch(r'#[0-9A-Fa-f]{3,8}|rgba?\([\d\s.,%]+\)', str(color or '').strip()) else '#FFFFFF'
+            self._holder.setStyleSheet(f'#MonaFrame {{ background: {color}; }}')
+
+    def changeEvent(self, event):
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.Type.WindowStateChange and self.frameless:
+            state = 'fullscreen' if self.isFullScreen() else 'maximized' if self.isMaximized() else \
+                'minimized' if self.isMinimized() else 'normal'
+            margin = 0 if state in ('maximized', 'fullscreen') else FRAME
+            if getattr(self, '_holder', None) is not None:
+                self._holder.layout().setContentsMargins(margin, margin, margin, margin)
+            try:
+                self.web.bridge.windowStateChanged.emit(state)
+            except Exception:
+                pass
+        super().changeEvent(event)
 
     def closeEvent(self, event):
         link = self.web.link
@@ -856,6 +942,69 @@ class HubWebWindow(QMainWindow):
         self.web.link.close()
         from PySide6.QtWidgets import QApplication
         QApplication.quit()
+
+
+FRAME = 4                    # px of border that resizes a frameless window
+
+
+def frameless_wanted() -> bool:
+    """0.24: the Linux app draws its own title bar (like SPM Studio); MONA_SYSTEM_FRAMES=1 keeps the system's."""
+    import os
+    import sys
+    if os.environ.get('MONA_SYSTEM_FRAMES', '') in ('1', 'true', 'yes'):
+        return False
+    return sys.platform.startswith('linux')
+
+
+class _Grips(QObject):
+    """Resizing a frameless window by its thin border."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+
+    def _edges(self, pos):
+        w = self.window
+        if w.isMaximized() or w.isFullScreen():
+            return Qt.Edge(0)
+        r = w.centralWidget().rect()
+        e = Qt.Edge(0)
+        grip = FRAME + 2
+        if pos.x() <= grip:
+            e |= Qt.Edge.LeftEdge
+        if pos.x() >= r.width() - grip:
+            e |= Qt.Edge.RightEdge
+        if pos.y() <= grip:
+            e |= Qt.Edge.TopEdge
+        if pos.y() >= r.height() - grip:
+            e |= Qt.Edge.BottomEdge
+        return e
+
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        kind = event.type()
+        if kind == QEvent.Type.MouseMove and not event.buttons():
+            e = self._edges(event.position().toPoint())
+            L, R, T, B = Qt.Edge.LeftEdge, Qt.Edge.RightEdge, Qt.Edge.TopEdge, Qt.Edge.BottomEdge
+            if (e & L and e & T) or (e & R and e & B):
+                obj.setCursor(Qt.CursorShape.SizeFDiagCursor)
+            elif (e & R and e & T) or (e & L and e & B):
+                obj.setCursor(Qt.CursorShape.SizeBDiagCursor)
+            elif e & (L | R):
+                obj.setCursor(Qt.CursorShape.SizeHorCursor)
+            elif e & (T | B):
+                obj.setCursor(Qt.CursorShape.SizeVerCursor)
+            else:
+                obj.unsetCursor()
+        elif kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+            e = self._edges(event.position().toPoint())
+            handle = self.window.windowHandle()
+            if e != Qt.Edge(0) and handle is not None:
+                handle.startSystemResize(e)
+                return True
+        elif kind == QEvent.Type.Leave:
+            obj.unsetCursor()
+        return False
 
 
 class HubWebDock(QDockWidget):

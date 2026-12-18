@@ -161,7 +161,7 @@ practice for the agents. Five roles learn from each edition and help with your o
 | **Synthesist** | connecting papers, building an argument or a theory | its research notebook: every paper read (finding, DOI, terms, topics) and a glossary with sources |
 | **Critic** | checking a text against its sources before it goes out | the checker's rules and the mistakes found so far |
 
-* Each role is a skill in Settings › Skills, given to Claude Code, Codex and Pi (chat models get it as context when
+* Each role is a skill in Settings › Skills, given to Claude Code and Codex, and the built-in Searcher, Reader, Writer, Synthesist and Reviewer agents (0.24) (chat models get it as context when
   a message matches). Its instructions end with **What practice has taught**, rewritten after every edition. You
   can turn any of them off there; a turned-off role stays off.
 * Learning costs no tokens: it counts and copies what each edition already contains. Optionally (on by default),

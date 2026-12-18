@@ -15,11 +15,11 @@ PAGES = [
     {'key': 'general', 'title': 'General', 'icon': 'settings',
      'intro': 'How Mona looks, starts and notifies you.'},
     {'key': 'accounts', 'title': 'AI accounts', 'icon': 'key',
-     'intro': 'The AI subscriptions, API keys and local models you can use.'},
-    {'key': 'agents', 'title': 'Agents', 'icon': 'ai',
-     'intro': 'Agents are AI programs that use tools and work on your files.'},
-    {'key': 'routing', 'title': 'Routing & usage', 'icon': 'compare',
-     'intro': 'Which model answers on Auto, and how much you have used.'},
+     'intro': 'Your Claude and ChatGPT subscriptions, API keys and local models.'},
+    {'key': 'agents', 'title': 'Agents', 'icon': 'users',
+     'intro': 'Specialist agents you pick in the message box, and your own.'},
+    {'key': 'routing', 'title': 'Models & usage', 'icon': 'usage',
+     'intro': 'Default model, effort and agents, work at once, and usage.'},
     {'key': 'permissions', 'title': 'Permissions', 'icon': 'shield',
      'intro': 'What agents may do without asking for your approval.'},
     {'key': 'mode', 'title': 'Mode & server', 'icon': 'server',
@@ -94,6 +94,7 @@ SETTINGS = {
     'open_mode': ('general', 'Start', 'Open as', "A panel in the host app's window, or a window of its own."),
     'detached_close': ('general', 'Start', 'Closing the window', 'Hide it (chats keep running) or dock it back.'),
     'keep_running': ('general', 'Start', 'Run in background', 'Chats keep running after you close the window.'),
+    'app_mode': ('general', 'Interface', 'Start in', 'Chat or Code, the switch at the top left.'),
     'attach_paths': ('general', 'Files', 'Attach file paths', 'A file path written in a message is attached to it.'),
     'file_search_roots': ('general', 'Files', 'Search folders', 'Where the assistant looks for a file you name. Empty: '
                                                                'Downloads, Desktop, Documents, then your home folder.'),
@@ -110,37 +111,25 @@ SETTINGS = {
     'push_run_finished': ('general', 'Notifications', 'Replies ready', 'Notify you when a reply is finished.'),
     'push_reminder': ('general', 'Notifications', 'Reminders', 'Calendar reminders and to-do deadlines.'),
     'push_meeting': ('general', 'Notifications', 'Meetings', 'Phone notification before a meeting, with Join.'),
-    # ---- Routing & usage
-    'default_backend': ('routing', 'Profiles', 'New chats use', 'Auto picks a model for each request, or choose one '
-                                                                'model.'),
-    'routing_profile': ('routing', 'Profiles', 'Routing profile',
-                        'Eco saves money, Balanced fits the task, Performance tries strong models first, Local never '
-                        'uses the cloud.'),
-    'preference': ('routing', 'Profiles', 'Agent order', 'The order Auto tries agents in for large tasks.'),
+    # ---- Models & usage (0.24: no Auto; the user picks the model, its version and its effort)
+    'default_backend': ('routing', 'New chats', 'Model', 'The model new chats start with; change it in the message '
+                        'box at any time.'),
+    'default_model': ('routing', 'New chats', 'Version', 'For Claude Code and Codex: a model such as opus, sonnet or '
+                      'haiku. Empty: the agent\'s own default.'),
+    'default_effort': ('routing', 'New chats', 'Effort', 'How hard the model thinks: low, medium, high, extra high or '
+                       'max. Empty: the model\'s default.'),
+    'default_agents': ('routing', 'New chats', 'Agents', 'The specialist agents new chats ask. None: all of them, '
+                       'the model decides.'),
+    'recent_models': ('routing', 'New chats', 'Models typed by hand', 'Remembered in the version list of the message '
+                      'box.', 'window'),
     'host_theme': ('personalization', 'Theme', 'Follow the host app', "Inside a host app, Mona uses the app's own theme; "
                    'off: the theme chosen here.'),
-    'auto_engine': ('routing', 'Profiles', 'Auto decides', "Mona picks the agent and its strength, or every Auto "
-                    "message goes to Pi and Pi's router picks the model."),
-    'tiers_012': ('routing', 'Profiles', 'Short-request model updated', 'Set once when the old default for short '
-                  'requests became haiku.'),
-    'auto_tiers': ('routing', 'Profiles', 'Model by request',
-                   'Auto uses a quick model for small requests and the strongest for development and for questions that need reasoning.'),
-    'fast_model_claude': ('routing', 'Profiles', 'Claude Code, short requests', 'A Claude Code model name such as '
-                          'sonnet or haiku; empty: its default.'),
-    'smart_model_claude': ('routing', 'Profiles', 'Claude Code, development', 'Such as opus; empty: its '
-                           'default.'),
-    'fast_effort_codex': ('routing', 'Profiles', 'Codex, short requests', 'low, medium or high; empty: its '
-                          'default.'),
-    'smart_effort_codex': ('routing', 'Profiles', 'Codex, development', 'low, medium or high; empty: '
-                           'its default.'),
-    'local_for_small': ('routing', 'Profiles', 'Local for short questions',
-                        'Use a local model for short questions when one is installed. Saves tokens.'),
     'limits': ('routing', 'At the same time', 'Requests at once',
                'Per account. One long run at a time is safest for a Pro or Plus subscription.'),
     'when_busy': ('routing', 'At the same time', 'Busy model',
-                  'Ask which model to use, switch automatically, or wait. A model named with @ is always waited for.'),
+                  'Ask which model to use, switch to a free one, or wait. A model named with @ is always waited for.'),
     'brainstorm_backend': ('routing', 'Brainstorming', 'Brainstorming model',
-                           'Auto: a local model, else a low-cost API, else an agent in read-only mode.'),
+                           'Empty: the chat\'s own model (in read-only mode for agents).'),
     'brainstorm_research': ('routing', 'Brainstorming', 'Web research', 'Let brainstorming search the web, read-only.'),
     'brainstorm_max_tool_calls': ('routing', 'Brainstorming', 'Tool calls per question',
                                   'Read-only tool calls brainstorming may make for one question.'),
@@ -181,7 +170,8 @@ SETTINGS = {
     'consensus_enabled': ('research', 'Consensus', 'Use Consensus', 'Search peer-reviewed papers with your own '
                           'Consensus account.'),
     'research_auto': ('research', 'Research agents', 'Research automatically', 'A message asking for papers or '
-                      'sources gets the research crew and your sources, without /research.'),
+                      'sources gets the Searcher, Reader, Synthesist and Reviewer agents and your sources, without '
+                      '/research.'),
     # ---- 0.13: Code
     'code_tab_size': ('code', 'Editor', 'Indent size', 'Spaces added by Tab and by the automatic indentation.'),
     'code_wrap': ('code', 'Editor', 'Wrap long lines', 'A line longer than the window continues on the next line.'),
@@ -194,14 +184,14 @@ SETTINGS = {
                     'without one. Empty: found automatically.'),
     'code_remote': ('code', 'Access', 'Use from paired devices', 'Your paired phones, laptops and browsers may '
                     'open folders, edit files and run programs here (on by default).'),
-    # ---- Agents
-    'worktrees': ('agents', 'Advanced', 'Worktree per chat',
+    # ---- Code › Git (0.24: moved from the old Agents page)
+    'worktrees': ('code', 'Advanced', 'Worktree per chat',
                   'A chat working in a repository gets its own branch and folder, merged after CI.'),
-    'worktrees_root': ('agents', 'Advanced', 'Worktrees folder', 'Empty: ~/github/.worktrees.'),
-    'repos_root': ('agents', 'Advanced', 'Repositories folder', 'Where repositories cloned from GitHub go. Empty: '
-                                                                '~/github.'),
-    'ci_command': ('agents', 'Advanced', 'CI command', 'Runs before a merge. Empty: ~/github/tools/local-ci when '
-                                                       'present.'),
+    'worktrees_root': ('code', 'Advanced', 'Worktrees folder', 'Empty: ~/github/.worktrees.'),
+    'repos_root': ('code', 'Advanced', 'Repositories folder', 'Where repositories cloned from GitHub go. Empty: '
+                                                         '~/github.'),
+    'ci_command': ('code', 'Advanced', 'CI command', 'Runs before a merge. Empty: ~/github/tools/local-ci when '
+                                                'present.'),
     # ---- Skills
     'mcp_servers': ('skills', 'Tool servers', 'Tool servers (MCP)', 'Added from a preview card; off until you turn '
                                                                     'them on.'),
@@ -333,8 +323,8 @@ NEWSPAPER_SETTINGS = {
     'print_offline': ('Printing', 'No desktop online', 'Print when one comes online later today, or skip.'),
     'feed_enabled': ('Feed & notifications', 'Magic Mirror feed', 'An RSS address with its own token, for a MagicMirror.'),
     'push_ready': ('Feed & notifications', 'Notify when ready', 'A notification when the edition is ready.'),
-    'crew_enabled': ('Research crew', 'Practise on each edition', 'The research agents learn from every edition and '
-                     'are given to Claude Code, Codex and Pi as skills.'),
+    'crew_enabled': ('Research crew', 'Practise on each edition', 'The research agents (Searcher, Reader, Writer, '
+                     'Synthesist, Reviewer) learn from every edition.'),
     'crew_reflection': ('Research crew', 'Weekly reflection', 'One small request a week writes practice notes from '
                         'the corrections, ratings and comments.'),
     'crew_reflect_days': ('Research crew', 'Reflect every', 'Days between two reflections.'),
@@ -347,21 +337,27 @@ ACTIONS = [
     ('general', 'Start', 'Add to applications menu', 'A launcher and the agent-hub command.'),
     ('general', 'Start', 'Start with the system', 'Starts the engine when you log in.'),
     ('general', 'Interface', 'Keyboard shortcuts', 'F1 lists every shortcut.'),
+    ('general', 'Files', 'Default folder', 'Where new projects (LaTeX, presentations, posters, PDFs) and exports go '
+                                           'first; you are still asked each time.'),
+    ('mode', 'Working offline', 'Working offline', 'Keep working when the server cannot be reached; changes sync by '
+                                                   'themselves when it is back.'),
     ('general', 'Chats and projects', 'Restore built-in projects', 'Brings back the projects Mona starts with.'),
     ('general', 'Chats and projects', 'Export chats', 'All chats and projects as JSON, without keys.'),
     ('general', 'Back up and move', 'Export or import setup', 'Move your settings to another computer, without '
                                                               'secrets.'),
-    ('accounts', 'Cloud subscriptions', 'Claude subscription', 'Through Claude Code: sign in, sign out, test.'),
-    ('accounts', 'Cloud subscriptions', 'ChatGPT subscription', 'Through Codex: sign in, sign out, test.'),
+    ('accounts', 'Cloud subscriptions', 'Claude subscription', 'Through Claude Code: install, sign in, sign out, test.'),
+    ('accounts', 'Cloud subscriptions', 'ChatGPT subscription', 'Through Codex: install, sign in, sign out, test.'),
     ('accounts', 'API keys', 'API keys', 'Anthropic, OpenAI, Gemini, Mistral, OpenRouter, DeepSeek or any '
                                          'OpenAI-compatible service. Kept in the keyring.'),
     ('accounts', 'Local models', 'Local models', 'Ollama, LM Studio, llama.cpp: add and test.'),
     ('accounts', 'Local models', 'Suggest a local model', "Picked for this computer's memory and graphics card."),
     ('accounts', 'Cloud subscriptions', 'Refresh accounts', 'Look again for agents and models, and refresh usage.'),
-    ('agents', 'Pi', 'Pi', 'Install, sign in, and its own options.'),
-    ('agents', 'Claude Code', 'Claude Code', 'Install and sign in.'),
-    ('agents', 'Codex', 'Codex', 'Install and sign in.'),
-    ('agents', 'GitHub', 'GitHub', 'Sign in with the GitHub CLI.'),
+    ('accounts', 'Claude Code', 'Claude Code', 'Install and sign in.'),
+    ('accounts', 'Codex', 'Codex', 'Install and sign in.'),
+    ('code', 'Git', 'GitHub', 'Sign in with the GitHub CLI.'),
+    ('agents', 'Agents', 'Add an agent', 'Write one, or import a file, a .zip or a GitHub link.'),
+    ('agents', 'Agents', 'Specialist agents', 'Searcher, Reader, Writer, Synthesist, Reviewer, Planner, Coder and '
+                                              'yours.'),
     ('mode', 'Server guide', 'Server guide', 'Set up your own server, step by step.'),
     ('mode', 'Devices', 'Pair a device', 'Pair a phone or PC with a code or QR code, or revoke one.'),
     ('mode', 'Where the AI runs', 'Test connection', 'Checks the address, the engine and Tailscale.'),
@@ -369,8 +365,7 @@ ACTIONS = [
     ('skills', 'Skills', 'Add a skill', 'From a link, a folder or a zip; checked first.'),
     ('research', 'Consensus', 'Sign in to Consensus', 'Opens consensus.app in the browser; no password is stored.'),
     ('research', 'Zotero', 'Find Zotero', 'Looks for the Zotero app and its data folder on this computer.'),
-    ('commands', 'Commands', 'Chat commands', '/claude, /codex, /pi, /research, /zotero, /note, /todo and more.'),
-    ('agents', "Pi's router", "Check Pi's router", "Checks Pi's model setup and proposes one that works."),
+    ('commands', 'Commands', 'Chat commands', '/claude, /codex, /research, /zotero, /note, /todo and more.'),
     ('calendar', 'Import and sync', 'Import or subscribe', 'Add an .ics file, subscribe to a link, or sync two ways.'),
     ('email', 'Accounts', 'Add a mail account', 'IMAP with an app password, Gmail or Microsoft 365.'),
     ('updates', 'Updates', 'Check for updates', 'Look for a new release now.'),
@@ -382,7 +377,7 @@ ACTIONS = [
     ('newspaper', 'Feed & notifications', 'Regenerate feed address', 'A new token; the old feed address stops working.'),
     ('newspaper', 'Writing notes', 'Writing notes', 'What the writer learned from your comments; you can edit it.'),
     ('newspaper', 'Writing notes', 'Regenerate from comments', 'Condenses every comment again with one small request.'),
-    ('newspaper', 'Research crew', 'Research crew', 'Scout, Reader, Explainer, Synthesist and Critic: what each has '
+    ('newspaper', 'Research crew', 'Research crew', 'Searcher, Reader, Writer, Synthesist and Reviewer: what each has '
                                                     'learned so far.'),
     ('newspaper', 'Research crew', 'Learn from past editions', 'Practice on the editions already stored.'),
     ('newspaper', 'Research crew', 'Research notebook', 'The papers read and the terms met, with their sources.'),

@@ -17,6 +17,8 @@ import { FileNoteView, AskPanel, saveBlob } from './notefile.js';
 import { kindIcon } from './preview.js';
 import { Dictation } from './voice.js';
 import { pickPhoto, shrink, photoMenu, svgUrl } from './capture.js';
+import { Home, pdfThumb, textThumb, imageThumb, byName } from './home.js';
+import { api as client } from './api.js';
 
 const DRAFTS = 'mona-note-drafts';
 const OPEN = 'mona-notes-open';
@@ -73,9 +75,44 @@ export class NotesView {
     });
     this.fillProjects();
     await this.refreshList();
-    const want = arg || (this.open.length ? this.open[this.open.length - 1] : '');
-    if (arg || (want && !phone())) await this.show(want);      // a note asked for opens on the phone too
-    else this.renderEditor();
+    // 0.24: Notes opens on all your notes (cards); a note asked for (a link, a search) opens directly
+    if (arg) await this.show(arg);
+    else { this.current = null; this.renderEditor(); }
+  }
+
+  // 0.24: the start screen of Notes: ways to start, then every note as a card with a preview (its text, its first
+  // PDF page or its picture). The list on the left comes back when a note is open.
+  renderHome() {
+    const notes = this.notes || [];
+    const home = new Home({
+      bare: true,
+      choices: [
+        { title: 'New note', text: 'Markdown with formulas, or plain text.', icon: 'notes', onclick: () => this.create() },
+        { title: 'Photo of notes', text: 'Handwritten notes become text, a sketch a clean drawing.', icon: 'camera', onclick: (e) => this.scanMenu(e.currentTarget, true) },
+        { title: 'Import a file', text: 'A PDF, a picture, a Markdown or text file — read, highlight and ask Mona about it.', icon: 'import', onclick: () => this.pickFiles() },
+      ],
+      heading: 'Notes', items: notes, sortKey: 'mona-notes-sort',
+      sorts: [['recent', 'Last changed', (a, b) => Date.parse(b.updated || 0) - Date.parse(a.updated || 0)], ['title', 'Title', byName('title')],
+        ['pinned', 'Pinned first', (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || Date.parse(b.updated || 0) - Date.parse(a.updated || 0)]],
+      search: (n) => (n.title || '') + ' ' + (n.preview || '') + ' ' + (n.tags || []).join(' '),
+      empty: { icon: 'notes', title: this.filter.q || this.filter.tag ? 'No note matches.' : 'No notes yet.', text: 'Write one, take a photo of paper, or import a file.' },
+      card: (n) => {
+        const file = n.kind === 'file' ? (n.file || {}) : null;
+        const isPdf = file && /pdf/.test(file.mime || '') ;
+        const isPic = file && /^image\//.test(file.mime || '');
+        return {
+          title: n.title || 'Untitled', icon: file ? kindIcon(file.name || '') : n.kind === 'txt' ? 'file' : 'notes',
+          meta: [this.projectName(n.project), (n.tags || []).slice(0, 3).map((t) => '#' + t).join(' ')].filter(Boolean).join(' · '),
+          changed: Date.parse(n.updated) / 1000,
+          badge: n.pinned ? icon('pin', 'pin') : null,
+          thumb: isPdf ? (box) => pdfThumb(box, `/api/v1/notes/${n.id}/file`)
+            : isPic ? async (box) => { const r = await client.request('GET', `/api/v1/notes/${n.id}/file`, undefined, { raw: true }); await imageThumb(box, URL.createObjectURL(await r.blob())); }
+            : n.preview ? (box) => textThumb(box, n.preview) : null,
+          open: () => this.show(n.id),
+        };
+      },
+    });
+    home.render(this.editorEl);
   }
 
   fillProjects() {
@@ -98,6 +135,7 @@ export class NotesView {
     this.tags = r.tags || [];
     put(this.tagsEl, this.tags.map((t) => h('button', { class: 'chip' + (this.filter.tag === t ? ' active' : ''), type: 'button',
       onclick: () => { this.filter.tag = this.filter.tag === t ? '' : t; this.refreshList(); } }, '#' + t)));
+    if (!this.current && this.editorEl && this.root.classList.contains('home-mode')) this.renderHome();
     put(this.listEl, this.notes.length ? this.notes.map((n) => this.listItem(n))
       : h('div', { class: 'notes-empty' }, h('p', { class: 'muted' }, this.filter.q || this.filter.tag ? 'No note matches.' : 'No notes yet.'),
         button('Write a note', { icon: 'plus', onclick: () => this.create() })));
@@ -126,16 +164,13 @@ export class NotesView {
     }));
   }
 
+  goHome() { return this.flush().then(() => { this.current = null; this.renderEditor(); this.refreshList(); }); }
+
   renderEditor() {
     this.root.classList.toggle('editing', !!this.current);
+    this.root.classList.toggle('home-mode', !this.current);           // 0.24: all notes as cards, like Posters
     this.renderTabs();
-    if (!this.current) {
-      put(this.editorEl, h('div', { class: 'notes-blank' },
-        h('img', { class: 'mona-mascot', src: 'img/mona-mascot.svg', alt: '', width: 64, height: 64 }),
-        h('p', { class: 'muted' }, 'Choose a note, or start a new one.'),
-        button('New note', { kind: 'primary', icon: 'plus', onclick: () => this.create() })));
-      return;
-    }
+    if (!this.current) { this.renderHome(); return; }
     const n = this.current;
     if (this.fileView && (n.kind !== 'file' || this.fileView.note.id !== n.id)) { this.fileView.destroy(); this.fileView = null; }
     if (this.ask && this.ask.note.id !== n.id) { this.ask.close(); this.ask = null; }
@@ -320,7 +355,7 @@ export class NotesView {
   }
 
   // ------------------------------------------------------------------ 0.22: notes → prompt → a chat or a project
-  backendChoices() { return [['auto', 'Auto']].concat((this.state.backends || []).map((b) => [b.key, b.label])); }
+  backendChoices() { return [['auto', 'The default model (Settings › Models & usage)']].concat((this.state.backends || []).map((b) => [b.key, b.label])); }
 
   async toPrompt() {
     const n = this.current;

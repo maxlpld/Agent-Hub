@@ -157,7 +157,7 @@ class Store:
             raise ValueError('Invalid chat id')
         return self.chat_dir / f'{chat_id}.json'
 
-    def new_chat(self, project: str = '', backend: str = 'auto', title: str = '') -> dict:
+    def new_chat(self, project: str = '', backend: str = '', title: str = '') -> dict:
         chat = {'id': 'c' + uuid.uuid4().hex[:16], 'title': title or 'New chat', 'titled': bool(title),
                 'project': project if project and self.project(project) else '', 'backend': backend,
                 'created': _now(), 'updated': _now(), 'messages': [], 'sort_asked': False,
@@ -245,7 +245,8 @@ class Store:
         chat = self.get_chat(chat_id)
         if chat is None:
             raise KeyError(chat_id)
-        for key in ('mode', 'links', 'spec', 'draft', 'backend', 'budget', 'worktree', 'context_files'):
+        for key in ('mode', 'links', 'spec', 'draft', 'backend', 'budget', 'worktree', 'context_files',
+                    'model', 'effort', 'agents'):                                      # 0.24
             if key in fields:
                 chat[key] = fields[key]
         self.save_chat(chat)

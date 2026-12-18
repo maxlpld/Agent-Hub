@@ -20,8 +20,9 @@ PRIVATE = {
     'extra_folders', 'zotero_library_id', 'zotero_data_dir', 'code_python', 'voice_device', 'voice_cloud_connection',
     'remote_url', 'serve_hosts', 'server_port', 'worktrees_root', 'repos_root', 'ci_command', 'mcp_servers',
     'file_search_roots', 'todo_default_list', 'mode', 'first_run_done', 'keep_running', 'todo_panel_width',
+    'recent_models',
     # internal one-time markers
-    'tiers_012', 'code_remote_0132',
+    'code_remote_0132',
     # permissions: decided on each installation, never by a file
     'access_mode', 'full_access', 'always_rules', 'code_remote', 'listen_everywhere', 'listen_everywhere_acknowledged',
 }

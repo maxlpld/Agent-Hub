@@ -13,8 +13,6 @@ Sources (only documented or observable output of the tools the user already runs
   newest log read-only; no request is made.
 * **API keys** — the ``x-ratelimit-*`` (OpenAI-compatible) and ``anthropic-ratelimit-*`` headers of the last
   reply: per-minute request / token limits, not a monthly quota.
-* **Pi accounts** — Pi exposes no limit information: “not available from provider”. When Pi signs in with a
-  ChatGPT account the ChatGPT figures above are the account's own (same account group).
 
 Each value keeps when it was observed; a window whose reset time has passed is shown as reset, not as used.
 """

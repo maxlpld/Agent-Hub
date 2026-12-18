@@ -113,7 +113,7 @@ def hub_text(project: dict | None, projects: list[dict], conf: dict, roots: list
     else:
         parts.append('\n## No file or shell tools in this conversation\nThis model answers in chat only. Give '
                      'complete file contents the user can copy, or suggest switching this chat to an agent '
-                     '(Pi, Claude Code, Codex) with the model picker at the top of the chat.')
+                     '(Claude Code, Codex) with the model picker of the message box.')
     parts.append(WORKING_METHOD_TOOLS if tools else WORKING_METHOD_CHAT)
     others = [p['name'] for p in projects if not project or p['id'] != project.get('id')]
     if others:

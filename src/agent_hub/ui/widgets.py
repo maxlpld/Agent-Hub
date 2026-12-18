@@ -125,7 +125,7 @@ class ChatInput(QPlainTextEdit):
         self.enter_sends = enter_sends
         self.setAcceptDrops(True)
         self.textChanged.connect(self._grow)
-        # "@claude", "@codex", "@pi", "@local": hand this message to another AI (autocomplete)
+        # "@claude", "@codex", "@local": hand this message to another AI (autocomplete)
         from PySide6.QtCore import QStringListModel
         from PySide6.QtWidgets import QCompleter
         from ..mentions import SUGGESTIONS

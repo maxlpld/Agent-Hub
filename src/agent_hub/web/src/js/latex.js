@@ -2,7 +2,8 @@
 // device (the phone too) and Mona can write in it. 0.20: it opens from the Code page. The layout: the project's files and outline on the left, the
 // source in the middle, the PDF and the compile log on the right, Mona beside them working in the same project.
 // Compiling, syncing and packages run on the computer where Mona's engine runs.
-import { saveInApp } from './save.js';
+import { saveInApp, saveAs } from './save.js';
+import { Home, pdfThumb, textThumb, locationField, byChanged, byName } from './home.js';
 import { api } from './api.js';
 import { h, icon, button, clear, toast, menu, dialog, confirmDialog, promptDialog, put, popover } from './ui.js';
 import { Editor } from './editor.js';
@@ -90,30 +91,38 @@ export class LatexView {
   // ================================================================== mounting
   async mount(container) {
     this.container = container;
-    this.titleEl = h('h1', {}, 'LaTeX');
-    this.subEl = h('div', { class: 'sub' });
-    this.actionsEl = h('div', { class: 'row doc-actions' });
-    this.backEl = button('All folders and projects (Code)', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn', onclick: () => this.welcomeAgain() });
-    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
-    this.mainEl = h('div', { class: 'doc-main' });
-    this.page = h('div', { class: 'doc-page latex-page' }, top, this.mainEl);
-    container.append(this.page);
+    this.shell();
     try { this.overview = await api.get(B); } catch (e) { put(this.mainEl, h('div', { class: 'empty' }, h('p', {}, e.message))); return; }
     const wanted = this.path || load(LAST);
     if (wanted) {
       try { await this.openProject(wanted, true); return; } catch { /* gone: the list */ }
     }
-    this.toCode();
+    this.welcome();
   }
 
-  // 0.20: LaTeX projects are listed, created and imported on the Code page; this is their editor
-  toCode() { this.path = ''; this.info = null; store(LAST, ''); if (this.hooks.codeHome) this.hooks.codeHome(); else this.welcome(); }
+  // the editor's frame; the start screen (welcome) replaces it, opening a project brings it back
+  shell() {
+    if (this.page && this.page.isConnected && this.page.classList.contains('latex-page')) return;
+    put(this.container);
+    this.titleEl = h('h1', {}, 'LaTeX');
+    this.subEl = h('div', { class: 'sub' });
+    this.actionsEl = h('div', { class: 'row doc-actions' });
+    this.backEl = button('All LaTeX projects', { icon: 'arrow-left', iconOnly: true, kind: 'ghost back-btn', onclick: () => this.welcomeAgain() });
+    const top = h('div', { class: 'topbar' }, this.hooks.menuButton(), this.backEl, h('div', { class: 'titles' }, this.titleEl, this.subEl), this.actionsEl);
+    this.mainEl = h('div', { class: 'doc-main' });
+    this.page = h('div', { class: 'doc-page latex-page' }, top, this.mainEl);
+    this.container.append(this.page);
+  }
 
-  // Open a project from the Code page
+  // 0.24: LaTeX has its own page again, with its own start screen (it was part of Code from 0.20)
+  toCode() { this.path = ''; this.info = null; store(LAST, ''); this.welcome(); }
+  goHome() { return this.welcomeAgain(); }
+
+  // Open a project from another page
   async openFromCode(path) { this.path = path; store(LAST, path); location.hash = '#/latex'; }
 
-  // Open a project from wherever the user is: this editor when it is shown, else through the Code page
-  go(path) { return this.page && this.page.isConnected ? this.openProject(path) : this.openFromCode(path); }
+  // Open a project from wherever the user is: this editor when it is shown, else through its page
+  go(path) { return this.container && this.container.isConnected && location.hash.startsWith('#/latex') ? this.openProject(path) : this.openFromCode(path); }
 
   // The LaTeX part of the Code page's start screen
   async codeCard() {
@@ -177,38 +186,55 @@ export class LatexView {
   conf() { return (this.overview && this.overview.settings) || {}; }
 
   // ================================================================== no project yet
+  // 0.24: the start screen, like the Posters page: new, import, then every project with its first page
   welcome() {
     this.path = '';
     this.info = null;
-    this.titleEl.textContent = 'LaTeX';
-    put(this.subEl, h('span', { class: 'muted' }, 'Papers, reports and theses, compiled here — from the computer or the phone.'));
-    put(this.actionsEl);
-    const ov = this.overview;
-    const name = h('input', { type: 'text', placeholder: 'Project name', 'aria-label': 'Project name' });
-    const template = h('select', { 'aria-label': 'Template' }, ...(ov.templates || []).map((t) =>
-      h('option', { value: t.name, selected: t.name === this.conf().latex_default_template || t.label === this.conf().latex_default_template }, t.label)),
-    h('option', { value: '(none)' }, 'Minimal article'));
-    const create = async () => {
-      try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.openProject(info.path); }
-      catch (e) { toast(e.message, 'error'); }
-    };
-    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') create(); });
-    const row = (p) => h('button', { type: 'button', class: 'recent-folder', title: p.path, onclick: () => this.openProject(p.path) },
-      icon('tex'), h('span', { class: 'grow' }, h('span', { class: 'recent-name' }, p.name),
-        h('span', { class: 'muted small-text recent-path' }, (p.overleaf ? 'Synced · ' : '') + new Date(p.modified * 1000).toLocaleString())));
+    store(LAST, '');
+    const ov = this.overview || {};
     const others = (ov.recent || []).filter((r) => !(ov.projects || []).some((p) => p.path === r.path));
-    put(this.mainEl, h('div', { class: 'code-welcome' }, h('div', { class: 'welcome-card' },
-      h('h2', {}, 'New LaTeX project'),
-      !ov.tex ? this.noTex(() => this.welcome()) : null,
-      h('div', { class: 'row' }, name, template, button('Create', { kind: 'primary', icon: 'plus', onclick: create })),
-      h('div', { class: 'row' },
-        button('Import…', { icon: 'import', title: 'A project archive (.zip) or its files (.tex, .bib, figures)', onclick: () => this.importAny() }),
-        this.state.device && this.state.device.kind === 'local' ? button('Open a project folder…', { icon: 'folder-open', onclick: () => this.openFolderDialog() }) : null),
-      (ov.projects || []).length ? h('h3', {}, 'Projects') : null,
-      ...(ov.projects || []).map(row),
-      others.length ? h('h3', {}, 'Other folders') : null,
-      ...others.map(row),
-      h('p', { class: 'muted small-text' }, 'Projects are in ', h('code', {}, ov.root || ''), '. Mona can write and correct them: open a project and ask in the Mona panel.'))));
+    const items = [...(ov.projects || []), ...others];
+    const local = this.state.device && this.state.device.kind === 'local';
+    const home = new Home({
+      title: 'LaTeX', sub: 'Papers, reports and theses, compiled here — from the computer or the phone.',
+      menuButton: this.hooks.menuButton,
+      before: !ov.tex ? this.noTex(() => this.welcome()) : null,
+      choices: [
+        { title: 'New project', text: 'From a template (article, paper, thesis, talk) or a blank page.', icon: 'tex', onclick: () => this.newProjectDialog() },
+        { title: 'Import', text: 'A project archive (.zip) or its files (.tex, .bib, figures).', icon: 'import', onclick: () => this.importAny() },
+        local ? { title: 'Open a folder', text: 'A LaTeX project already on this computer.', icon: 'folder-open', plus: false, onclick: () => this.openFolderDialog() } : null,
+      ].filter(Boolean),
+      heading: 'Projects', items, sortKey: 'mona-latex-sort',
+      sorts: [['recent', 'Last changed', byChanged()], ['name', 'Name', byName()]],
+      search: (p) => p.name + ' ' + p.path,
+      empty: { icon: 'tex', title: 'No LaTeX project yet.', text: 'Start one above, or import the project you already have.' },
+      card: (p) => ({
+        title: p.name, icon: 'tex', tip: p.path, changed: p.modified,
+        meta: [p.main, p.overleaf ? 'synced online' : ''].filter(Boolean).join(' · '),
+        badge: p.overleaf ? h('span', { class: 'chip small' }, icon('share'), 'Synced') : null,
+        thumb: p.pdf ? (box) => pdfThumb(box, `${B}/pdf${qs({ path: p.path })}`)
+          : p.main ? async (box) => { const f = await api.get(`${B}/file${qs({ path: p.path, file: p.main })}`); textThumb(box, String(f.content || f.text || '').split('\\begin{document}').pop()); } : null,
+        open: () => this.openProject(p.path),
+        menu: (anchor) => menu(anchor, [
+          { label: 'Open', icon: 'folder-open', onclick: () => this.openProject(p.path) },
+          { label: 'Download source (.zip)', icon: 'download', onclick: () => this.downloadZipOf(p) },
+          p.pdf ? { label: 'Download PDF', icon: 'file-pdf', onclick: () => this.downloadPdfOf(p) } : null,
+        ]),
+      }),
+      footer: h('span', {}, 'Projects are in ', h('code', {}, ov.root || ''), ' (Settings › General › Default folder). Mona writes and corrects them with you: open a project and ask in the Mona panel.'),
+    });
+    home.render(this.container);
+    this.page = home.el;
+  }
+
+  async downloadZipOf(p) {
+    try { await saveAs(p.name + '.zip', 'application/zip', async () => (await api.request('GET', `${B}/zip${qs({ path: p.path })}`, undefined, { raw: true })).blob(), { pickFirst: true }); }
+    catch (e) { toast(e.message, 'error'); }
+  }
+
+  async downloadPdfOf(p) {
+    try { await saveAs(p.name + '.pdf', 'application/pdf', async () => (await api.request('GET', `${B}/pdf${qs({ path: p.path })}`, undefined, { raw: true })).blob(), { pickFirst: true }); }
+    catch (e) { toast(e.message, 'error'); }
   }
 
   async importZip() {
@@ -236,6 +262,7 @@ export class LatexView {
 
   // ================================================================== a project is open
   async openProject(path, quiet = false) {
+    this.shell();
     const info = await api.get(`${B}/project${qs({ path })}`).catch((e) => { if (!quiet) toast(e.message, 'error'); throw e; });
     if (this.path !== info.path) {
       if (this.dirty() && !await confirmDialog('Unsaved changes', 'Save the changes of the open project first?', 'Save')) return;
@@ -358,7 +385,7 @@ export class LatexView {
     const texs = this.info.tex_files || [];
     menu(anchor, [
       { label: 'New project…', icon: 'plus', onclick: () => this.newProjectDialog() },
-      { label: 'All projects (Code)', icon: 'folder-open', onclick: () => this.welcomeAgain() },
+      { label: 'All projects', icon: 'folder-open', onclick: () => this.welcomeAgain() },
       { label: 'Import…', icon: 'import', onclick: () => this.importAny() },
       '-',
       { label: 'Save', hint: 'Ctrl+S', icon: 'save', onclick: () => this.saveAll(true) },
@@ -380,6 +407,7 @@ export class LatexView {
 
   async welcomeAgain() {
     await this.saveAll();
+    try { this.overview = await api.get(B); } catch {}
     this.toCode();
   }
 
@@ -391,11 +419,14 @@ export class LatexView {
 
   async newProjectDialog() {
     const name = h('input', { type: 'text', value: '', placeholder: 'Project name' });
-    const template = h('select', {}, ...(this.overview.templates || []).map((t) => h('option', { value: t.name }, t.label)), h('option', { value: '(none)' }, 'Minimal article'));
+    const template = h('select', {}, ...(this.overview.templates || []).map((t) => h('option', { value: t.name, selected: t.name === this.conf().latex_default_template || t.label === this.conf().latex_default_template }, t.label)), h('option', { value: '(none)' }, 'Minimal article'));
+    const where = locationField(this.overview.root || '', 'Where the project goes');       // 0.24: asked every time
     const ok = await dialog('New LaTeX project', h('div', { class: 'form' }, h('label', { class: 'field' }, h('span', {}, 'Name'), name),
-      h('label', { class: 'field' }, h('span', {}, 'Template'), template)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
+      h('label', { class: 'field' }, h('span', {}, 'Template'), template),
+      h('label', { class: 'field' }, h('span', {}, 'Location'), where.el)), [{ label: 'Cancel' }, { label: 'Create', kind: 'primary', value: () => 'ok' }]);
     if (ok !== 'ok') return;
-    try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value }); await this.go(info.path); }
+    const folder = where.value() && where.value() !== this.overview.root ? where.value() : '';
+    try { const info = await api.post(B, { name: name.value.trim() || 'Untitled', template: template.value, folder }); await this.go(info.path); }
     catch (e) { toast(e.message, 'error'); }
   }
 

@@ -1,4 +1,4 @@
-"""Section 2 of the UX patch: usage rings only for cloud model accounts (no Pi ring), refresh on request,
+"""Section 2 of the UX patch: usage rings only for cloud model accounts, refresh on request,
 automatic refresh of stale values at start, and never a fabricated value."""
 from __future__ import annotations
 
@@ -9,30 +9,25 @@ import time
 from engine_helpers import Api
 
 
-def test_no_ring_for_pi_and_pi_use_counts_for_its_account():
+def test_one_ring_per_cloud_account():
     from agent_hub import usage_refresh
-    backends = [{'key': 'pi', 'kind': 'pi', 'group': 'pi'},
+    backends = [{'key': 'claude-code', 'kind': 'claude-code', 'group': 'anthropic'},
                 {'key': 'codex', 'kind': 'codex', 'group': 'openai'},
                 {'key': 'api:m', 'kind': 'api', 'group': 'api', 'provider': 'mistral'},
                 {'key': 'ollama:q', 'kind': 'ollama', 'group': 'local'}]
-    assert usage_refresh.ring_keys(backends) == ['openai', 'api:mistral']
-    # Pi signed in to Anthropic: the Claude subscription gets its ring even without Claude Code
-    assert usage_refresh.ring_keys(backends, {'pi': {'accounts': ['anthropic', 'openai-codex']}}) == \
-        ['anthropic', 'openai', 'api:mistral']
-    assert usage_refresh.account_group({'group': 'pi'}, 'anthropic/claude-sonnet-5') == 'anthropic'
-    assert usage_refresh.account_group({'group': 'pi'}, 'openai-codex/gpt-6-luna') == 'openai'
-    assert usage_refresh.account_group({'group': 'pi'}, 'ollama/qwen3.5') == 'pi'
+    assert usage_refresh.ring_keys(backends) == ['anthropic', 'openai', 'api:mistral']
+    assert usage_refresh.ring_keys(backends[1:]) == ['openai', 'api:mistral']
     assert usage_refresh.account_group({'group': 'anthropic'}, '') == 'anthropic'
 
 
-def test_native_rings_have_no_pi(tmp_path):
+def test_native_rings_have_no_local_model(tmp_path):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
     from agent_hub.core import HubCore
     from agent_hub.ui.usage_rings import accounts
     core = HubCore(tmp_path / 'hub')
     try:
-        core.backends = [{'key': 'pi', 'kind': 'pi', 'label': 'Pi', 'group': 'pi', 'tools': True},
+        core.backends = [{'key': 'ollama:q', 'kind': 'ollama', 'label': 'Local', 'group': 'local', 'tools': False},
                          {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
                           'tools': True}]
         assert [a['key'] for a in accounts(core)] == ['anthropic']
@@ -123,7 +118,7 @@ def test_usage_api_lists_rings_reasons_and_refresh(tmp_path, monkeypatch):
     handle = start(tmp_path / 'data', detect=False, ticker=False)
     try:
         handle.engine.call(lambda: setattr(handle.engine, 'backends', [
-            {'key': 'pi', 'kind': 'pi', 'label': 'Pi', 'group': 'pi', 'tools': True},
+            {'key': 'ollama:q', 'kind': 'ollama', 'label': 'Local', 'group': 'local', 'tools': False},
             {'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
              'tools': True, 'executable': '/bin/claude'}]))
         api = Api(handle.url, handle.token())

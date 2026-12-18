@@ -64,11 +64,10 @@ def report(server) -> dict:
         check('Tailscale name allowed', bool(names) and (not ts.get('name') or ts['name'].lower() in names),
               ', '.join(names) or 'none yet', 'Settings › Server › Tailscale name (or agent-hub serve --tailscale)')
     found = {b['kind'] for b in engine.backends}
-    for kind, label in (('claude-code', 'Claude Code'), ('codex', 'Codex'), ('pi', 'Pi')):
+    for kind, label in (('claude-code', 'Claude Code'), ('codex', 'Codex')):
         check(label, kind in found, 'found' if kind in found else 'not found on this machine',
               {'claude-code': 'npm install -g @anthropic-ai/claude-code, then run: claude (and sign in)',
-               'codex': 'npm install -g @openai/codex, then run: codex login',
-               'pi': 'npm install -g @mariozechner/pi-coding-agent, then run: pi (and sign in)'}[kind])
+               'codex': 'npm install -g @openai/codex, then run: codex login'}[kind])
     check('Web push', server.push is not None, 'available' if server.push is not None else 'unavailable',
           'pip install cryptography (in the engine environment)')
     check('Paired devices', True, f"{len(server.devices.list())} (including this computer)")

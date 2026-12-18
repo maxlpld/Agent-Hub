@@ -41,13 +41,14 @@ def test_web_agents_cards_and_skill_preview(tmp_path, monkeypatch):
         ctx = browser.new_context(viewport={'width': 1200, 'height': 900})
         ctx.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
         page = ctx.new_page()
-        page.goto(f'{handle.url}/#/settings/agents')
+        page.goto(f'{handle.url}/#/settings/accounts')                 # 0.24: the agent programs are accounts
         page.wait_for_selector('.agent-card')
-        assert page.locator('.agent-card').count() == 3
-        assert page.locator('.page-intro').inner_text().startswith('Agents are AI programs that use tools')
-        assert [x.strip() for x in page.locator('.agent-card h3').all_inner_texts()] == ['Pi', 'Claude Code', 'Codex']
+        assert page.locator('.agent-card').count() == 2
+        assert page.locator('.page-intro').inner_text().startswith('Your Claude and ChatGPT subscriptions')
+        assert [x.strip() for x in page.locator('.agent-card h3').all_inner_texts()] == ['Claude Code', 'Codex']
         assert page.locator('.agent-card details.collapsible[open]').count() == 0          # Advanced: collapsed
-        assert page.locator('details.collapsible summary', has_text='worktrees').count() == 1
+        page.goto(f'{handle.url}/#/settings/code')
+        page.wait_for_selector('details.collapsible summary:has-text("worktrees")', state='attached')
         statuses = page.locator('.agent-status').all_inner_texts()
         assert all(s in ('Not installed', 'Installed, not signed in', 'Installed and signed in') for s in statuses)
         page.goto(f'{handle.url}/#/settings/skills')
@@ -73,8 +74,8 @@ def test_web_agents_cards_and_skill_preview(tmp_path, monkeypatch):
 
 
 def test_a_slow_section_does_not_hold_back_the_ones_below(tmp_path, monkeypatch):
-    """0.13.1: the sections of a settings page start at once; Pi's router check (slow on a busy computer) used to keep
-    the worktree settings below it off the page until it finished."""
+    """0.13.1: the sections of a settings page start at once; a slow check (Pi's router then, the accounts check now)
+    never keeps the sections below it off the page until it finished."""
     pytest.importorskip('playwright')
     import time as _time
     browsers = os.environ.get('PLAYWRIGHT_BROWSERS_PATH') or str(Path.home() / '.cache' / 'ms-playwright')
@@ -83,12 +84,12 @@ def test_a_slow_section_does_not_hold_back_the_ones_below(tmp_path, monkeypatch)
     from engine_helpers import Api, install_fake
     from agent_hub.engine.runner import start
     from agent_hub.engine import api as api_mod
-    original = api_mod.Api.pi_router
+    original = api_mod.Api.accounts
 
     def slow(self, q):
         _time.sleep(6)
         return original(self, q)
-    monkeypatch.setattr(api_mod.Api, 'pi_router', slow)
+    monkeypatch.setattr(api_mod.Api, 'accounts', slow)
     handle = start(tmp_path / 'data', detect=False, ticker=False)
     install_fake(handle.engine)
     api = Api(handle.url, handle.token())
@@ -97,10 +98,9 @@ def test_a_slow_section_does_not_hold_back_the_ones_below(tmp_path, monkeypatch)
     try:
         page = browser.new_context().new_page()
         page.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
-        page.goto(f'{handle.url}/#/settings/agents')
-        page.wait_for_selector('.agent-card')
-        page.wait_for_selector('details.collapsible summary:has-text("worktrees")', timeout=3000)
-        assert page.locator('text=Checking Pi').count() == 1            # the router check is still running
+        page.goto(f'{handle.url}/#/settings/accounts')
+        page.wait_for_selector('h3:has-text("Available now")', timeout=4000, state='attached')
+        assert page.locator('.agent-card').count() == 0                  # the accounts check is still running
     finally:
         browser.close()
         pw.stop()

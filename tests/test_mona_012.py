@@ -46,156 +46,26 @@ def _reply(api, chat_id, timeout=10):
 
 
 # ------------------------------------------------------------------ Auto: a short question is a short request
-@pytest.mark.parametrize('text', ['test auto', 'test balanced', 'test are you correctly working?',
-                                  'this is a test tell me how and which model did you use to answer and why',
-                                  'translate this into French', 'fix this sentence please'])
-def test_short_requests_are_short(text):
-    from agent_hub.scheduler import task_size
-    assert task_size(text)[0] == 'small'
-
-
-@pytest.mark.parametrize('text', ['write unit tests for the store', 'run the tests', 'fix the bug in parser.py',
-                                  'refactor the settings module', 'please debug the crash on startup',
-                                  'build an app for my notes'])
-def test_development_tasks_are_large(text):
-    from agent_hub.scheduler import task_size
-    assert task_size(text)[0] == 'large'
-
-
-def test_short_requests_use_haiku_and_the_old_default_moves_once(tmp_path):
-    from agent_hub import settings
-    assert settings.DEFAULTS['fast_model_claude'] == 'haiku'
-    (tmp_path / 'settings.json').write_text(json.dumps({'fast_model_claude': 'sonnet'}))
-    assert settings.load(tmp_path)['fast_model_claude'] == 'haiku'          # the 0.10 default, moved
-    (tmp_path / 'settings.json').write_text(json.dumps({'fast_model_claude': 'sonnet', 'tiers_012': True}))
-    assert settings.load(tmp_path)['fast_model_claude'] == 'sonnet'         # chosen again afterwards: kept
-    (tmp_path / 'settings.json').write_text(json.dumps({'fast_model_claude': 'opus'}))
-    assert settings.load(tmp_path)['fast_model_claude'] == 'opus'           # a real choice is never changed
-
-
-def test_auto_can_hand_everything_to_pi():
-    from agent_hub import scheduler
-    backends = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
-                 'tools': True}, {'key': 'pi', 'kind': 'pi', 'label': 'Pi', 'group': 'pi', 'tools': True}]
-    conf = {'limits': {'anthropic': 1, 'pi': 1}, 'preference': ['claude-code', 'pi']}
-    d = scheduler.plan('auto', backends, {}, conf, size='small', need_tools=False)
-    assert d['backend'] == 'claude-code' and d['tier'] == 'fast' and d['reason'].startswith('short request')
-    d = scheduler.plan('auto', backends, {}, dict(conf, auto_engine='pi'), size='large', need_tools=True)
-    assert d['backend'] == 'pi' and d['tier'] == '' and "Pi's router" in d['reason']
-    # Local only and Manual still win over it; a picked model is never replaced
-    d = scheduler.plan('auto', backends, {}, dict(conf, auto_engine='pi', routing_profile='local'), size='small')
-    assert d['action'] == 'queue'
-    assert scheduler.plan('claude-code', backends, {}, dict(conf, auto_engine='pi'))['backend'] == 'claude-code'
-
-
-def test_the_agent_is_told_how_it_was_chosen():
-    from agent_hub import setup_info
-    backends = [{'key': 'claude-code', 'kind': 'claude-code', 'label': 'Claude Code', 'group': 'anthropic',
-                 'tools': True}]
-    active = dict(backends[0], route_note='short request → Claude Code', route_tier='fast',
-                  route_args='--model haiku')
-    text = setup_info.context_text(backends, {'routing_profile': 'balanced'}, active)
-    assert 'How Mona chose this turn: short request → Claude Code; strength: the quick setting' in text
-    assert '--model haiku' in text and 'Routing profile: balanced (used when the chat is on Auto)' in text
-    assert 'installed but not signed in' not in text.split('Claude Code:')[1].split('\n')[0]
-    picked = setup_info.context_text(backends, {'routing_profile': 'manual'}, backends[0])
-    assert 'the user picked this agent in the chat' in picked
-
-
-# ------------------------------------------------------------------ Pi: never a blank answer
-def test_a_pi_turn_without_text_says_why():
-    from agent_hub.engine.backends import no_answer_text
-    msg = no_answer_text('connect ECONNREFUSED 127.0.0.1:11434')
-    assert msg.startswith('Pi finished without an answer: connect ECONNREFUSED') and "Pi's router" in msg
-    assert 'not available to your account' in no_answer_text('404 model not found: gpt-0')
-    assert '/login' in no_answer_text('401 Unauthorized')
-    assert no_answer_text('') == 'Pi finished without an answer.'
-
-
-def test_pi_backend_reports_a_model_error_instead_of_a_blank_reply(tmp_path):
-    from agent_hub.engine.backends import PiBackend
-    from agent_hub.engine.loop import Loop
-    loop = Loop()
-    pi = PiBackend(loop, 'pi', tmp_path, tmp_path / 's')
-    errors, settled = [], []
-    pi.error.connect(errors.append)
-    pi.settled.connect(lambda: settled.append(1))
-    pi.command = lambda *a, **k: 'id'                    # no process in this test
-    pi.pending, pi._turn_text, pi._turn_problem = True, False, ''
-    for event in ({'type': 'agent_start'}, {'type': 'message_end', 'message': {
-            'role': 'assistant', 'stopReason': 'error', 'errorMessage': 'judge ollama/qwen3.5:0.8b: fetch failed'}},
-            {'type': 'agent_settled'}):
-        pi._handle(event)
-    assert settled and errors and 'judge ollama/qwen3.5:0.8b' in errors[-1] and "Pi's router" in errors[-1]
-    # a normal turn says nothing extra
-    errors.clear()
-    pi.pending, pi._turn_text, pi._turn_problem = True, False, ''
-    pi._handle({'type': 'message_update', 'assistantMessageEvent': {'type': 'text_delta', 'delta': 'Hello'}})
-    pi._handle({'type': 'agent_settled'})
-    assert errors == []
-
-
-# ------------------------------------------------------------------ Pi's router
-MODELS = [{'provider': 'openai-codex', 'id': m} for m in ('gpt-6', 'gpt-6-mini', 'gpt-5.4-mini')] + \
-         [{'provider': 'anthropic', 'id': m} for m in ('claude-opus-5-5', 'claude-sonnet-5', 'claude-haiku-5-5')]
-OLD_SETUP = {'enabled': True, 'tiers': {'fast': {'models': [{'provider': 'openai-codex', 'model': 'gpt-6-mini'}]},
-                                        'smart': {'models': [{'provider': 'anthropic', 'model': 'claude-sonnet-5'}]}},
-             'routing': {'judge': {'mode': 'custom', 'models': [{'provider': 'ollama', 'model': 'tiny:0.8b'}]}}}
-
-
-def test_router_check_finds_a_judge_that_is_not_running():
-    from agent_hub import pi_router
-    auth = {'openai-codex': 'oauth', 'anthropic': 'api_key'}
-    problems = pi_router.check(OLD_SETUP, models=MODELS, auth=auth, local_running=False)
-    assert [p['level'] for p in problems] == ['error'] and 'tiny:0.8b' in problems[0]['text']
-    assert pi_router.check(OLD_SETUP, models=MODELS, auth=auth, local_running=True) == []
-    gone = json.loads(json.dumps(OLD_SETUP))
-    gone['tiers']['smart']['models'][0]['model'] = 'claude-retired-1'
-    assert any('claude-retired-1' in p['text'] for p in pi_router.check(gone, models=MODELS, auth=auth,
-                                                                         local_running=True))
-    assert pi_router.check({}, exists=False)[0]['level'] == 'warning'
-
-
-def test_router_proposal_and_apply_keep_a_backup(tmp_path):
-    from agent_hub import pi_router
-    auth = {'openai-codex': 'oauth', 'anthropic': 'api_key'}
-    proposal = pi_router.recommend(MODELS, auth, profile='eco')
-    summary = pi_router.summary(proposal)
-    assert summary['fast'][0] == 'openai-codex/gpt-6-mini'            # the subscription account first, a small model
-    assert summary['smart'][0] == 'openai-codex/gpt-6' and 'anthropic/claude-opus-5-5' in summary['smart']
-    assert summary['judge'] == ['the Fast tier (cloud)'] and summary['economics'] == 'eco'
-    assert pi_router.check(proposal, models=MODELS, auth=auth, local_running=False) == []
-    with pytest.raises(ValueError):
-        pi_router.recommend(MODELS, {})
-    (tmp_path / 'pi-shift-router.json').write_text(json.dumps(OLD_SETUP))
-    out = pi_router.apply(proposal, tmp_path)
-    assert json.loads(Path(out['path']).read_text()) == proposal
-    assert json.loads(Path(out['backup']).read_text()) == OLD_SETUP
-    with pytest.raises(ValueError):
-        pi_router.apply({'tiers': {}}, tmp_path)
-    assert pi_router.parse_list_models('provider  model  context\nanthropic  claude-haiku-5-5  200k\n') == \
-        [{'provider': 'anthropic', 'id': 'claude-haiku-5-5'}]
-    (tmp_path / 'auth.json').write_text(json.dumps({'anthropic': {'type': 'api_key', 'key': 'x'},
-                                                    'openai-codex': {'type': 'oauth', 'refresh': 'r'}}))
-    assert pi_router.accounts(tmp_path) == {'anthropic': 'api_key', 'openai-codex': 'oauth'}
-
-
-def test_router_api_without_pi(hub):
+def test_the_router_settings_and_pi_are_gone(hub):
+    """0.24: Pi and its router were removed (Settings, API, engine)."""
     handle, api = hub
-    assert api.get('/api/v1/pi/router')['available'] is False
-    api.call('POST', '/api/v1/pi/router', {'config': {}}, expect=404)
+    api.call('GET', '/api/v1/pi/router', expect=404)
+    from agent_hub import settings
+    assert 'auto_engine' not in settings.DEFAULTS and 'fast_model_claude' not in settings.DEFAULTS
 
 
-# ------------------------------------------------------------------ commands
 def test_command_catalogue_and_parsing():
     from agent_hub import commands
     names = [c['name'] for c in commands.catalog()]
-    for name in ('/claude', '/codex', '/pi', '/local', '/auto', '/quick', '/deep', '/research', '/zotero',
-                 '/consensus', '/note', '/todo', '/new', '/brainstorm', '/profile', '/help'):
+    for name in ('/claude', '/codex', '/local', '/research', '/zotero',
+                 '/consensus', '/note', '/todo', '/new', '/brainstorm', '/help'):
         assert name in names
+    for gone in ('/pi', '/auto', '/quick', '/deep', '/profile'):          # 0.24: no automatic model choice
+        assert gone not in names
     assert all(c['description'].endswith('.') for c in commands.catalog())
     assert commands.parse('/claude explain this')['target'] == 'claude'
-    assert commands.parse('/quick hi') == {'command': 'quick', 'rest': 'hi', 'action': 'auto', 'tier': 'fast'}
+    assert commands.parse('/quick hi')['action'] == 'unknown'
+    assert commands.parse('/research hi')['action'] == 'research' and commands.RESEARCH_AGENTS[0] == 'searcher'
     assert commands.parse('/r sources on sleep')['action'] == 'research'
     assert commands.parse('/what')['action'] == 'unknown'
     assert commands.parse('hello /claude') is None and commands.parse('/path/to/file') is None
@@ -220,16 +90,16 @@ def test_commands_through_the_engine(hub):
     api.post(f'/api/v1/chats/{cid}/send', {'text': '/nothing here'})
     api.wait(lambda: any('is not a command' in m['content'] for m in api.get(f'/api/v1/chats/{cid}')['messages']))
     # the model gets the message without the command; /research adds the crew's instructions
-    api.post(f'/api/v1/chats/{cid}/send', {'text': '/quick hello there'})
+    api.post(f'/api/v1/chats/{cid}/send', {'text': '/claude hello there'})
     msgs = _reply(api, cid)
     user = [m for m in msgs if m['role'] == 'user'][-1]
-    assert user['content'] == '/quick hello there' and user['prompt'] == 'hello there'
-    assert msgs[-1]['role'] == 'assistant'
-    run = handle.engine.runs[cid]
-    assert run.backend.prompts[-1] == 'hello there'
+    assert user['content'] == '/claude hello there' and user['prompt'] == 'hello there'
     api.post(f'/api/v1/chats/{cid}/send', {'text': '/research what is known about coral bleaching?'})
-    _reply(api, cid)
+    msgs = _reply(api, cid)
+    run = handle.engine.runs[cid]
     assert run.backend.prompts[-1].startswith('[Research request') and 'coral bleaching' in run.backend.prompts[-1]
+    user = [m for m in msgs if m['role'] == 'user'][-1]
+    assert user['agents'] == ['searcher', 'reader', 'synthesist', 'reviewer']      # 0.24: the research agents
 
 
 # ------------------------------------------------------------------ research sources: Zotero
@@ -471,19 +341,21 @@ def test_research_secrets_never_go_to_a_plain_file(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------------------ the page
-def test_the_page_has_the_picker_profiles_commands_and_settings_button():
+def test_the_page_has_the_pickers_commands_and_settings_button():
     picker = (WEB / 'js' / 'picker.js').read_text(encoding='utf8')
     chat = (WEB / 'js' / 'chat.js').read_text(encoding='utf8')
     settings = (WEB / 'js' / 'settings.js').read_text(encoding='utf8')
-    assert 'providerIcon' in picker and 'marker' not in picker and 'profile-chip' in picker
+    assert 'providerIcon' in picker and 'marker' not in picker and 'profile-chip' not in picker
+    assert 'class EffortPicker' in picker and 'class AgentsPicker' in picker
     app = (WEB / 'js' / 'app.js').read_text(encoding='utf8')
     assert "profile-select" not in chat and 'pageCommand' in chat
     assert 'function settingsButton()' in app and "item('settings'" not in app      # 0.12.1: the gear of every page
-    for name in ('sec_pi_router', 'sec_zotero', 'sec_consensus', 'page_commands'):
+    for name in ('sec_zotero', 'sec_consensus', 'page_commands'):
         assert f'async {name}(' in settings
+    assert 'sec_pi_router' not in settings
 
 
-def test_picker_commands_and_settings_in_the_browser(hub):
+def test_pickers_commands_and_settings_in_the_browser(hub):
     from test_web_ui import _browser
     handle, api = hub
     pw, browser = _browser()
@@ -497,33 +369,36 @@ def test_picker_commands_and_settings_in_the_browser(hub):
         page.wait_for_selector('.sidebar .brand')
         page.keyboard.press('Control+n')
         page.wait_for_selector('.chat .topbar h1 >> text=New chat')
-        assert page.locator('.profile-select').count() == 0                        # moved into the picker
         assert page.locator('.chat .topbar [aria-label="Settings"]').count() == 1
-        # the picker: the routing profile on Auto, the provider's Mona icon for each entry
-        page.click('.composer .model-pill')
-        page.wait_for_selector('.picker-profile .profile-chip')
-        assert page.locator('.profile-chip').count() == 5
+        # the model picker: no Auto and no profiles, the provider's Mona icon for each entry
+        page.click('.composer .model-pill:not(.agents-pill):not(.effort-pill)')
+        page.wait_for_selector('.picker-row[data-key="fake"]')
+        assert page.locator('.profile-chip').count() == 0 and page.locator('.picker-row[data-key="auto"]').count() == 0
         assert page.locator('.picker-row[data-key="fake"] .picker-mark .prov-icon').count() == 1   # the fish
-        assert page.locator('.picker-row .marker').count() == 0
-        page.click('.profile-chip[data-profile="eco"]')
-        api.wait(lambda: api.get('/api/v1/settings')['routing_profile'] == 'eco')
         page.click('.picker-row[data-key="fake"]')
-        # "/" lists the commands
+        # the agents picker: all by default, then one picked
+        page.click('.composer .agents-pill')
+        page.wait_for_selector('.agents-picker .picker-row[data-agent="reviewer"]')
+        page.click('.agents-picker .picker-row[data-agent="reviewer"]')
+        page.keyboard.press('Escape')
+        assert 'Reviewer' in page.inner_text('.composer .agents-pill')
+        # "/" lists the commands, "@" the agents too
         page.click('.composer textarea')
         page.keyboard.type('/re')
         page.wait_for_selector('.command-list .picker-row[data-mention="/research"]')
         page.keyboard.press('Escape')
-        page.fill('.composer textarea', '/profile performance')
-        page.keyboard.press('Enter')
-        api.wait(lambda: api.get('/api/v1/settings')['routing_profile'] == 'performance')
-        # Settings › Commands and Settings › Research sources
+        page.fill('.composer textarea', '')
+        page.keyboard.type('@revi')
+        page.wait_for_selector('.mention-pop .picker-row[data-mention="@reviewer"]')
+        page.keyboard.press('Escape')
+        # Settings › Commands and Settings › Research sources, the Agents page
         page.goto(handle.url + '/#/settings/commands')
         page.wait_for_selector('.commands-table code >> text=/research <question>')
         page.goto(handle.url + '/#/settings/research')
         page.wait_for_selector('text=Use my Zotero library')
         page.wait_for_selector('text=Use Consensus')
-        page.goto(handle.url + '/#/settings/agents')
-        page.wait_for_selector("text=Pi is not installed on the computer that runs Mona.")
+        page.goto(handle.url + '/#/agents')
+        page.wait_for_selector('.proj-card >> text=Reviewer')
         assert errors == []
     finally:
         browser.close()

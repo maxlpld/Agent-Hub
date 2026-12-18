@@ -25,9 +25,20 @@ def request_chat(provider:str, model:str, messages:list[dict], api_key:str='',ba
 
 
 def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str='',base:str='',timeout:int=90,max_tokens:int=4096,
-                      image:tuple|None=None) -> dict:
+                      image:tuple|None=None,effort:str='') -> dict:
     """``{'text', 'model', 'usage'}``; usage only as reported by the provider (else empty). ``image`` (0.23):
-    ``(bytes, mime)`` shown to the model with the last user message (a photo of handwritten notes, a sketch)."""
+    ``(bytes, mime)`` shown to the model with the last user message (a photo of handwritten notes, a sketch).
+    ``effort`` (0.24): the reasoning effort the user chose; a provider that refuses it is asked again without it."""
+    if effort:
+        try:
+            return _request(provider,model,messages,api_key,base,timeout,max_tokens,image,effort)
+        except RuntimeError as exc:
+            if 'HTTP 400' not in str(exc):
+                raise
+    return _request(provider,model,messages,api_key,base,timeout,max_tokens,image,'')
+
+
+def _request(provider,model,messages,api_key,base,timeout,max_tokens,image,effort):
     if not model.strip():raise ValueError('Select a model ID first')
     url=endpoint(provider,base)
     clipped=[{'role':m['role'],'content':m['content']} for m in messages[-25:] if m.get('role') in ('user','assistant')]
@@ -43,6 +54,7 @@ def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str=
             clipped[-1]={'role':'user','content':[{'type':'image','source':{'type':'base64','media_type':picture[1],'data':picture[0]}},
                                                   {'type':'text','text':clipped[-1]['content']}]}
         payload={'model':model,'max_tokens':max_tokens,'messages':clipped}
+        if effort:payload['output_config']={'effort':effort}
         headers={'x-api-key':api_key,'anthropic-version':'2023-06-01'}
     elif provider=='gemini':
         # 0.22: a model id copied with its "models/" prefix works too (the address has the prefix once)
@@ -66,10 +78,11 @@ def request_chat_full(provider:str, model:str, messages:list[dict], api_key:str=
             clipped[-1]={'role':'user','content':[{'type':'text','text':clipped[-1]['content']},
                                                   {'type':'image_url','image_url':{'url':f'data:{picture[1]};base64,{picture[0]}'}}]}
         payload={'model':model,'messages':clipped,'stream':False}
+        if effort:payload['reasoning_effort']={'max':'high','xhigh':'high'}.get(effort,effort) if provider!='custom' else effort
         headers={'Authorization':'Bearer '+api_key}
     else:raise ValueError('Unknown provider')
     if provider!='ollama' and not api_key:
-        raise ValueError('No API key available. Add a key, or use an account signed in to Pi.')
+        raise ValueError('No API key available: add a key in Settings › AI accounts.')
     req=Request(dest, data=json.dumps(payload).encode(),method='POST',
                 headers={'Content-Type':'application/json',**headers})
     try:

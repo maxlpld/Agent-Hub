@@ -3,18 +3,18 @@
 Every edition is practice for the agents, the way reading papers is practice for a researcher. The crew keeps what
 it learns in the data folder (``newspaper/crew/``), never in the repository:
 
-* **Scout** — finding sources. Learns which sources, venues and topics gave papers the reader rated relevant
+* **Searcher** (Scout) — finding sources. Learns which sources, venues and topics gave papers the reader rated relevant
   (the ranking weights) and which routes to a full text worked (open access, library, abstract only).
 * **Reader** — reading a paper faithfully. Learns from the fact checker: every number, source reference, figure
   or reference the checker had to remove is a mistake not to repeat.
-* **Explainer** — writing and explaining. Learns from the reader's ratings of the presentation, the quick tags
+* **Writer** (Explainer) — writing and explaining. Learns from the reader's ratings of the presentation, the quick tags
   ("too long", "too technical" …) and the writing notes condensed from the comments.
 * **Synthesist** — connecting work and theorising. Keeps a research notebook: every paper read (title, DOI, the
   finding in a sentence, its terms and topics) and a glossary with the papers each term came from, so later answers
   can connect ideas and cite real sources.
-* **Critic** — checking claims. Carries the checker's rules and the mistakes found so far.
+* **Reviewer** (Critic) — checking claims. Carries the checker's rules and the mistakes found so far.
 
-The roles become skills in the engine's skill library (Claude Code, Codex and Pi get them; chat models get them as
+The roles become skills in the engine's skill library and the built-in agents of Mona (0.24) (Claude Code and Codex get them; chat models get them as
 context when a message matches), each with its base instructions plus a "What practice has taught" section that
 is rewritten after every edition. Learning costs no tokens: it is counting and copying. Optionally, once a week,
 one small call (the writing model of Purrview, inside its budget) reflects on the week's corrections,
@@ -37,10 +37,10 @@ REFLECT_WORDS = 250
 
 ROLES = {
     'research-scout': {
-        'title': 'Scout',
+        'title': 'Searcher',
         'description': 'Research crew: find and judge sources for a research question (papers, preprints, '
                        'reviews, data), open access first, with exact citations.',
-        'base': """# Scout — finding sources
+        'base': """# Searcher — finding sources
 
 Use this when the user needs sources: literature for an article or report, background on a topic, the paper
 behind a claim, or what is new in a field.
@@ -77,10 +77,10 @@ Use this when a paper, a report or a long document must be understood or summari
 """,
     },
     'research-explainer': {
-        'title': 'Explainer',
+        'title': 'Writer',
         'description': 'Research crew: explain and write clearly for a researcher in a neighbouring field — '
                        'articles, reports, summaries, introductions, answers to "how does this work".',
-        'base': """# Explainer — writing and explaining
+        'base': """# Writer — writing and explaining
 
 Use this when the user wants something explained, written or rewritten: a section of an article, a report, a
 summary, an e-mail about results, an answer to "how does this work".
@@ -113,10 +113,10 @@ comparison of results, an argument for an article, a hypothesis or a model to ex
 """,
     },
     'research-critic': {
-        'title': 'Critic',
+        'title': 'Reviewer',
         'description': 'Research crew: check a text against its sources — numbers, units, citations, '
                        'claims beyond the evidence — before it is sent, submitted or printed.',
-        'base': """# Critic — checking claims
+        'base': """# Reviewer — checking claims
 
 Use this before a text leaves the user's hands (an article, a report, a summary, a slide), or when asked whether
 something is right.

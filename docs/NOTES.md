@@ -79,7 +79,7 @@ Agents can read, search and change your notes and their files:
 - **Claude Code** and **Codex** get the `mona-notes` MCP server with every turn: `notes_list`, `note_read`,
   `note_create`, `note_update`, `note_operations`, `note_tool`, `note_merge`, `note_import`, `note_export`,
   `signatures_list` (to sign a PDF when you ask them to).
-- **Pi** and any agent with a shell use the same as a command (JSON on stdout):
+- Any agent with a shell uses the same as a command (JSON on stdout):
 
   ```
   python -m agent_hub.notes_tools list "battery"

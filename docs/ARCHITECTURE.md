@@ -4,7 +4,7 @@
 
 ```
                  ┌──────────── Mona engine (agent_hub.engine, no Qt) ─────────────┐
-                 │ chats, projects, runs (Pi, Claude Code, Codex, APIs, local models),  │
+                 │ chats, projects, runs (Claude Code, Codex, APIs, local models),      │
                  │ router / scheduler, approvals, usage, skills, worktrees, calendar,   │
                  │ to-do, e-mail, voice, settings, storage                             │
                  │ HTTP /api/v1 + one WebSocket event stream on 127.0.0.1 (token auth)  │
@@ -29,7 +29,7 @@
 * **Approvals** have ids. Any paired client answers the card it saw; the engine checks the id, so a card answered
   on the phone disappears everywhere. Outbound actions always ask and are never stored as "Always allow"; mail
   needs the digest of the message shown on the card (one-time ticket, `organizer.mail.Outbox`).
-* **Backends** (`backends.py`): Pi RPC with the approval gate, Claude Code / Codex one process per turn, direct
+* **Backends** (`backends.py`): Claude Code / Codex one process per turn (with the model and effort the user chose), direct
   chat in a worker thread — the same events and limits as the native backends.
 * **Skills** (`skills.py`), **worktrees** (`worktrees.py`), **devices** (`devices.py`), **web push** (`push.py`),
   **vault** (`vault.py`), **export / profile** (`portable.py`), **background service** (`service.py`),
