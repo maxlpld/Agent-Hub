@@ -255,7 +255,6 @@ def test_notes_page_in_the_browser(tmp_path, monkeypatch):
         page = browser.new_page(viewport={'width': 390, 'height': 760})               # a phone
         page.add_init_script(f"localStorage.setItem('agent-hub-token', '{api.token}')")
         page.goto(handle.url + '/#/notes')
-        page.wait_for_selector('.notes-side')
         page.click('.home-choice >> text=New note')                                   # 0.24: the Notes home
         page.wait_for_selector('.note-body')
         page.fill('.note-title', 'Article idea')
