@@ -697,7 +697,7 @@ export class CadView {
     if (type === 'shell' && !facesFrom()) this.startPick('faces', f.id, 'Tap the faces to open');
   }
 
-  repeatable() { return this.model.features.filter((f) => ['extrude', 'revolve', 'hole', 'box', 'cylinder', 'sphere', 'loft'].includes(f.type)).map((f) => f.id); }
+  repeatable() { return this.model.features.filter((f) => ['extrude', 'revolve', 'hole', 'box', 'cylinder', 'sphere', 'loft', 'linear_pattern', 'circular_pattern', 'mirror'].includes(f.type)).map((f) => f.id); }
 
   select(id) {
     this.current = id;
@@ -897,7 +897,7 @@ export class CadView {
         choice('Head', '_head', [['', 'None'], ['cbore', 'Counterbore'], ['csink', 'Countersink']], f.counterbore ? 'cbore' : f.countersink ? 'csink' : ''),
         f.counterbore ? [num('Counterbore diameter', '_cbd', f.counterbore.diameter), num('Counterbore depth', '_cbh', f.counterbore.depth)] : null,
         f.countersink ? [num('Countersink diameter', '_csd', f.countersink.diameter), num('Countersink angle', '_csa', f.countersink.angle || 90)] : null,
-        choice('Direction', 'direction', [['', 'Into the part (against the normal)'], ['normal', 'Along the normal']], f.direction || ''), ...op());
+        choice('Direction', 'direction', [['', 'Towards the part'], ['normal', 'Along the normal'], ['reverse', 'Against the normal']], f.direction || ''), ...op());
         break;
       case 'fillet': body.push(num('Radius', 'radius', 1), selection('edges', 'edges')); break;
       case 'chamfer': body.push(num('Distance', 'distance', 0.5), selection('edges', 'edges')); break;
@@ -934,7 +934,7 @@ export class CadView {
   }
 
   featurePicker(f, idx, label = 'Repeat these features') {
-    const list = this.model.features.slice(0, idx).filter((x) => ['extrude', 'revolve', 'hole', 'box', 'cylinder', 'sphere', 'loft'].includes(x.type));
+    const list = this.model.features.slice(0, idx).filter((x) => ['extrude', 'revolve', 'hole', 'box', 'cylinder', 'sphere', 'loft', 'linear_pattern', 'circular_pattern', 'mirror'].includes(x.type));
     return h('div', { class: 'cad-field' }, h('span', {}, label), list.length ? list.map((x) => h('label', { class: 'toggle-line small-text' },
       h('input', { type: 'checkbox', checked: (f.features || []).includes(x.id), onchange: (e) => this.change((m) => { const g = m.features[idx]; g.features = e.target.checked ? [...(g.features || []), x.id] : (g.features || []).filter((y) => y !== x.id); if (!g.features.length) delete g.features; }, { keepSelection: true }) }),
       ' ', featureLabel(x))) : h('p', { class: 'muted small-text' }, 'No feature to repeat before this one.'));

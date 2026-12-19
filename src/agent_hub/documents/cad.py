@@ -28,7 +28,7 @@ MODEL = 'model.json'
 FOLDERS = ('sketches', 'imports', 'build')
 WRITABLE = ('sketches', 'imports', 'build', 'preview.png')
 MAX_FILE = 200_000_000
-GUIDE_VERSION = 1
+GUIDE_VERSION = 2
 
 
 class CadError(ValueError):
@@ -215,14 +215,14 @@ degrees. Z is up; the front view looks along +Y.
 |---|---|
 | `extrude` | `sketch`, `profiles` (`"all"` or region numbers), `distance`, `direction` (`"normal"`, `"reverse"`, `"symmetric"`), `extent: "through"` (through everything), `operation`, `body` |
 | `revolve` | `sketch`, `profiles`, `axis` (a line id of the sketch, or `"x"` / `"y"`; default the first construction line, else `"y"`), `angle` (360), `operation`, `body` |
-| `hole` | `sketch` (drilled at its point entities, else at its circles' centres; or `points: [ids]`), `diameter` or `size` (`"M3"` …`"M12"`) with `fit` (`"clearance"` default, `"close"`, `"loose"`, `"tap"` = tap drill), `depth` or `through: true`, `counterbore: {diameter, depth}`, `countersink: {diameter, angle}`, `tip: "flat"`, `direction: "normal"` (default drills against the sketch normal, into the part) |
+| `hole` | `sketch` (drilled at its point entities, else at its circles' centres; or `points: [ids]`), `diameter` or `size` (`"M3"` …`"M12"`) with `fit` (`"clearance"` default, `"close"`, `"loose"`, `"tap"` = tap drill), `depth` or `through: true`, `counterbore: {diameter, depth}`, `countersink: {diameter, angle}`, `tip: "flat"`, `direction` (`"normal"` or `"reverse"`; default: towards the part) |
 | `box` | `size: [x, y, z]`, `position` (min corner, or centre with `centered: true`, `"xy"` = centred in x and y only) |
 | `cylinder` | `radius`, `height`, `position` (centre of the base), `axis` (`"Z"`, `"X"`, `"Y"`, `"-Z"` or a vector), `centered` |
 | `sphere` | `radius`, `position` |
 | `fillet` | `radius`, `edges` (a selection, below), `body` |
 | `chamfer` | `distance`, `edges`, `body` |
 | `shell` | `thickness` (walls, inwards), `faces` (the faces removed, open; default the top), `body` |
-| `linear_pattern` | `features: [ids]` (extrude, revolve, hole, box, cylinder, sphere, loft), `direction`, `count`, `spacing`, `direction2`, `count2`, `spacing2` |
+| `linear_pattern` | `features: [ids]` (extrude, revolve, hole, box, cylinder, sphere, loft, and patterns or mirrors of them), `direction`, `count`, `spacing`, `direction2`, `count2`, `spacing2` |
 | `circular_pattern` | `features`, `axis`, `origin`, `count`, `angle` (360 = evenly around) |
 | `mirror` | `plane` (`"YZ"`, `"XZ"`, `"XY"` or `{origin, normal}`), `features: [ids]` (or none: the whole part, joined with its mirror) |
 | `transform` | `body`, `translate: [x, y, z]`, `rotate: {axis, angle, origin}` |

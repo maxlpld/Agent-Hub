@@ -328,9 +328,22 @@ const BUILD = {
     if (!pts.length) throw new FeatureError('the sketch has no point (or circle) where to drill');
     const r = holeDiameter(f, vars) / 2;
     const through = f.through === true || f.extent === 'through';
-    const depth = through ? bigSize(state) : num(f.depth, vars, 10);
-    const dir = fr.normal.map((v) => (f.direction === 'normal' ? v : -v));
-    const e = 0.01;
+    const big = bigSize(state);
+    const depth = through ? big : num(f.depth, vars, 10);
+    // which way: as asked, else towards the part (a sketch on top of it drills down, one under it drills up)
+    let sign = -1;
+    if (f.direction === 'normal') sign = 1;
+    else if (f.direction === 'reverse') sign = -1;
+    else {
+      const body = state.bodies.get(f.body || state.current);
+      if (body) {
+        const [lo, hi] = body.boundingBox.bounds;
+        const c = lo.map((v, i) => (v + hi[i]) / 2);
+        sign = vec.dot(c.map((v, i) => v - fr.origin[i]), fr.normal) > 0 ? 1 : -1;
+      }
+    }
+    const dir = fr.normal.map((v) => v * sign);
+    const e = through && !f.counterbore && !f.countersink ? big : 0.01;
     const prof = [[0, -e]];
     let top = r;
     if (f.counterbore) {
@@ -490,15 +503,20 @@ function repeat(state, f, moves) {
   const ids = f.features || [];
   if (!ids.length) throw new FeatureError('choose the features to repeat');
   let count = 0;
+  const made = [];
   for (const id of ids) {
     const t = state.tools.get(id);
-    if (!t) throw new FeatureError(`feature ${id} cannot be repeated (only extrudes, revolves, holes, boxes, cylinders, spheres and lofts)`);
+    if (!t) throw new FeatureError(`feature ${id} cannot be repeated (only extrudes, revolves, holes, boxes, cylinders, spheres, lofts, patterns and mirrors of them)`);
     const copies = moves.map((m) => m(t.tool));
     if (!copies.length) continue;
     const tool = fuseAll(copies);
-    apply(state, { operation: t.op === 'new' ? 'add' : t.op, body: t.body }, tool);
+    const op = t.op === 'new' ? 'add' : t.op;
+    apply(state, { operation: op, body: t.body }, tool);
+    made.push({ tool, op, body: t.body });
     count += copies.length;
   }
+  // what this feature added or removed, so a later pattern or mirror can repeat it too
+  if (made.length && made.every((m) => m.op === made[0].op && m.body === made[0].body)) return { count, tool: fuseAll(made.map((m) => m.tool)), op: made[0].op, body: made[0].body };
   return { count };
 }
 

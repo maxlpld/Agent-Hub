@@ -338,12 +338,12 @@ KERNEL_CASES = {
         {'id': 'p', 'type': 'circular_pattern', 'features': ['c'], 'axis': 'Z', 'count': 4},
         {'id': 'd', 'type': 'cylinder', 'radius': 1, 'height': 20, 'position': [-25, -25, -5], 'operation': 'cut'},
         {'id': 'l', 'type': 'linear_pattern', 'features': ['d'], 'direction': 'X', 'count': 3, 'spacing': 5},
-        {'id': 'm', 'type': 'mirror', 'features': ['d', 'l'], 'plane': 'XZ'}]}, 17700, 17760, 1),   # 18000 − 4·12.57·5 − 6·3.14·5
+        {'id': 'm', 'type': 'mirror', 'features': ['d', 'l'], 'plane': 'XZ'}]}, 17630, 17680, 1),   # 18000 − 4·π·4·5 − 6·π·5 = 17654
     'shell-on-face-sketch': ({'features': [
         {'id': 'b', 'type': 'box', 'size': [30, 30, 20], 'centered': 'xy'},
         {'id': 'sh', 'type': 'shell', 'thickness': 2, 'faces': {'side': '+Z'}},
         {'id': 's', 'type': 'sketch', 'plane': {'face': {'near': [0, -15, 10]}}, 'entities': [{'id': 'c', 'type': 'circle', 'center': [0, 0], 'radius': 4}]},
-        {'id': 'h', 'type': 'extrude', 'sketch': 's', 'distance': 5, 'direction': 'reverse', 'operation': 'cut'}]}, 4400, 5000, 1),
+        {'id': 'h', 'type': 'extrude', 'sketch': 's', 'distance': 5, 'direction': 'reverse', 'operation': 'cut'}]}, 5700, 5760, 1),   # 18000 − 26·26·18 − π·16·2 = 5731
     'loft-transform-boolean': ({'features': [
         {'id': 's1', 'type': 'sketch', 'plane': 'XY', 'entities': [{'id': 'r', 'type': 'rect', 'center': [0, 0], 'size': [10, 10]}]},
         {'id': 's2', 'type': 'sketch', 'plane': 'XY', 'offset': 10, 'entities': [{'id': 'c', 'type': 'circle', 'center': [0, 0], 'radius': 3}]},
@@ -404,7 +404,7 @@ def test_a_part_opens_builds_and_reports_for_mona(hub):
         page = _page(handle, api, browser, errors=errors)
         page.goto(handle.url + '/#/cad/' + project.replace(' ', '%20'))
         page.wait_for_selector('.cad-feat')
-        page.wait_for_function("document.querySelector('.cad-page .sub').innerText.includes('1 part')", timeout=120_000)
+        page.wait_for_function("() => document.querySelector('.cad-page .sub').innerText.includes('1 part')", timeout=120_000)
         assert [t.strip() for t in page.locator('.cad-feat .cad-feat-name').all_inner_texts()][1:] == ['Sketch', 'Extrude', 'Hole', 'Fillet']
         assert page.locator('.cad-feat.failed').count() == 0
         # what Mona reads after a build: the status and the views
@@ -420,7 +420,7 @@ def test_a_part_opens_builds_and_reports_for_mona(hub):
         # a change in the properties is saved and rebuilt: the hole becomes M4 → less material
         page.click('.cad-feat:has-text("Hole")')
         page.select_option('.cad-props select >> nth=1', 'M4')
-        page.wait_for_function("!document.querySelector('.cad-page .sub').innerText.includes('Building')", timeout=60_000)
+        page.wait_for_function("() => !document.querySelector('.cad-page .sub').innerText.includes('Building')", timeout=60_000)
         deadline = time.time() + 10
         while time.time() < deadline and json.loads((folder / 'model.json').read_text())['features'][2]['size'] != 'M4':
             time.sleep(0.2)
@@ -429,7 +429,7 @@ def test_a_part_opens_builds_and_reports_for_mona(hub):
         m = json.loads((folder / 'model.json').read_text())
         m['variables'][0]['value'] = 60
         (folder / 'model.json').write_text(json.dumps(m))
-        page.wait_for_function("document.querySelector('.cad-vars').innerText.includes('60')", timeout=15_000)
+        page.wait_for_function("() => document.querySelector('.cad-vars').innerText.includes('60')", timeout=15_000)
         # a sketch drawn with the mouse: a rectangle on the top plane
         page.click('.cad-tools .cad-tool:has-text("Sketch")')
         page.click('.menu .menu-item:has-text("Top")')
@@ -439,7 +439,7 @@ def test_a_part_opens_builds_and_reports_for_mona(hub):
         page.mouse.click(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.3)
         page.mouse.click(box['x'] + box['width'] * 0.5, box['y'] + box['height'] * 0.5)
         page.click('.cad-sketch-tools .btn.primary')
-        page.wait_for_function("!document.querySelector('.cad-sketch-layer')")
+        page.wait_for_function("() => !document.querySelector('.cad-sketch-layer')")
         deadline = time.time() + 10
         while time.time() < deadline and len(json.loads((folder / 'model.json').read_text())['features']) < 5:
             time.sleep(0.2)
