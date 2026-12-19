@@ -58,6 +58,7 @@ const QUEUEABLE = [
   ['PUT', /^\/api\/v1\/docs\/latex\/file$/, '', 'file'],
   ['PUT', /^\/api\/v1\/docs\/slides\/deck$/, '', 'file'],
   ['PUT', /^\/api\/v1\/docs\/poster\/abstract$/, '', 'file'],
+  ['PUT', /^\/api\/v1\/cad\/model$/, '', 'file'],
   ['PUT', /^\/api\/v1\/code\/file$/, '', 'file'],
   ['PUT', /^\/api\/v1\/code\/draft$/, '', 'file'],
   ['PUT', /^\/api\/v1\/code\/tabs$/, '', 'file'],
@@ -70,6 +71,7 @@ const READBACK = {
   '/api/v1/docs/latex/file': (b) => [`/api/v1/docs/latex/file?${new URLSearchParams({ path: b.path || '', file: b.file || '' })}`, (old) => ({ ...(old || {}), content: b.content, text: b.content })],
   '/api/v1/code/file': (b) => [`/api/v1/code/file?${new URLSearchParams({ folder: b.folder || '', path: b.path || '' })}`, (old) => ({ ...(old || {}), content: b.content, text: b.content })],
   '/api/v1/docs/slides/deck': (b) => [`/api/v1/docs/slides/deck?${new URLSearchParams({ path: b.path || '' })}`, (old) => ({ ...(old || {}), ...(b.deck || {}) })],
+  '/api/v1/cad/model': (b) => [`/api/v1/cad/model?${new URLSearchParams({ project: b.project || '' })}`, (old) => ({ ...(old || {}), model: b.model })],
   '/api/v1/docs/poster/abstract': (b) => [`/api/v1/docs/poster/abstract?${new URLSearchParams({ project: b.project || '' })}`, (old) => ({ ...(old || {}), abstract: b.abstract })],
 };
 

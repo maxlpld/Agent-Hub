@@ -216,7 +216,7 @@ class Documents:
                                       '; '.join(open_parts), str(settings.posters_root(conf)))
 
     def report_open(self, kind: str, data: dict):
-        if kind not in ('latex', 'slides', 'poster'):
+        if kind not in ('latex', 'slides', 'poster', 'cad'):
             raise DocError('unknown page')
         data = {k: data.get(k) for k in ('path', 'file', 'line', 'slide', 'selection') if data.get(k) not in (None, '')}
         if data.get('selection'):
@@ -1356,6 +1356,12 @@ class Documents:
     def chat_for(self, kind: str, path: str) -> dict:
         if kind == 'poster':
             target = str(poster.project_dir(path, self.conf()))
+        elif kind == 'cad':                                  # 0.25: a CAD project (its folder)
+            from . import cad as cad_model
+            folder = cad_model.root(settings.documents_home(self.conf())) / cad_model.safe_name(path)
+            if not (folder / cad_model.MODEL).is_file():
+                raise DocError('no such CAD project')
+            target = str(folder)
         else:
             target = str(self.latex_project(path) if kind == 'latex' else self.deck_path(path).parent)
         store_ = self.engine.store
@@ -1363,7 +1369,7 @@ class Documents:
             doc = chat.get('doc_project') or {}
             if doc.get('path') == target and doc.get('kind') == kind:
                 return {'id': chat['id'], 'created': False}
-        chat = store_.new_chat(title={'latex': 'LaTeX: ', 'poster': 'Poster: '}.get(kind, 'Slides: ') + Path(target).name)
+        chat = store_.new_chat(title={'latex': 'LaTeX: ', 'poster': 'Poster: ', 'cad': 'CAD: '}.get(kind, 'Slides: ') + Path(target).name)
         chat['doc_project'] = {'kind': kind, 'path': target}
         store_.save_chat(chat)
         self.engine.chats_changed()
@@ -1374,6 +1380,15 @@ class Documents:
         if not doc:
             return ''
         guide = Path(doc['path']).parent / 'README.md'
+        if doc.get('kind') == 'cad':                        # 0.25: a part on the CAD page
+            return (f"\n\n## This chat's document\nYou are working on the CAD project `{doc['path']}`, open on Mona's "
+                    "CAD page. The part is described by `model.json` (variables and features); edit that file "
+                    "directly and the page rebuilds the 3D part on every device. "
+                    + (f"Read `{guide}` first: it explains the model, the features and how to check your result "
+                       "(`build/status.json` and the pictures in `build/`). " if guide.is_file() else '')
+                    + "Pictures the user attaches (hand sketches, photos, drawings) are what to build; they are also "
+                      "kept in `sketches/`. Keep the reply short: what you built or changed, the variables to tweak, "
+                      "and any dimension you had to guess.")
         if doc.get('kind') == 'poster':                     # 0.21: an abstract and its poster
             return (f"\n\n## This chat's document\nYou are working on the conference project `{doc['path']}`, open on "
                     "Mona's Poster page: `abstract.json` (the abstract, its text as HTML) and `poster.spmdeck` (the "

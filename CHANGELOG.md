@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.25.0 — CAD: parts on every device, built with Mona
+
+**Linux only for now** (server, desktop app, and iPhone and iPad through the browser): Windows and macOS are not
+supported by this release (README).
+
+- **A CAD page** (sidebar › Create › CAD). A part is a recipe of features — sketches, extrude, revolve, holes,
+  fillets, chamfers, shell, boxes, cylinders, spheres, patterns, mirror, move, combine, loft, imported STEP or STL —
+  kept in `<default folder>/CAD/<part>/model.json`. Each device builds the 3D part itself (a geometry kernel in the
+  page, about 23 MB, downloaded once and kept), so the phone, the tablet, the laptop and the PC show the same part,
+  and the server does no heavy work.
+- **Parametric.** Variables with formulas in every value (`wall * 2`, `len / 2 + 3 mm`); a feature list with
+  rollback, suppress, reorder and rename; properties that rebuild the part as you type; undo and redo; several parts in
+  one project.
+- **Sketches** on the top, front or right plane, with an offset, or on a flat face of the part (double-tap it): line
+  chains, rectangles, circles, arcs, slots, polygons, points, construction lines; snapping to points (coincident),
+  level and upright lines (horizontal, vertical) and round values; constraints — parallel, perpendicular, equal,
+  tangent, concentric, midpoint, symmetric, fix — and dimensions, with the degrees of freedom left.
+- **Holes** by size (M1.6 to M12, clearance, close, loose or tap drill), through or to a depth, with a counterbore or a
+  countersink. **Edges and faces** picked in the view, or described (all vertical edges, the top face …) so they
+  follow size changes.
+- **The 3D view** turns, moves and zooms with the mouse, a pen or fingers; standard views (keys 1, 2, 3, 0), fit,
+  section view, measuring between two points.
+- **Export** STEP, STL and OBJ (all parts or one), or the whole project as a .zip — through Mona's own Save. Import
+  STEP and STL files, a model, or a project.
+- **Mona builds parts.** *Describe it to Mona* or *From a sketch or photo* on the start screen (or the camera button
+  in the Mona pane): Mona reads the picture of your hand sketch, puts the main sizes in variables, builds the part,
+  checks the result in the views the page writes for her (`build/`), and says what she had to guess. In a part, ask
+  for any change; a feature that fails has *Ask Mona to fix it*. The format is explained to her in
+  `<default folder>/CAD/README.md`.
+- **In sync**: a change made by Mona or on another device appears within seconds; changes made offline wait in the
+  outbox and are sent when the server answers.
+- Tests: `tests/test_cad_025.py`.
+
 ## 0.24.0 — You choose the model, agents you can see, one clear layout, and work that goes on offline
 
 **Linux only for now** (server, desktop app, and iPhone and iPad through the browser): Windows and macOS are not

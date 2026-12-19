@@ -16,6 +16,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // 0.25: the libraries (the CAD kernel is 23 MB) do not change within a version: kept, not downloaded again
+  if (url.pathname.startsWith('/vendor/') && VERSION !== 'dev') {
+    event.respondWith(caches.open(CACHE).then((c) => c.match(event.request).then((hit) => hit || fetch(event.request).then((resp) => {
+      if (resp.ok) c.put(event.request, resp.clone());
+      return resp;
+    }))));
+    return;
+  }
   event.respondWith(fetch(event.request).then((resp) => {
     if (resp.ok && VERSION !== 'dev') {
       const copy = resp.clone();

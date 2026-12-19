@@ -329,6 +329,27 @@ PDF files live in `<documents>/PDF/`; nothing needs a note.
 | POST | `/api/v1/pdf/rename` | `{name, to}` |
 | POST | `/api/v1/pdf/from-note` | `{note}`: copy a note's PDF into the PDF library |
 
+## CAD (0.25)
+
+Parts live in `<documents>/CAD/<Part>/`: `model.json` (the recipe of features — format in `<documents>/CAD/README.md`),
+`preview.png`, `build/` (what the page reports after each build: `status.json` and four views, for Mona),
+`sketches/` (pictures to build from) and `imports/` (STEP / STL files). The geometry is built by each device; the
+engine keeps the files. The page's chat is `POST /api/v1/docs/chat {kind: "cad", path: <part>}`.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/v1/cad` | `{root, projects: [{project, title, modified, features, parts, preview, errors}]}` |
+| POST | `/api/v1/cad` | `{title, model?}` → `{project, path}`: a new part (its own folder, a number added when the name is taken) |
+| POST | `/api/v1/cad/import` | a file in the body (`?name=`): STEP or STL (a new part with an import feature), a model (.json) or a part's .zip |
+| GET | `/api/v1/cad/model` | `?project=` → `{model, mtime, project, path}` |
+| PUT | `/api/v1/cad/model` | `{project, model, base_mtime}` → `{mtime}`, or `{conflict, model, mtime}` when it changed since `base_mtime` |
+| GET | `/api/v1/cad/stat` | `?project=` → `{mtime, status_mtime}` (the page asks every few seconds: Mona's and other devices' changes) |
+| GET / POST | `/api/v1/cad/file` | `?project=&file=`: a file of the part / write the body there (only `sketches/`, `imports/`, `build/`, `preview.png`) |
+| POST | `/api/v1/cad/rename` | `{project, title}` → `{project}` |
+| POST | `/api/v1/cad/copy` | `{project, title?}` → `{project}` (with its sketches and imports) |
+| DELETE | `/api/v1/cad/project` | `?project=`: moved to `CAD/.trash` |
+| GET | `/api/v1/cad/zip` | `?project=`: the part's folder as a .zip |
+
 ## Skills and tool servers
 
 | Method | Path | |

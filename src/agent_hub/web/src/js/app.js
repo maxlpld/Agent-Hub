@@ -11,6 +11,7 @@ import { LatexView } from './latex.js';
 import { SlidesView } from './slides.js';
 import { PosterView } from './poster.js';
 import { PdfView } from './pdf.js';
+import { CadView } from './cad.js';
 import { AgentsView } from './agents.js';
 import { resumeSave, keepWindowCurrent } from './save.js';
 import { refreshApps } from './linked.js';
@@ -129,8 +130,8 @@ async function boot() {
 
 // Mona (0.10): the sidebar uses the module icons of the brand board (in the text colour); the line icons elsewhere
 const NAV_ICONS = { chat: 'chat', calendar: 'calendar', todo: 'tasks', notes: 'docs', mail: 'mail', newspaper: 'research',
-  settings: 'settings', code: 'tools', latex: 'files', pdf: 'data', slides: 'projects', poster: 'experiments', agents: 'team' };
-const NAV_LINE = { latex: 'tex', pdf: 'file-pdf', slides: 'slides', poster: 'poster', agents: 'users', code: 'code' };
+  settings: 'settings', code: 'tools', latex: 'files', pdf: 'data', slides: 'projects', poster: 'experiments', agents: 'team', cad: 'tools' };
+const NAV_LINE = { latex: 'tex', pdf: 'file-pdf', slides: 'slides', poster: 'poster', agents: 'users', code: 'code', cad: 'cube' };
 function navIcon(name) {
   if (NAV_LINE[name]) return icon(NAV_LINE[name]);     // the line icons say best what these pages make
   const mona = MODULE_ICONS[NAV_ICONS[name]];
@@ -293,6 +294,7 @@ function layout() {
   views.slides = new SlidesView(state, { menuButton });
   views.poster = new PosterView(state, { menuButton });     // 0.21: abstracts and posters, one project per conference
   views.pdf = new PdfView(state, { menuButton, newChat: (text) => newChat('', '', { text, send: false }) });           // 0.24: PDFs without making a note first
+  views.cad = new CadView(state, { menuButton });                   // 0.25: parts, built on every device and by Mona
   views.agents = new AgentsView(state, { menuButton, reload: async () => { const r = await api.get('/api/v1/agents').catch(() => null); if (r) state.agents = r.agents; } });
   refreshApps();
   views.project = new ProjectView(state, { menuButton, newChat });
@@ -436,7 +438,7 @@ function renderNav() {
     item('agents', 'Agents', ''),
     group('organise', 'Organise', [item('calendar', 'Calendar', 'Ctrl+2', counts.calendar || 0), item('todo', 'To-do', 'Ctrl+3', counts.todo || 0),
       item('notes', 'Notes', 'Ctrl+6'), item('mail', 'Email', 'Ctrl+4', counts.mail || 0), item('paper', 'Purrview', 'Ctrl+5')]),
-    group('create', 'Create', [item('latex', 'LaTeX', ''), item('pdf', 'PDF', ''), item('slides', 'Presentations', 'Ctrl+8'), item('poster', 'Posters', 'Ctrl+9')]));
+    group('create', 'Create', [item('latex', 'LaTeX', ''), item('pdf', 'PDF', ''), item('slides', 'Presentations', 'Ctrl+8'), item('poster', 'Posters', 'Ctrl+9'), item('cad', 'CAD', '')]));
 }
 
 // Code mode: your folders, newest first (the Code page's own list, in the sidebar)
@@ -581,13 +583,13 @@ export function openChat(id) {
 
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides', 'pdf', 'agents'].includes(parts[0]) || parts[0] === 'poster' ? parts[0] : 'chat';   // 0.21: poster · 0.24: pdf, agents
+  const view = ['chat', 'calendar', 'todo', 'notes', 'mail', 'settings', 'project', 'paper', 'code', 'latex', 'slides', 'pdf', 'agents'].includes(parts[0]) || parts[0] === 'poster' || parts[0] === 'cad' ? parts[0] : 'chat';   // 0.21: poster · 0.24: pdf, agents · 0.25: cad
   state.view = view;
   if (!CODE_VIEWS.includes(view) && view !== 'settings') lastChatHash = location.hash || '#/chat';
   if (view === 'chat') state.chatId = parts[1] || state.chatId || (state.chats.find((c) => !c.archived) || {}).id || '';
   if (view === 'chat' && state.chatId) delete state.unread[state.chatId];
   state.page = view === 'settings' || view === 'project' || view === 'agents' ? (parts[1] || '') : view === 'paper' || view === 'notes' ? (parts[1] || '')
-    : view === 'poster' ? parts.slice(1).join('/') : '';      // 0.21: #/poster/<project>/abstract | poster
+    : view === 'poster' ? parts.slice(1).join('/') : view === 'cad' ? (parts[1] || '') : '';      // 0.21: #/poster/<project>/abstract | poster · 0.25: #/cad/<project>
   els.app.classList.remove('drawer');
   document.querySelectorAll('.popover, .menu').forEach((p) => (p.close ? p.close() : p.remove()));   // nothing stays over the new page
   renderNav();
@@ -756,7 +758,7 @@ function renderBanner() {
 function globalKeys(e) {
   if (document.querySelector('.overlay')) return;
   if (state.view === 'code' && views.code && views.code.onKey(e)) return;
-  if (['latex', 'slides', 'poster', 'pdf'].includes(state.view) && views[state.view].onKey && views[state.view].onKey(e)) return;   // 0.18, 0.21, 0.24
+  if (['latex', 'slides', 'poster', 'pdf', 'cad'].includes(state.view) && views[state.view].onKey && views[state.view].onKey(e)) return;   // 0.18, 0.21, 0.24, 0.25
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'n' && !e.shiftKey) { e.preventDefault(); newChat(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat('', 'brainstorm'); }
@@ -774,7 +776,7 @@ function globalKeys(e) {
     const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
     if (next) openChat(next.dataset.chat);
   } else if (e.key === 'F1') { e.preventDefault(); shortcutsHelp(); }
-  else if (!['code', 'latex', 'slides', 'poster', 'pdf'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
+  else if (!['code', 'latex', 'slides', 'poster', 'pdf', 'cad'].includes(state.view) && views[state.view] && views[state.view].onKey) views[state.view].onKey(e);
 }
 
 // ---------------------------------------------------------------- offline shell, notifications

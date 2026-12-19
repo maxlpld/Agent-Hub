@@ -1909,3 +1909,95 @@ html.frameless body { border-radius: 0; }
 @media (min-width: 761px) and (max-width: 1024px) and (pointer: coarse) {
   .pdfx-tools { width: 180px; }
 }
+
+/* 0.25: the CAD page — the feature list, the 3D view with its tools, the properties, the sketch editor */
+.cad-main { --side-w: 250px; --pdf-w: 300px; }
+.cad-title { cursor: text; }
+.cad-err-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 0 8px; font-size: 12px; cursor: pointer; }
+.cad-err-chip .icon { width: 14px; height: 14px; }
+.cad-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.cad-tools { display: flex; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; flex: none; scrollbar-width: thin; }
+.cad-tools .cad-tool { white-space: nowrap; }
+.cad-view { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.cad-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.cad-info { flex: none; display: flex; gap: 10px; align-items: center; padding: 4px 10px; border-top: 1px solid var(--border); min-height: 30px; flex-wrap: wrap; }
+.cad-warn { color: var(--error); }
+.cad-tree { padding-bottom: 12px; }
+.cad-tree-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.cad-tree-head .spacer { flex: 1; }
+.cad-feats, .cad-vars, .cad-parts { display: flex; flex-direction: column; padding: 0 4px; }
+.cad-feat { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; cursor: pointer; min-height: 32px; }
+.cad-feat:hover { background: var(--surface-alt); }
+.cad-feat.active { background: var(--selection); }
+.cad-feat.origin { cursor: default; }
+.cad-feat.origin:hover { background: transparent; }
+.cad-feat .icon { flex: none; }
+.cad-feat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cad-feat .btn { opacity: 0; }
+.cad-feat:hover .btn, .cad-feat.active .btn, .cad-feat:focus-within .btn { opacity: 1; }
+.cad-feat.suppressed .cad-feat-name { text-decoration: line-through; color: var(--muted); }
+.cad-feat.rolled { opacity: .45; }
+.cad-feat.failed .cad-feat-name, .cad-feat-warn { color: var(--error); }
+.cad-rollback { display: flex; align-items: center; gap: 6px; justify-content: space-between; margin: 2px 6px; padding: 2px 6px;
+  border-top: 2px solid var(--text); font-size: 12px; color: var(--muted); }
+.cad-var { display: flex; align-items: baseline; gap: 2px; border: 0; background: transparent; color: var(--text); text-align: left; padding: 4px 8px;
+  border-radius: 8px; cursor: pointer; font: inherit; flex-wrap: wrap; }
+.cad-var:hover { background: var(--surface-alt); }
+.cad-var.failed code { color: var(--error); }
+.cad-part { display: flex; flex-direction: column; padding: 4px 8px; }
+.cad-part-name { display: flex; align-items: center; gap: 6px; }
+.cad-props { padding: 8px 10px 16px; border-left: 1px solid var(--border); background: var(--window); overflow: auto; min-height: 0; }
+.cad-props-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.cad-name { flex: 1; min-width: 0; font-weight: 600; border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 4px 6px; color: var(--text); font: inherit; }
+.cad-name:hover, .cad-name:focus { border-color: var(--border); background: var(--surface); }
+.cad-props-section { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.cad-props-section h3 { margin: 4px 0 0; font-size: 13px; }
+.cad-props-foot { gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 6px; }
+.cad-field { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; }
+.cad-field > span:first-child { color: var(--muted); }
+.cad-field select, .cad-field input[type="text"] { width: 100%; }
+.cad-num { font-family: var(--mono); }
+.cad-vec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.cad-sel-text { color: var(--text); background: var(--surface-alt); border-radius: 6px; padding: 4px 6px; }
+.cad-error { display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin: 4px 0; }
+.cad-error .icon { color: var(--error); flex: none; }
+.cad-error span { flex: 1; min-width: 140px; }
+.cad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cad-con { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+.cad-con-name { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.cad-con.selected .cad-con-name { background: var(--selection); }
+.cad-con.failing .cad-con-name { color: var(--error); }
+.cad-con .cad-num { width: 80px; }
+.cad-pop { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+.cad-var-form { display: flex; flex-direction: column; gap: 8px; }
+.toggle-line { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.cad-page.sketching .cad-tools { visibility: hidden; }
+/* the sketch editor, over the 3D view */
+.cad-sketch-layer { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.cad-sketch-tools { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; align-items: center; padding: 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); max-width: calc(100% - 16px); overflow-x: auto; z-index: 2; }
+.cad-sketch-tools .sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 4px; }
+.cad-sketch-status { position: absolute; left: 10px; bottom: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; z-index: 2; }
+.sk-region { fill: var(--text); fill-opacity: .06; stroke: none; }
+.sk-axis { stroke: var(--border); stroke-width: 1; }
+.sk-ent { fill: none; stroke: var(--text); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.sk-ent.construction { stroke-dasharray: 5 4; stroke: var(--muted); }
+.sk-ent.hover { stroke: var(--accent); }
+.sk-ent.selected { stroke: var(--accent); stroke-width: 2.6; }
+.sk-ent.draft { stroke: var(--accent); stroke-dasharray: 4 3; }
+.sk-pointent { fill: var(--text); }
+.sk-point { fill: var(--surface); stroke: var(--text); stroke-width: 1; }
+.sk-point.hover, .sk-point.selected { fill: var(--accent); stroke: var(--accent); }
+.sk-origin { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+.sk-dim rect { fill: var(--surface); stroke: var(--border); }
+.sk-dim text { fill: var(--text); font: 12px var(--mono); }
+.sk-dim.selected rect { stroke: var(--accent); }
+.sk-dim.failing text { fill: var(--error); }
+.sk-dim { cursor: pointer; }
+.sk-hint { fill: var(--muted); font: 12px var(--font); }
+@media (max-width: 760px), (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
+  .cad-tools .cad-tool > span:not(.icon) { display: none; }
+  .cad-sketch-tools { top: 4px; }
+  .cad-info { font-size: 12px; }
+}

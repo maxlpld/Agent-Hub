@@ -281,3 +281,16 @@ A personalised newspaper of new scientific papers, prepared by the engine every 
 | Linux app without the system title bar: minimise, maximise, close in each page's top bar, drag to move, border to resize | n/a | ✓ | — | `MONA_SYSTEM_FRAMES=1` brings the system frame back |
 | Working offline on a device of a server: pages open from what the device kept, changes wait in an outbox and sync by themselves (progress in the sidebar), conflicts kept both ways | n/a | ✓ | — | notes, tasks, events, chat choices, LaTeX / code files, presentations, abstracts |
 
+## 0.25: CAD
+
+| Feature | Engine | Web | Native | Note |
+|---|---|---|---|---|
+| CAD page (sidebar › Create › CAD): start screen with every part and its picture; new part, from a sketch or photo, describe it to Mona, import | ✓ | ✓ | — | `<default folder>/CAD/<part>/model.json` |
+| Parametric features: sketch (on a plane or a flat face, with an offset), extrude (distance, through all, both sides), revolve, hole (M1.6–M12 clearance / tap, counterbore, countersink), fillet, chamfer, shell, box, cylinder, sphere, linear and circular patterns, mirror, move, combine parts, loft, imported STEP / STL | n/a | ✓ | — | OpenCascade (replicad) in a worker on each device; results kept per feature |
+| Variables and formulas in every value (`wall * 2`, `3 mm`, `sqrt`, trigonometry in degrees); renaming a variable renames it everywhere | n/a | ✓ | — | |
+| Sketch editor: line chains, rectangle, circle, arc, slot, polygon, point, construction geometry; snapping with automatic coincident / horizontal / vertical; constraints (parallel, perpendicular, equal, tangent, concentric, midpoint, symmetric, fix …) and dimensions; degrees of freedom shown | n/a | ✓ | — | solver: damped Gauss–Newton; formulas stay formulas |
+| Feature list with rollback, suppress, reorder, rename; properties with live rebuild; undo / redo; several parts | n/a | ✓ | — | |
+| 3D view: turn, move, zoom (mouse, pen and touch), standard views, fit, section view, measure, pick faces and edges, double-tap a face to sketch on it | n/a | ✓ | — | three.js |
+| Export STEP, STL, OBJ (all parts or one), the part's .zip; saved through Mona's own Save | n/a | ✓ | — | |
+| Mona builds and changes parts: a chat bound to the part, a guide to the model (`CAD/README.md`), pictures of hand sketches attached and kept in `sketches/`, Mona checks her work in `build/status.json` and the views the page writes | ✓ | ✓ | — | |
+| Same part on the phone, the tablet, the laptop and the PC: changes from Mona and other devices appear within seconds; edits made offline are sent later | ✓ | ✓ | — | |
