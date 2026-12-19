@@ -444,7 +444,8 @@ def test_a_part_opens_builds_and_reports_for_mona(hub):
         while time.time() < deadline and len(json.loads((folder / 'model.json').read_text())['features']) < 5:
             time.sleep(0.2)
         feats = json.loads((folder / 'model.json').read_text())['features']
-        assert feats[-1]['type'] == 'sketch' and feats[-1]['entities'][0]['type'] == 'rect'
+        new = [f for f in feats if f['type'] == 'sketch' and f['id'] != 's1']     # added after the selected feature
+        assert len(new) == 1 and new[0]['entities'][0]['type'] == 'rect'
     finally:
         browser.close()
         pw.stop()
